@@ -72,6 +72,25 @@ Ce fichier garde la trace de chaque passage de modifications. Nouvelles entrées
 
 ---
 
+## Passage 22 — 28 novembre 2026 : deux espaces séparés, fiche pro, programmes, correctifs
+
+- **Données séparées** (Supabase : `space` sur produits, rayons, publications ; fiche pro dans
+  `pro`) ; réglages pros sous « pro.<clé> ». Scellés des lignes existantes intacts.
+- **Tour** : choix d'espace mémorisé, `#/particuliers/…` et `#/pros/…`, commutateur, accent or
+  côté Pros ; Commandes séparées (Pros : Demandes, Programmes, Statuts, Acheteurs, Statistiques).
+- **Fiche pro** : statut et compte à rebours, variétés/calibres, prix EXW/FOB par mode et par
+  groupe (Europe €, Amérique du Nord $, Afrique dont Maroc F CFA, reste du monde $), exceptions
+  par pays, pays de vente, logistique, conditions, GlobalG.A.P (badge texte), médias, programmes,
+  aperçu FR/US/MA/AE.
+- **App** : catalogue et publications selon le type de compte (`&espace=`), fiche pro complète,
+  « Faire un programme », demandes pros dans la devise du compte, « Prix sur demande ».
+- **Migration en ligne** (liste validée) : 12 copies pros, 8 rayons, filtres et message
+  « introuvable » copiés ; rien supprimé ; relancée : « déjà migré ».
+- **Tests** : `test_app.py` 63/63 ; en ligne `t8_espaces.py` 32/32, `t7_b2c.py` 32/32 ; tour :
+  10 suites dont `test-pro.mjs` (8). Éléments TEST supprimés.
+
+---
+
 ## Passage 21 — 28 novembre 2026 : particuliers = produits emballés, prix par zone
 
 - **Zones et devises** (une seule source, tour `shared/zones.js`, copie de secours `lib/zones.ts`) :

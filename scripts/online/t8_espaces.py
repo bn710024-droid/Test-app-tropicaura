@@ -197,8 +197,12 @@ def run():
             check('correctif : le message « ajouté » ne chevauche plus le titre du panier', P.locator('[role="alert"]').count() == 0, '')
             P.get_by_role('button', name=re.compile('^Commander')).click()
             P.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
-            P.wait_for_timeout(2500)  # police des icônes chargée
-            moto = P.evaluate("() => [...document.querySelectorAll('[role=radio]')].some(r => (r.getAttribute('aria-label')||'').startsWith('Avec transport, Livraison à domicile') && [...r.querySelectorAll('*')].some(e => /material/i.test(getComputedStyle(e).fontFamily)))")
+            moto = False
+            for _ in range(10):  # police des icônes chargée à la demande
+                P.wait_for_timeout(1000)
+                moto = P.evaluate("() => [...document.querySelectorAll('[role=radio]')].some(r => (r.getAttribute('aria-label')||'').startsWith('Avec transport, Livraison à domicile') && [...r.querySelectorAll('*')].some(e => /material/i.test(getComputedStyle(e).fontFamily)))")
+                if moto:
+                    break
             check('correctif : Sénégal, livraison à domicile avec une icône moto', moto, '')
             P.get_by_role('tab', name=re.compile('Profil')).count()
             ctx.close()

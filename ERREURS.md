@@ -143,3 +143,14 @@ Relevé automatique de cette nuit (scripts `hunt_errors.py` et `hunt_interaction
   aux États-Unis, rien tant qu'aucun prix en $ n'est saisi ; la mangue séchée n'a plus d'emballage
   (retirés à la main le 28/11 à 00:18 et 00:20) ; le pays du compte n'est pas modifiable dans le
   Profil (le vidage du panier est prêt pour le jour où il le sera).
+
+### 17. Deux espaces (28/11) — causes trouvées et limites
+- **« € » qui chevauchait le chiffre** : la règle `.field` (hors couche CSS) écrasait le retrait
+  `pr-[…]` réservé au symbole ; règles des champs rangées dans `@layer components`.
+- **Icône avion au Sénégal** : sans adresse saisie, la livraison était décrite comme une expédition ;
+  le pays du compte compte désormais. **« Marc… »** : mesure du libellé prise avant la police.
+- **Limites** : badge GlobalG.A.P en texte (logo officiel non fourni) ; journal « Dernières
+  modifications » commun aux deux espaces ; dates du programme saisies au format AAAA-MM-JJ ;
+  le Maroc est dans le groupe Afrique en F CFA, comme demandé (le Maroc utilise le dirham).
+- **Après migration** : seuls les prix Europe (€) sont remplis côté Pros ; aux États-Unis, au Maroc
+  et dans le Golfe, aucun produit pro n'apparaît tant que ces groupes ne sont pas réglés.
