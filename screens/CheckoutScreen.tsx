@@ -153,6 +153,9 @@ export function CheckoutScreen() {
   const totalText = mixed ? 'À confirmer' : money(payable, singleCur ?? undefined);
   // Sénégal : livraison à domicile par nos livreurs (moto), coordonnée par notre équipe.
   const senegal = address?.country === 'SN';
+  // Libellé et icône du transport : un compte du Sénégal sans adresse encore saisie est livré
+  // à domicile, à moto — jamais présenté comme une expédition en avion.
+  const homeSN = senegal || (!address && account?.country === 'SN');
   // Europe : GP — seules les modalités réellement configurées sont présentées.
   const gp = address ? delivery.gp.find((g) => g.country === address.country) : undefined;
   const europe = address ? transportZone(address.country, transportFees, clientCurrency).id === 'eu' : false;
@@ -398,14 +401,14 @@ export function CheckoutScreen() {
             <Option
               title="Avec transport"
               detail={
-                senegal
-                  ? `Livraison à domicile par nos livreurs (moto) · ${destination}`
+                homeSN
+                  ? `Livraison à domicile par nos livreurs (moto)${destination ? ` · ${destination}` : ''}`
                   : destination
                     ? `Nous expédions du Sénégal jusqu’à votre adresse · ${destination}`
                     : 'Nous expédions du Sénégal jusqu’à votre adresse'
               }
               price={fee == null ? (address ? 'Tarif à confirmer' : 'Tarif selon le pays de destination') : `+ ${money(fee, feeCurrency)}`}
-              icon={senegal ? 'moto' : 'airplane-outline'}
+              icon={homeSN ? 'moto' : 'airplane-outline'}
               selected={transport}
               onPress={() => setTransport(true)}
             />
