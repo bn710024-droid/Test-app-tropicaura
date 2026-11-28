@@ -288,7 +288,7 @@ with sync_playwright() as pw:
     page2.wait_for_timeout(500)
     page2.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     page2.get_by_text('Offre professionnelle').wait_for(timeout=15000)
-    check('pro: baobab price to confirm', page2.get_by_text('Prix à confirmer').count() >= 1)
+    check('pro: baobab price on request', page2.get_by_text('Prix sur demande').count() >= 1)
     ctx2.close()
 
     # ─────────── Visibilité par pays + livraison Sénégal

@@ -103,7 +103,10 @@ export const unitTiny = (p: Product) =>
  */
 export const priceText = (p: Product) =>
   p.noPrice && (p.shownPrice ?? null) === null
-    ? 'Prix à confirmer'
+    ? // Pros : un prix laissé vide dans la tour se lit « Prix sur demande ».
+      p.pro && p.missing !== 'poids'
+      ? 'Prix sur demande'
+      : 'Prix à confirmer'
     : money(p.shownPrice ?? p.price, p.currency);
 
 /** Libellé court pour les sélecteurs de quantité. */
