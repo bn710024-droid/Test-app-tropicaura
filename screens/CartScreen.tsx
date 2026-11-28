@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { BumpText } from '../components/Motion';
 import { Pressable } from '../components/Tap';
@@ -28,10 +28,16 @@ import type { Nav } from '../lib/navigation';
 import { useStore } from '../lib/store';
 import { TEAM_ENDPOINT } from '../lib/config';
 import { C, F, PAD, R } from '../lib/theme';
-import { useToast } from '../lib/toast';
+import { useHideToast, useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 
 export function CartScreen() {
+  // Panier (ou demande) ouvert : le message « ajouté » se retire, il ne chevauche pas le titre.
+  const hideToast = useHideToast();
+  const { tab: openTab } = useStore();
+  useEffect(() => {
+    if (openTab === 'cart') hideToast();
+  }, [openTab, hideToast]);
   const nav = useNavigation<Nav>();
   const { cartLines, totalsByCurrency, byId, setQty, setTab } = useStore();
   const toast = useToast();

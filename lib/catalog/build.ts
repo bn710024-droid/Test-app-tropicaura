@@ -14,6 +14,7 @@ import type {
   Mode,
   WholesaleOffer,
 } from './schema';
+import { proOffersFor } from '../pro';
 
 /**
  * Du catalogue (données) aux produits affichés (écrans). C'est le seul endroit qui connaît les
@@ -349,12 +350,43 @@ export function wholesaleSpace(
   incoterm: Incoterm,
   modes: boolean,
   country: string | null,
+  accountCountry: string | null = country,
 ): Space {
   const catalog: Product[] = [];
   const byId: Record<string, Product> = {};
 
   for (const p of doc.products) {
     if (!p.available) continue;
+    // Catalogue des pros (fiche pro) : offres du groupe de pays du COMPTE, dans sa devise.
+    if (p.pro) {
+      const sheet = p.pro;
+      const seen = proOffersFor(sheet, accountCountry, doc.proGroups);
+      if (seen.length === 0) continue;
+      const as: WholesaleOffer[] = seen.map((o) => ({
+        mode: o.mode === 'standard' ? null : o.mode,
+        available: true,
+        prices: { EXW: o.EXW, FOB: o.FOB },
+        priceUnit: 'kg',
+        ...(o.min ? { minQty: o.min } : null),
+        ...(o.step ? { stepQty: o.step } : null),
+        ...(o.max ? { maxQty: o.max } : null),
+      }));
+      const currency = seen[0].currency;
+      const lines = as.map((o) => ({ ...line(p, o, doc, incoterm, lineId(p.id, o.mode)), currency, proSheet: sheet }));
+      if (!modes || (lines.length === 1 && lines[0].mode == null)) {
+        const only = { ...lines[0], id: p.id };
+        catalog.push(only);
+        byId[p.id] = only;
+        continue;
+      }
+      const card: Product = { ...lines[0], id: p.id, offers: lines };
+      catalog.push(card);
+      byId[p.id] = card;
+      lines.forEach((l) => {
+        byId[l.id] = l;
+      });
+      continue;
+    }
     // Visibilité par pays : même règle pour les grossistes et importateurs.
     if (!visibleIn(p.visibility, country)) continue;
     const offers = p.wholesale.filter((o) => o.available);

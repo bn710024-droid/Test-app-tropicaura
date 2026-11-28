@@ -148,6 +148,8 @@ export type Product = {
   formatGrams?: number | null;
   /** Devise du prix de cette ligne (ISO 4217) ; défaut : EUR. */
   currency?: string;
+  /** Espace Pros : la fiche pro (statut, compte à rebours, calibres, logistique, médias…). */
+  proSheet?: import('./pro').ProSheetDoc;
   /**
    * Pays où le produit est visible (réglé par l'équipe) : 'pays' = uniquement ces pays,
    * 'monde' = partout (défaut), 'monde_sauf' = partout sauf ces pays.

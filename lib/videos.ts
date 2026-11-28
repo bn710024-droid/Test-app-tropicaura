@@ -103,10 +103,11 @@ type Published = {
  * Publications de l'équipe. Renvoie `null` tant que l'outil n'est pas connecté (ou injoignable) :
  * l'application garde alors les vidéos de démonstration.
  */
-export async function fetchTeamVideos(): Promise<TeamVideo[] | null> {
+export async function fetchTeamVideos(space: 'b2c' | 'b2b' = 'b2c'): Promise<TeamVideo[] | null> {
   if (!VIDEOS_ENDPOINT) return null;
   try {
-    const response = await fetch(VIDEOS_ENDPOINT);
+    // Chaque espace ses vidéos : celles des pros ne s'affichent que chez les pros.
+    const response = await fetch(`${VIDEOS_ENDPOINT}&espace=${space}`);
     if (!response.ok) return null;
     const raw: unknown = await response.json();
     if (!Array.isArray(raw)) return null;

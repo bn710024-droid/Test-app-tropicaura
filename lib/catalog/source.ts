@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
-import { CATALOG_ENDPOINT, REFRESH_MS, RETRY_MS } from '../config';
+import { CATALOG_ENDPOINT, REFRESH_MS, RETRY_MS, catalogEndpointFor, type CatalogSpace } from '../config';
 import { EMBEDDED_CATALOG } from './embedded';
 import { CatalogDocument, parseCatalog } from './schema';
 
@@ -19,6 +19,8 @@ export type CatalogState = {
 };
 
 const CACHE_KEY = 'primeur:catalogue:v2';
+/** Copie conservée par espace : celle des pros ne remplace jamais celle des particuliers. */
+const cacheKey = (space: CatalogSpace) => (space === 'b2b' ? `${CACHE_KEY}:pros` : CACHE_KEY);
 
 export const START_CATALOG: CatalogState = { doc: EMBEDDED_CATALOG, origin: 'exemple' };
 
@@ -28,9 +30,9 @@ export const catalogConnected = () => !!CATALOG_ENDPOINT;
 type Cached = { raw: unknown; receivedAt: string };
 
 /** Dernière copie du catalogue publié conservée sur l'appareil, ou `null`. */
-export async function cachedCatalog(): Promise<CatalogState | null> {
+export async function cachedCatalog(space: CatalogSpace = 'b2c'): Promise<CatalogState | null> {
   try {
-    const text = await AsyncStorage.getItem(CACHE_KEY);
+    const text = await AsyncStorage.getItem(cacheKey(space));
     if (!text) return null;
     const cached = JSON.parse(text) as Cached;
     const doc = parseCatalog(cached.raw);
@@ -41,10 +43,11 @@ export async function cachedCatalog(): Promise<CatalogState | null> {
 }
 
 /** Télécharge le catalogue publié. `null` : réseau indisponible ou document illisible. */
-async function fetchCatalog(): Promise<{ text: string; doc: CatalogDocument } | null> {
-  if (!CATALOG_ENDPOINT) return null;
+async function fetchCatalog(space: CatalogSpace): Promise<{ text: string; doc: CatalogDocument } | null> {
+  const endpoint = catalogEndpointFor(space);
+  if (!endpoint) return null;
   try {
-    const response = await fetch(CATALOG_ENDPOINT, {
+    const response = await fetch(endpoint, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     });
@@ -57,8 +60,8 @@ async function fetchCatalog(): Promise<{ text: string; doc: CatalogDocument } | 
   }
 }
 
-function keep(text: string, receivedAt: string) {
-  AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ raw: JSON.parse(text), receivedAt })).catch(
+function keep(text: string, receivedAt: string, space: CatalogSpace) {
+  AsyncStorage.setItem(cacheKey(space), JSON.stringify({ raw: JSON.parse(text), receivedAt })).catch(
     () => {},
   );
 }
@@ -67,15 +70,15 @@ function keep(text: string, receivedAt: string) {
  * Charge une fois le catalogue publié, avec repli sur la copie conservée. Sans tour configurée :
  * `null`, rien n'est demandé au réseau et l'application garde le catalogue d'exemple.
  */
-export async function loadCatalog(): Promise<CatalogState | null> {
+export async function loadCatalog(space: CatalogSpace = 'b2c'): Promise<CatalogState | null> {
   if (!CATALOG_ENDPOINT) return null;
-  const fresh = await fetchCatalog();
+  const fresh = await fetchCatalog(space);
   if (fresh) {
     const receivedAt = new Date().toISOString();
-    keep(fresh.text, receivedAt);
+    keep(fresh.text, receivedAt, space);
     return { doc: fresh.doc, origin: 'base', receivedAt };
   }
-  return cachedCatalog();
+  return cachedCatalog(space);
 }
 
 /**
@@ -85,7 +88,7 @@ export async function loadCatalog(): Promise<CatalogState | null> {
  * au démarrage sans réseau, la copie conservée sur l'appareil est montrée.
  * Renvoie la fonction d'arrêt.
  */
-export function watchCatalog(onChange: (state: CatalogState) => void): () => void {
+export function watchCatalog(onChange: (state: CatalogState) => void, space: CatalogSpace = 'b2c'): () => void {
   if (!CATALOG_ENDPOINT) return () => {};
   let alive = true;
   let lastText: string | null = null;
@@ -97,19 +100,19 @@ export function watchCatalog(onChange: (state: CatalogState) => void): () => voi
     if (running || !alive) return;
     running = true;
     try {
-      const fresh = await fetchCatalog();
+      const fresh = await fetchCatalog(space);
       if (!alive) return;
       if (fresh) {
         if (fresh.text !== lastText) {
           const receivedAt = new Date().toISOString();
           lastText = fresh.text;
-          keep(fresh.text, receivedAt);
+          keep(fresh.text, receivedAt, space);
           onChange({ doc: fresh.doc, origin: 'base', receivedAt });
         }
       } else {
         if (lastText === null && !triedCache) {
           triedCache = true;
-          const cached = await cachedCatalog();
+          const cached = await cachedCatalog(space);
           if (alive && cached) onChange(cached);
         }
         // Relecture manquée : un seul nouvel essai, sans attendre le tour suivant.

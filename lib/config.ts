@@ -72,6 +72,15 @@ export const CATALOG_ENDPOINT: string | null = CONTROL_TOWER
   : null;
 
 /**
+ * Deux catalogues séparés (28/11/2026) : celui des particuliers (`espace=b2c`) et celui des
+ * grossistes et importateurs (`espace=b2b`). L'application lit l'un ou l'autre selon le type
+ * du compte : un particulier ne voit jamais un produit pro, et l'inverse.
+ */
+export type CatalogSpace = 'b2c' | 'b2b';
+export const catalogEndpointFor = (space: CatalogSpace): string | null =>
+  CATALOG_ENDPOINT ? `${CATALOG_ENDPOINT}&espace=${space}` : null;
+
+/**
  * Relecture du catalogue et du suivi des commandes, application ouverte : toutes les 45 secondes,
  * pour qu'un changement fait dans la tour soit visible en moins de 60 s, latence réseau comprise.
  */

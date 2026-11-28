@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { CatalogSpace } from './config';
 import { AppState } from 'react-native';
 import {
   Shelf,
@@ -50,6 +51,8 @@ import {
   buildMissingPayload,
   buildOrderPayload,
   buildRequestPayload,
+  buildProgrammePayload,
+  type ProgrammeInput,
   fetchTracking,
   sendPosition,
   transmit,
@@ -234,6 +237,8 @@ export type ProRequest = {
   transmitted: boolean;
   /** Étape en clair réglée par l'équipe (« Contacté », « Contrat conclu »…). */
   stageLabel?: string;
+  /** Devise de la demande : celle du groupe de pays du compte (€, $, F CFA). Défaut : EUR. */
+  currency?: string;
   /** Messages de suivi publiés par la tour. */
   notifications?: TrackNotice[];
 };
@@ -296,7 +301,8 @@ function spaceFor(
   const local = forCountry(doc, country);
   // Particuliers : la zone (devise, emballages proposés) est celle du pays du COMPTE.
   if (account?.type !== 'pro') return retailSpace(local, country, account?.country || null);
-  return wholesaleSpace(local, incoterm, usesModesFor(account), country);
+  // Pros : offres et devise du groupe du pays du COMPTE (Europe €, Amérique du Nord $, Afrique F CFA…).
+  return wholesaleSpace(local, incoterm, usesModesFor(account), country, account.country || country);
 }
 
 /**
@@ -609,6 +615,8 @@ type Store = Persisted & {
     destination: string;
     note: string;
   }) => ProRequest;
+  /** Programme d'un acheteur pro (compte obligatoire) : envoyé à la tour, suivi dans Programmes. */
+  sendProgramme: (input: ProgrammeInput) => Promise<{ ok: boolean; reference: string; message: string }>;
   cancelRequest: (id: string) => void;
   /** Outils de test : simulent l'étape suivante, à la place de l'équipe. */
   advanceOrder: (id: string) => StatusId | null;
@@ -646,12 +654,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // de publication est connecté.
   const [published, setPublished] = useState<TeamVideo[]>(DEMO_VIDEOS);
   const [photoPosts, setPhotoPosts] = useState<PhotoPost[]>([]);
+  // Espace des publications (vidéos, photos) : celui du compte, posé avec le catalogue plus bas.
+  const [pubSpace, setPubSpace] = useState<CatalogSpace>('b2c');
   // Publications photo : relues comme les vidéos ; remplacées seulement si elles ont changé.
   useEffect(() => {
     let alive = true;
     let last = '';
     const load = () =>
-      fetchPhotoPosts().then((list) => {
+      fetchPhotoPosts(pubSpace).then((list) => {
         if (!alive || !list) return;
         const text = JSON.stringify(list);
         if (text === last) return;
@@ -668,14 +678,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearInterval(timer);
       sub.remove();
     };
-  }, []);
+  }, [pubSpace]);
   // Relues comme le catalogue (toutes les REFRESH_MS et au retour au premier plan) : une vidéo
   // publiée dans la tour apparaît sans recharger. La liste n'est remplacée que si elle a changé.
   useEffect(() => {
     let alive = true;
     let last = '';
     const load = () =>
-      fetchTeamVideos().then((list) => {
+      fetchTeamVideos(pubSpace).then((list) => {
         if (!alive || !list) return;
         const text = JSON.stringify(list);
         if (text === last) return;
@@ -692,7 +702,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearInterval(timer);
       sub.remove();
     };
-  }, []);
+  }, [pubSpace]);
 
   const account = useMemo(
     () => (box ? (auth.accounts.find((a) => a.id === box.id) ?? null) : null),
@@ -707,7 +717,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cat, setCat] = useState(START_CATALOG);
   const catRef = useRef(cat);
   catRef.current = cat;
-  useEffect(() => watchCatalog(setCat), []);
+  // Deux catalogues : celui des pros pour un compte pro, sinon celui des particuliers.
+  const catSpace: CatalogSpace = account?.type === 'pro' ? 'b2b' : 'b2c';
+  useEffect(() => {
+    // Changement d'espace : le catalogue de l'autre espace ne reste pas affiché un instant.
+    setCat((c) => (c.doc.space && c.doc.space !== catSpace ? START_CATALOG : c));
+    setPubSpace(catSpace);
+    return watchCatalog(setCat, catSpace);
+  }, [catSpace]);
 
   const accountType = account?.type ?? null;
   const accountCountry = account?.country ?? '';
@@ -1166,6 +1183,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [setData, sendOrder],
   );
 
+  // ───── Programme d'un acheteur pro
+  const sendProgramme = useCallback<Store['sendProgramme']>(async (input) => {
+    const acc = live.current.account;
+    const reference = `PRG-${referenceCode()}`;
+    if (!acc || acc.type !== 'pro') return { ok: false, reference, message: 'Un programme se fait depuis un compte professionnel.' };
+    const result = await transmit(buildProgrammePayload(reference, input, acc));
+    if (result === 'sent') return { ok: true, reference, message: `Programme ${reference} envoyé. Notre équipe vous contacte pour le mettre en place.` };
+    return { ok: false, reference, message: result === 'not_connected' ? 'Envoi impossible : l’application n’est pas reliée à notre équipe.' : 'Envoi impossible pour le moment. Vérifiez la connexion, puis réessayez.' };
+  }, []);
+
   // ───── Demande d'un professionnel
   const sendToTeam = useCallback(
     (request: ProRequest) => {
@@ -1184,8 +1211,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (fields) => {
       const lines = currentLines();
       const now = Date.now();
+      // Une seule devise par demande : celle des prix pros du compte (jamais additionnées).
+      const curs = [...new Set(lines.map((l) => live.current.byId[l.id]?.currency ?? 'EUR'))];
       const request: ProRequest = {
         ...fields,
+        currency: curs.length === 1 ? curs[0] : 'EUR',
         id: now.toString(36),
         number: `DP-${referenceCode()}`,
         createdAt: now,
@@ -1440,6 +1470,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addAddress,
       placeOrder,
       placeRequest,
+      sendProgramme,
       cancelRequest,
       advanceOrder,
       advanceRequest,
@@ -1490,6 +1521,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addAddress,
       placeOrder,
       placeRequest,
+      sendProgramme,
       cancelRequest,
       advanceOrder,
       advanceRequest,

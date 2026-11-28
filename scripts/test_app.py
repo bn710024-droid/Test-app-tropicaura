@@ -239,8 +239,9 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(800)
     page.get_by_role('tab', name=re.compile('Profil')).click()
-    page.get_by_text('Tour de contrôle').wait_for(timeout=10000)
-    check('profile: control tower area with 4 links', page.get_by_text('Non connecté').count() == 4)
+    page.get_by_text('Vos données').wait_for(timeout=10000)
+    # Carte technique « Tour de contrôle » retirée du Profil (28/11/2026).
+    check('profile: no technical control tower card', page.get_by_text('Tour de contrôle').count() == 0 and page.get_by_text('Non connecté').count() == 0)
     page.screenshot(path='/tmp/shot-profile-control.png')
     ctx.close()
 

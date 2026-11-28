@@ -66,6 +66,8 @@ import { C, CLIP, F, R, shadow } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
+import { ProSheetDetails, ProSheetHead } from '../components/ProSheetView';
+import { ProgrammeSheet } from '../components/ProgrammeSheet';
 
 const LEAF = require('../assets/decor/leaf.webp');
 const LEAF_SOFT = require('../assets/decor/leaf-soft.webp');
@@ -202,6 +204,7 @@ export function ProductScreen() {
   // Professionnels : un produit peut avoir plusieurs offres (avion, bateau). `o` est l'offre
   // choisie ; pour un particulier ou une offre unique, c'est le produit lui-même.
   const [choice, setChoice] = useState<Record<string, string>>({});
+  const [programme, setProgramme] = useState(false);
   const o = p.offers ? (p.offers.find((x) => x.id === choice[p.id]) ?? p.offers[0]) : p;
   // À l'ouverture, aucun emballage n'est présélectionné : le produit initial s'applique
   // (son visuel, son prix, son unité, ses minimums). Quand le client choisit un emballage,
@@ -597,7 +600,8 @@ export function ProductScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 150 + bottom + 44 }}
+        // Pros : la fin de la fiche (prix, bouton programme) reste au-dessus du dégradé du quai.
+        contentContainerStyle={{ paddingBottom: 150 + bottom + 44 + (isPro ? 56 : 0) }}
       >
         <GestureDetector gesture={panStage} touchAction="pan-y">
           <View style={[styles.stage, { height: stageH + top + 96 }]}>
@@ -783,6 +787,9 @@ export function ProductScreen() {
                 ) : null}
               </Animated.View>
 
+              {/* Espace Pros : statut, compte à rebours, badge GlobalG.A.P, volume, variétés, calibres. */}
+              {isPro && p.proSheet && <ProSheetHead sheet={p.proSheet} />}
+
               {isPro && (
                 <OfferPicker
                   product={p}
@@ -806,6 +813,10 @@ export function ProductScreen() {
                 )}
                 <Text style={styles.description}>{p.description}</Text>
               </Animated.View>
+
+              {isPro && p.proSheet && (
+                <ProSheetDetails sheet={p.proSheet} onProgramme={() => setProgramme(true)} />
+              )}
 
               {/* Choix de l'emballage : seulement si le produit en a d'actifs. Produit frais :
                   aucun n'est coché, « Produit initial » revient au produit nu. Produit emballé :
@@ -899,6 +910,16 @@ export function ProductScreen() {
           onPress={goToCart}
         />
       </View>
+
+      {isPro && p.proSheet && (
+        <ProgrammeSheet
+          visible={programme}
+          onClose={() => setProgramme(false)}
+          productId={p.productId ?? p.id}
+          productName={p.name}
+          sheet={p.proSheet}
+        />
+      )}
 
       {/* Quai d'achat */}
       <View style={[styles.dock, { paddingBottom: bottom + 6 }]}>

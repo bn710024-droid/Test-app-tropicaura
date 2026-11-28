@@ -144,7 +144,9 @@ function TabItem({
   const reduced = useReducedMotion();
   // Largeur réelle du libellé, mesurée une fois : il n'est jamais coupé.
   const [measured, setMeasured] = useState<number | null>(null);
-  const textW = measured ?? estimate(tab, m.font);
+  // Jamais plus étroit que l'estimation : une mesure prise avant le chargement de la police
+  // (plus étroite) coupait « Marché » en « Marc… ».
+  const textW = Math.max(measured ?? 0, estimate(tab, m.font));
   const labelW = m.padL + textW + m.padR;
 
   const open = useDerivedValue(() => tabOpen(index, progress.value, jump.value, count));

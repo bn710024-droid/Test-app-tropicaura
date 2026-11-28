@@ -15,6 +15,7 @@ import { useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, warn } from '../lib/haptics';
+import { TEAM_ENDPOINT } from '../lib/config';
 
 const NOTE_MAX = 300;
 
@@ -293,13 +294,17 @@ export function RequestScreen() {
               organiser le paiement.
             </Text>
           </View>
-          <View style={styles.demo}>
-            <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
-            <Text style={styles.demoText}>
-              Prototype : le logiciel de notre équipe n’est pas encore connecté. Votre demande est
-              enregistrée sur cet appareil et partira dès que la liaison sera en place.
-            </Text>
-          </View>
+          {/* Application reliée à l'équipe : la demande part tout de suite. Le message d'attente
+              ne s'affiche que sans liaison configurée. */}
+          {!TEAM_ENDPOINT && (
+            <View style={styles.demo}>
+              <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
+              <Text style={styles.demoText}>
+                Votre demande est enregistrée sur cet appareil et partira dès que la liaison avec
+                notre équipe sera en place.
+              </Text>
+            </View>
+          )}
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: bottom + 4 }]}>

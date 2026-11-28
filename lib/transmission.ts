@@ -12,6 +12,41 @@ import type { Account, Order, ProRequest, StatusId } from './store';
  */
 export const PAYLOAD_VERSION = 2;
 
+/** Programme d'un acheteur pro : une quantité étalée dans le temps (compte obligatoire). */
+export type ProgrammeInput = {
+  productId: string;
+  product: string;
+  calibres: string[];
+  packaging: string;
+  quantity: number;
+  unit: 'kg' | 'tonnes' | 'conteneurs';
+  start: string;
+  end: string | null;
+  frequency: 'hebdomadaire' | 'mensuelle' | 'ponctuelle';
+  destination: { country: string; place: string };
+  details: string;
+};
+
+export function buildProgrammePayload(reference: string, programme: ProgrammeInput, account: Account) {
+  return {
+    version: PAYLOAD_VERSION,
+    type: 'programme',
+    reference,
+    createdAt: new Date().toISOString(),
+    country: account.country ?? '',
+    customer: {
+      accountId: account.id,
+      activity: account.activity ?? null,
+      company: account.company ?? '',
+      contact: account.name ?? '',
+      phone: account.phone ?? '',
+      email: account.email ?? '',
+      whatsapp: account.whatsapp ?? '',
+    },
+    programme,
+  };
+}
+
 export function buildRequestPayload(request: ProRequest, account: Account | undefined) {
   return {
     version: PAYLOAD_VERSION,
@@ -19,7 +54,8 @@ export function buildRequestPayload(request: ProRequest, account: Account | unde
     reference: request.number,
     createdAt: new Date(request.createdAt).toISOString(),
     incoterm: request.incoterm,
-    currency: 'EUR',
+    // Devise des prix pros du compte (groupe de pays) ; jamais convertie.
+    currency: request.currency ?? 'EUR',
     lines: request.lines.map((l) => ({
       productId: l.id.split(':')[0],
       product: l.name ?? l.id,

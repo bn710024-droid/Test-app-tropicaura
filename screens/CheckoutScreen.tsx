@@ -6,6 +6,7 @@ import { TextInput } from '../components/Input';
 import { useNavigation } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { AddressSheet } from '../components/AddressSheet';
 import { Backdrop } from '../components/Backdrop';
 import { PrimaryButton, RoundButton } from '../components/Buttons';
@@ -36,7 +37,8 @@ function Option({
   detail: string;
   /** Ligne de prix, sous le détail. */
   price?: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  /** Icône Ionicons, ou `moto` (livraison à domicile au Sénégal, par nos livreurs à moto). */
+  icon: React.ComponentProps<typeof Ionicons>['name'] | 'moto';
   selected: boolean;
   onPress: () => void;
 }) {
@@ -56,7 +58,11 @@ function Option({
       ]}
     >
       <View style={[styles.optionIcon, selected && { backgroundColor: C.leaf }]}>
-        <Ionicons name={icon} size={18} color={selected ? C.onLeaf : C.textDim} />
+        {icon === 'moto' ? (
+          <MaterialCommunityIcons name="moped-outline" size={19} color={selected ? C.onLeaf : C.textDim} />
+        ) : (
+          <Ionicons name={icon} size={18} color={selected ? C.onLeaf : C.textDim} />
+        )}
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.optionTitle}>{title}</Text>
@@ -399,7 +405,7 @@ export function CheckoutScreen() {
                     : 'Nous expédions du Sénégal jusqu’à votre adresse'
               }
               price={fee == null ? (address ? 'Tarif à confirmer' : 'Tarif selon le pays de destination') : `+ ${money(fee, feeCurrency)}`}
-              icon="airplane-outline"
+              icon={senegal ? 'moto' : 'airplane-outline'}
               selected={transport}
               onPress={() => setTransport(true)}
             />

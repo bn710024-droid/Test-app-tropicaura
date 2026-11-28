@@ -26,10 +26,11 @@ export function postsFor(list: PhotoPost[], pro: boolean) {
 }
 
 /** Publications photo de l'équipe ; `null` si la tour n'est pas joignable (on garde les précédentes). */
-export async function fetchPhotoPosts(): Promise<PhotoPost[] | null> {
+export async function fetchPhotoPosts(space: 'b2c' | 'b2b' = 'b2c'): Promise<PhotoPost[] | null> {
   if (!POSTS_ENDPOINT) return null;
   try {
-    const response = await fetch(POSTS_ENDPOINT);
+    // Chaque espace ses publications : celles des pros ne s'affichent que chez les pros.
+    const response = await fetch(`${POSTS_ENDPOINT}&espace=${space}`);
     if (!response.ok) return null;
     const raw: unknown = await response.json();
     if (!Array.isArray(raw)) return null;

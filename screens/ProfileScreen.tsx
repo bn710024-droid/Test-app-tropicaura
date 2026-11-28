@@ -10,7 +10,6 @@ import { Field } from '../components/Field';
 import { PAGE_SCROLL } from '../components/PageSwipe';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
-import { CONTROL_LINKS } from '../lib/control';
 import { countryName } from '../lib/countries';
 import { formatAddress, kgText } from '../lib/format';
 import { initials, isEmail, isPhone } from '../lib/identity';
@@ -330,30 +329,6 @@ export function ProfileScreen() {
                 ? `Catalogue : reçu de la base de contrôle${catalogExample ? ' (données d’exemple)' : ''}, relu toutes les minutes.`
                 : 'Catalogue : dernière copie reçue, conservée sur cet appareil (réseau indisponible).'}
           </Text>
-        </View>
-
-        {/* Espace de raccordement à la future application de contrôle de l'équipe. */}
-        <View style={styles.card}>
-          <Text style={[styles.cardTitle, { marginBottom: 4 }]} accessibilityRole="header">
-            Tour de contrôle
-          </Text>
-          <Text style={styles.addressText}>
-            {TEAM_ENDPOINT
-              ? 'Reliée à la base de contrôle de notre équipe : produits, emballages, prix, rayons, annonces et statuts de vos commandes s’y règlent, relus toutes les minutes.'
-              : 'Raccordements préparés vers l’application de contrôle de notre équipe. Dès que leurs adresses seront configurées, produits, emballages (carton, sachet, box, pot…), prix, offres, règles et profils se régleront depuis là-bas, sans modifier l’application.'}
-          </Text>
-          {CONTROL_LINKS.map((l) => (
-            <View key={l.id} style={styles.linkRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.linkLabel}>{l.label}</Text>
-                <Text style={styles.linkScope}>{l.scope}</Text>
-              </View>
-              <View style={[styles.linkDot, l.connected && styles.linkDotOn]} />
-              <Text style={[styles.linkState, l.connected && styles.linkStateOn]}>
-                {l.connected ? 'Connecté' : 'Non connecté'}
-              </Text>
-            </View>
-          ))}
         </View>
 
         <View style={styles.actions}>

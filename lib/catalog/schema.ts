@@ -1,3 +1,5 @@
+import { parsePro, parseProGroups, type ProGroups, type ProSheetDoc } from '../pro';
+
 /**
  * Format du catalogue — la source de données commune aux deux applications (particuliers et
  * professionnels) et au futur logiciel de contrôle sur ordinateur.
@@ -197,6 +199,8 @@ export type CatalogProduct = {
   demo: boolean;
   /** Particuliers : 'emballe' = vendu uniquement par ses emballages, prix par zone. */
   b2c?: 'emballe' | 'frais';
+  /** Espace Pros : fiche pro (statut, offres par groupe de pays, logistique, médias…). */
+  pro?: ProSheetDoc;
   retail: RetailOffer | null;
   wholesale: WholesaleOffer[];
   /** Conditionnements proposés aux particuliers ; liste vide : aucun. */
@@ -268,6 +272,10 @@ export type CatalogDocument = {
   transport?: Readonly<Record<string, { XOF: number | null; EUR: number | null; USD: number | null }>>;
   /** Pays du franc CFA et de l'euro (le reste : dollar), publiés par la tour. */
   zones?: { XOF: string[]; EUR: string[] };
+  /** Catalogue des particuliers ('b2c') ou des grossistes et importateurs ('b2b'). */
+  space?: 'b2c' | 'b2b';
+  /** Groupes de prix des pros (devise de l'acheteur = celle de son groupe). */
+  proGroups?: ProGroups;
 };
 
 /** Valeurs de départ des règles (demandées pour les grossistes et importateurs). */
@@ -598,6 +606,10 @@ function parseProduct(raw: unknown): CatalogProduct | null {
     bio: p.bio === true,
     demo: p.demo === true,
     ...(p.b2c === 'emballe' ? { b2c: 'emballe' as const } : null),
+    ...(() => {
+      const pro = parsePro(p.pro);
+      return pro ? { pro } : null;
+    })(),
     rating: typeof p.rating === 'number' ? p.rating : 0,
     reviews: typeof p.reviews === 'number' ? p.reviews : 0,
     retail: parseRetail(p.retail),
@@ -649,6 +661,11 @@ export function parseCatalog(raw: unknown): CatalogDocument | null {
     ...(productRequest !== undefined ? { productRequest } : null),
     ...(transport ? { transport } : null),
     ...(zones ? { zones } : null),
+    ...(d.space === 'b2b' || d.space === 'b2c' ? { space: d.space } : null),
+    ...(() => {
+      const proGroups = parseProGroups(d.proGroups);
+      return proGroups ? { proGroups } : null;
+    })(),
   };
 }
 
