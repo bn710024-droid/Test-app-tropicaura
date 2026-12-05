@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
-import { useCartDrop } from '../lib/cartDrop';
+import { useCartDrop, useLandedValue } from '../lib/cartDrop';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
 import { useNavigation } from '@react-navigation/native';
@@ -138,6 +138,8 @@ export function HomeScreen() {
   } = useStore();
   const toast = useToast();
   const { drop } = useCartDrop();
+  // Compteur du panier : change quand le produit tombe dedans, pas avant (lib/cartDrop.tsx).
+  const shownCart = useLandedValue(cartCount);
   const { width, top, bottom, desktop, page } = useFrame();
   const [filter, setFilter] = useState<FilterId>('tout');
   const [query, setQuery] = useState('');
@@ -351,7 +353,7 @@ export function HomeScreen() {
             <RoundButton
               icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
               label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
-              badge={cartCount}
+              badge={shownCart}
               onPress={() => setTab('cart')}
               size={48}
             />

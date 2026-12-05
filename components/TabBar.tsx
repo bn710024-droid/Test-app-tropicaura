@@ -17,7 +17,7 @@ import type { TabId } from '../lib/store';
 import { C, F, R, shadow } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
-import { useCartTarget, useOnCartLand } from '../lib/cartDrop';
+import { useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -292,6 +292,8 @@ export function TabBar({
   pro: boolean;
 }) {
   const { bottom, width } = useFrame();
+  // Le compteur du panier change quand le produit tombe dans l'onglet, pas avant.
+  const shownCart = useLandedValue(cartCount);
   const tabs = pro ? PRO_TABS : RETAIL_TABS;
   const metrics = metricsFor(width, tabs);
   return (
@@ -323,7 +325,7 @@ export function TabBar({
               t.id === 'favorites'
                 ? newVideos
                 : t.id === 'cart' || t.id === 'requests'
-                  ? cartCount
+                  ? shownCart
                   : 0
             }
             badgeNoun={

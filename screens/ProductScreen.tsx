@@ -25,7 +25,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useCartDrop, useCartTarget, useOnCartLand } from '../lib/cartDrop';
+import { useCartDrop, useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -517,6 +517,8 @@ export function ProductScreen() {
   }));
 
   const { drop } = useCartDrop();
+  // Compteur du panier : change quand le produit tombe dedans, pas avant (lib/cartDrop.tsx).
+  const shownCart = useLandedValue(cartCount);
   const focused = useIsFocused();
   const cartTarget = useCartTarget(focused);
   const cartBump = useSharedValue(1);
@@ -928,7 +930,7 @@ export function ProductScreen() {
           <RoundButton
             icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
             label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
-            badge={cartCount}
+            badge={shownCart}
             onPress={goToCart}
           />
         </Animated.View>

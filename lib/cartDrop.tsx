@@ -24,9 +24,11 @@ type Api = {
   /** Icône du panier visible en ce moment (la dernière inscrite gagne). */
   register: (node: View) => () => void;
   onLand: (fn: () => void) => () => void;
+  /** Un produit est encore en l'air : les compteurs du panier attendent son arrivée. */
+  isFlying: () => boolean;
 };
 
-const Ctx = createContext<Api>({ drop: () => {}, register: () => () => {}, onLand: () => () => {} });
+const Ctx = createContext<Api>({ drop: () => {}, register: () => () => {}, onLand: () => () => {}, isFlying: () => false });
 
 const DURATION = 700;
 const MAX = 120;
@@ -55,24 +57,32 @@ export function CartDropProvider({ children }: { children: React.ReactNode }) {
   const landers = useRef(new Set<() => void>());
   const [flying, setFlying] = useState<{ image: Photo; from: Rect; to: Rect; key: number } | null>(null);
   const t = useSharedValue(0);
+  // Produits partis et pas encore arrivés (compté dès l'appui, avant toute mesure).
+  const pending = useRef(0);
 
-  const land = useCallback(() => {
-    setFlying(null);
+  // Un produit est arrivé (ou n'a pas pu voler) : les compteurs peuvent changer, l'icône rebondit.
+  const release = useCallback(() => {
+    pending.current = Math.max(0, pending.current - 1);
     landers.current.forEach((fn) => fn());
   }, []);
+  const land = useCallback(() => {
+    setFlying(null);
+    release();
+  }, [release]);
 
   const api = useMemo<Api>(
     () => ({
       drop: (from, image) => {
+        pending.current += 1;
         const target = targets.current[targets.current.length - 1];
         const hostNode = host.current;
         if (reduced || !target || !hostNode || !from) {
-          land();
+          release();
           return;
         }
         const go = (src: Rect) => {
           measure(target, hostNode, (dst) => {
-            if (!(src.w > 0 && dst.w > 0)) return land();
+            if (!(src.w > 0 && dst.w > 0)) return release();
             const size = Math.min(MAX, src.w, src.h);
             setFlying({
               image,
@@ -83,7 +93,9 @@ export function CartDropProvider({ children }: { children: React.ReactNode }) {
             t.value = 0;
             t.value = withTiming(1, { duration: DURATION, easing: Easing.linear }, (done) => {
               'worklet';
+              // Vol remplacé par un nouveau (appuis rapides) : il compte quand même comme arrivé.
               if (done) runOnJS(land)();
+              else runOnJS(release)();
             });
           });
         };
@@ -102,8 +114,9 @@ export function CartDropProvider({ children }: { children: React.ReactNode }) {
           landers.current.delete(fn);
         };
       },
+      isFlying: () => pending.current > 0,
     }),
-    [reduced, land, t],
+    [reduced, land, release, t],
   );
 
   const style = useAnimatedStyle(() => {
@@ -162,6 +175,33 @@ export function useOnCartLand(fn: () => void) {
     latest.current = fn;
   });
   useEffect(() => onLand(() => latest.current()), [onLand]);
+}
+
+/**
+ * Valeur d'un compteur du panier telle qu'on la montre : elle ne change qu'à l'arrivée du produit
+ * qui tombe dedans, comme s'il y entrait. Sans vol en cours, elle suit tout de suite.
+ */
+export function useLandedValue<T>(value: T): T {
+  const { onLand, isFlying } = useContext(Ctx);
+  const [shown, setShown] = useState(value);
+  // La valeur réelle change : montrée tout de suite s'il n'y a rien en l'air, sinon à l'arrivée.
+  const [seen, setSeen] = useState(value);
+  if (!Object.is(seen, value)) {
+    setSeen(value);
+    if (!isFlying()) setShown(value);
+  }
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  });
+  useEffect(
+    () =>
+      onLand(() => {
+        if (!isFlying()) setShown(latest.current);
+      }),
+    [onLand, isFlying],
+  );
+  return shown;
 }
 
 const styles = StyleSheet.create({
