@@ -17,6 +17,7 @@ import type { TabId } from '../lib/store';
 import { C, F, R, shadow } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
+import { useCartTarget, useOnCartLand } from '../lib/cartDrop';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -144,12 +145,23 @@ function TabItem({
   const reduced = useReducedMotion();
   // Largeur réelle du libellé, mesurée une fois : il n'est jamais coupé.
   const [measured, setMeasured] = useState<number | null>(null);
-  const textW = measured ?? estimate(tab, m.font);
+  // Jamais plus étroit que l'estimation : une mesure prise avant le chargement de la police
+  // (plus étroite) coupait « Marché » en « Marc… ».
+  const textW = Math.max(measured ?? 0, estimate(tab, m.font));
   const labelW = m.padL + textW + m.padR;
 
   const open = useDerivedValue(() => tabOpen(index, progress.value, jump.value, count));
   const press = useSharedValue(1);
   const pop = useSharedValue(1);
+
+  // Onglet du panier (ou de la demande) : c'est là que tombent les produits ajoutés, et l'icône
+  // rebondit à leur arrivée (lib/cartDrop.tsx).
+  const isCart = tab.id === 'cart' || tab.id === 'requests';
+  const dropTarget = useCartTarget(isCart);
+  useOnCartLand(() => {
+    if (!isCart || reduced) return;
+    pop.value = withSequence(withTiming(1.3, { duration: 120 }), withSpring(1, { damping: 8, stiffness: 260 }));
+  });
 
   // Petit rebond de l'icône quand le bouton devient l'onglet courant (appui ou glissement).
   const mounted = useRef(false);
@@ -221,7 +233,7 @@ function TabItem({
           itemStyle,
         ]}
       >
-        <View style={disc}>
+        <View ref={dropTarget} collapsable={false} style={disc}>
           <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, discStyle]} />
           <Animated.View style={[styles.iconLayer, offStyle]}>
             <Ionicons name={tab.iconOff} size={20} color={C.textDim} />

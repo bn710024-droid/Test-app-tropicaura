@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
 import type { Product, ProductFormat } from '../lib/data';
-import { money, priceText } from '../lib/format';
+import { contentsText, money, priceText } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { tick } from '../lib/haptics';
 
@@ -23,6 +23,8 @@ type Props = {
  * ne permet aucun total. Sans visuel publié, une icône tient lieu de case.
  */
 export function FormatPicker({ product, selected, onSelect }: Props) {
+  // Position du doigt ou de la souris à l'appui : un relâché ailleurs est un glisser, pas un choix.
+  const downX = useRef(0);
   const formats = product.formats ?? [];
   if (formats.length === 0) return null;
   const scroll = formats.length >= 2;
@@ -45,6 +47,10 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
         accessibilityRole="radiogroup"
         accessibilityLabel={`Formats disponibles pour ${product.name}`}
       >
+        {/* Produit frais : le produit initial reste accessible (kilo ou pièce). Produit emballé :
+            il n'y a que ses emballages. */}
+        {!product.packed && (
+          <>
         {/* Le produit initial reste toujours accessible : il revient à l'aperçu et aux
             règles de vente configurés (kilo ou pièce). */}
         <PressableScale
@@ -86,13 +92,20 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
           </View>
         </PressableScale>
 
+          </>
+        )}
         {formats.map((f) => {
           const on = f.id === selected?.id;
           return (
             <PressableScale
               key={f.id}
               scaleTo={0.96}
-              onPress={() => {
+              onPressIn={(e) => {
+                downX.current = e.nativeEvent.pageX;
+              }}
+              onPress={(e) => {
+                // Un glisser (souris ou doigt) relâché sur un emballage ne le choisit pas.
+                if (Math.abs(e.nativeEvent.pageX - downX.current) > 8) return;
                 if (on) return;
                 tick();
                 onSelect(f.id);
@@ -101,7 +114,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
               accessibilityState={{ selected: on }}
               aria-checked={on}
               accessibilityLabel={`${f.label}${f.detail ? ` ${f.detail}` : ''}${
-                f.grams ? `, contient ${f.grams} grammes` : ''
+                f.grams ? `, contient ${contentsText(f.grams)}` : ''
               }${f.price === null ? ', prix à compléter' : `, ${money(f.price, f.currency)} par ${f.noun[0]}`}`}
               style={[styles.card, scroll && styles.cardScroll, on && styles.cardOn]}
             >
@@ -140,7 +153,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
                   <Text style={styles.price} numberOfLines={1}>
                     {money(f.price, f.currency)}
                     <Text style={styles.per}>
-                      {f.grams ? ` /\u00A0${f.grams}\u00A0g` : ` / ${f.noun[0]}`}
+                      {f.grams ? ` /\u00A0${contentsText(f.grams)}` : ` / ${f.noun[0]}`}
                     </Text>
                   </Text>
                 )}

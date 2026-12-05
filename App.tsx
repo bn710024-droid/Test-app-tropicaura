@@ -28,6 +28,8 @@ import type { RootStackParamList } from './lib/navigation';
 import { StoreProvider, TabId, useStore } from './lib/store';
 import { DESKTOP_MIN, useFrame } from './lib/useFrame';
 import { FlightProvider } from './lib/flight';
+import { CartDropProvider } from './lib/cartDrop';
+import { Curtain } from './components/Curtain';
 import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
@@ -83,6 +85,30 @@ function Root() {
   );
 }
 
+/**
+ * « Commander » et « Envoyer ma demande » montent en rideau (components/Curtain.tsx). Sur le web,
+ * l'écran d'où l'on vient reste affiché dessous (modale transparente) ; sur iPhone et Android,
+ * l'animation native du bas vers le haut.
+ */
+const CURTAIN_OPTIONS =
+  Platform.OS === 'web'
+    ? ({ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const)
+    : ({ animation: 'slide_from_bottom' } as const);
+function CheckoutCurtain() {
+  return (
+    <Curtain>
+      <CheckoutScreen />
+    </Curtain>
+  );
+}
+function RequestCurtain() {
+  return (
+    <Curtain>
+      <RequestScreen />
+    </Curtain>
+  );
+}
+
 function stack(accountId: string) {
   return (
     <NavigationContainer
@@ -105,16 +131,8 @@ function stack(accountId: string) {
           // Ouverte depuis une carte, la fiche apparaît en fondu : sa photo arrive de la carte.
           options={({ route }) => ({ animation: route.params.fly ? 'fade' : 'slide_from_right' })}
         />
-        <Stack.Screen
-          name="Checkout"
-          component={CheckoutScreen}
-          options={{ animation: 'slide_from_bottom' }}
-        />
-        <Stack.Screen
-          name="Request"
-          component={RequestScreen}
-          options={{ animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="Checkout" component={CheckoutCurtain} options={CURTAIN_OPTIONS} />
+        <Stack.Screen name="Request" component={RequestCurtain} options={CURTAIN_OPTIONS} />
         <Stack.Screen
           name="Success"
           component={SuccessScreen}
@@ -159,7 +177,9 @@ export default function App() {
             <StoreProvider>
               <ToastProvider>
                 <FlightProvider>
-                  <Root />
+                  <CartDropProvider>
+                    <Root />
+                  </CartDropProvider>
                 </FlightProvider>
               </ToastProvider>
             </StoreProvider>

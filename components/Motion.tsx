@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, ViewStyle } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -105,3 +105,32 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 });
+
+/**
+ * Montant qui défile (29,48 → 32,43 → … → 45,97) au lieu de sauter, comme le total de la barre
+ * du panier dans la vidéo de référence : 600 ms, freinage doux. À placer dans un <Text>.
+ */
+export function RollingAmount({ value, format }: { value: number; format: (v: number) => string }) {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    from.current = value;
+    if (reduced || start === value) {
+      setShown(value);
+      return;
+    }
+    const t0 = Date.now();
+    let raf = 0;
+    const step = () => {
+      const k = Math.min(1, (Date.now() - t0) / 600);
+      const eased = 1 - Math.pow(1 - k, 4);
+      setShown(start + (value - start) * eased);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, reduced]);
+  return <>{format(shown)}</>;
+}

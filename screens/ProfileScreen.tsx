@@ -10,11 +10,11 @@ import { Field } from '../components/Field';
 import { PAGE_SCROLL } from '../components/PageSwipe';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
-import { CONTROL_LINKS } from '../lib/control';
 import { countryName } from '../lib/countries';
 import { formatAddress, kgText } from '../lib/format';
 import { initials, isEmail, isPhone } from '../lib/identity';
 import type { Nav } from '../lib/navigation';
+import { TEAM_ENDPOINT } from '../lib/config';
 import { ACTIVITY_LABEL, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useToast } from '../lib/toast';
@@ -109,7 +109,7 @@ export function ProfileScreen() {
     });
     if (!result.ok) return setErrors({ form: result.error });
     setEditing(false);
-    toast('Profil mis à jour');
+    toast(result.notice ?? 'Profil mis à jour');
   };
 
   return (
@@ -318,42 +318,17 @@ export function ProfileScreen() {
             Vos données
           </Text>
           <Text style={styles.addressText}>
-            Prototype sans serveur : votre compte, vos favoris et vos{' '}
-            {isPro ? 'demandes' : 'commandes'} sont enregistrés sur cet appareil uniquement. Pour
-            les retrouver après une déconnexion, reconnectez-vous ici avec votre e-mail ou votre
-            numéro.
+            {TEAM_ENDPOINT
+              ? `Votre compte et vos favoris sont enregistrés sur cet appareil. Vos ${isPro ? 'demandes' : 'commandes'} sont transmises à notre équipe, qui en règle le suivi. Votre panier est visible par notre équipe, pour vous aider à finaliser votre commande. Pour les retrouver après une déconnexion, reconnectez-vous ici avec votre e-mail ou votre numéro.`
+              : `Prototype sans serveur : votre compte, vos favoris et vos ${isPro ? 'demandes' : 'commandes'} sont enregistrés sur cet appareil uniquement. Pour les retrouver après une déconnexion, reconnectez-vous ici avec votre e-mail ou votre numéro.`}
           </Text>
           <Text style={[styles.addressText, { marginTop: 10 }]}>
             {catalogOrigin === 'exemple'
               ? 'Catalogue : données d’exemple embarquées dans l’application. La base de contrôle de notre équipe n’est pas encore connectée ; les produits, prix et offres affichés sont à remplacer par les données réelles.'
               : catalogOrigin === 'base'
-                ? `Catalogue : reçu de la base de contrôle${catalogExample ? ' (données d’exemple)' : ''}.`
+                ? `Catalogue : reçu de la base de contrôle${catalogExample ? ' (données d’exemple)' : ''}, relu toutes les minutes.`
                 : 'Catalogue : dernière copie reçue, conservée sur cet appareil (réseau indisponible).'}
           </Text>
-        </View>
-
-        {/* Espace de raccordement à la future application de contrôle de l'équipe. */}
-        <View style={styles.card}>
-          <Text style={[styles.cardTitle, { marginBottom: 4 }]} accessibilityRole="header">
-            Tour de contrôle
-          </Text>
-          <Text style={styles.addressText}>
-            Raccordements préparés vers l’application de contrôle de notre équipe. Dès que leurs
-            adresses seront configurées, produits, emballages (carton, sachet, box, pot…), prix,
-            offres, règles et profils se régleront depuis là-bas, sans modifier l’application.
-          </Text>
-          {CONTROL_LINKS.map((l) => (
-            <View key={l.id} style={styles.linkRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.linkLabel}>{l.label}</Text>
-                <Text style={styles.linkScope}>{l.scope}</Text>
-              </View>
-              <View style={[styles.linkDot, l.connected && styles.linkDotOn]} />
-              <Text style={[styles.linkState, l.connected && styles.linkStateOn]}>
-                {l.connected ? 'Connecté' : 'Non connecté'}
-              </Text>
-            </View>
-          ))}
         </View>
 
         <View style={styles.actions}>

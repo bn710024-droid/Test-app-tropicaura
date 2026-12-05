@@ -15,7 +15,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 socketserver.TCPServer.allow_reuse_address = True
-httpd = socketserver.TCPServer(('127.0.0.1', 8899), Handler)
+httpd = socketserver.ThreadingTCPServer(('127.0.0.1', 8899), Handler)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
 RESULTS = []
@@ -187,7 +187,7 @@ with sync_playwright() as pw:
     after_pot = page.evaluate("Math.max(0, ...[...document.querySelectorAll('div')].map(d => d.scrollTop))")
     check('baobab: pot choice scrolls to top', after_pot < 60, f'after={after_pot}')
     check('baobab: total 5,20 € pot', page.get_by_text('5,20 €', exact=True).count() >= 1)
-    check('baobab: contenu 200 g par pot', page.get_by_text(re.compile('Contenu : 200 g par pot')).count() >= 1)
+    check('baobab: contenu 200 g par pot', page.get_by_text(re.compile('Contenu : 200[ \u00A0]g par pot')).count() >= 1)
     page.screenshot(path='/tmp/shot-baobab-pot.png')
     # Retour au produit initial plus bas dans la fiche
     page.get_by_role('radio', name=re.compile('^Produit initial')).click()
@@ -239,8 +239,9 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(800)
     page.get_by_role('tab', name=re.compile('Profil')).click()
-    page.get_by_text('Tour de contrôle').wait_for(timeout=10000)
-    check('profile: control tower area with 4 links', page.get_by_text('Non connecté').count() == 4)
+    page.get_by_text('Vos données').wait_for(timeout=10000)
+    # Carte technique « Tour de contrôle » retirée du Profil (28/11/2026).
+    check('profile: no technical control tower card', page.get_by_text('Tour de contrôle').count() == 0 and page.get_by_text('Non connecté').count() == 0)
     page.screenshot(path='/tmp/shot-profile-control.png')
     ctx.close()
 
@@ -287,7 +288,7 @@ with sync_playwright() as pw:
     page2.wait_for_timeout(500)
     page2.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     page2.get_by_text('Offre professionnelle').wait_for(timeout=15000)
-    check('pro: baobab price to confirm', page2.get_by_text('Prix à confirmer').count() >= 1)
+    check('pro: baobab price on request', page2.get_by_text('Prix sur demande').count() >= 1)
     ctx2.close()
 
     # ─────────── Visibilité par pays + livraison Sénégal

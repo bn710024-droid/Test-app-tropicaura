@@ -40,7 +40,8 @@ type Props = {
   cartLabel?: string | null;
   onOpen: (id: string, fly?: boolean) => void;
   onToggleFav: (id: string) => void;
-  onAdd: (id: string) => void;
+  /** `node` : la photo de la carte, d'où le produit part vers le panier (lib/cartDrop.tsx). */
+  onAdd: (id: string, node?: View | null) => void;
 };
 
 function ProductCardBase({
@@ -184,7 +185,7 @@ function ProductCardBase({
                 withTiming(0.8, { duration: 80 }),
                 withSpring(1, { damping: 8, stiffness: 320 }),
               );
-              onAdd(p.id);
+              onAdd(p.id, imageRef.current);
             }}
             hitSlop={6}
             accessibilityRole="button"
