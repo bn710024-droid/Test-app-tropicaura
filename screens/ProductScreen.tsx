@@ -3,7 +3,7 @@ import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 import { BumpText } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -21,9 +21,11 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { useCartDrop, useCartTarget, useOnCartLand } from '../lib/cartDrop';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -514,6 +516,16 @@ export function ProductScreen() {
     opacity: interpolate(scrollY.value, [heroH - 150, heroH - 70], [0, 1], Extrapolation.CLAMP),
   }));
 
+  const { drop } = useCartDrop();
+  const focused = useIsFocused();
+  const cartTarget = useCartTarget(focused);
+  const cartBump = useSharedValue(1);
+  useOnCartLand(() => {
+    if (!focused) return;
+    cartBump.value = withSequence(withTiming(1.25, { duration: 120 }), withSpring(1, { damping: 8, stiffness: 260 }));
+  });
+  const cartBumpStyle = useAnimatedStyle(() => ({ transform: [{ scale: cartBump.value }] }));
+
   const goToCart = () => {
     setTab('cart');
     nav.popToTop();
@@ -539,6 +551,14 @@ export function ProductScreen() {
     // La sélection affichée est exactement ce qui rejoint le panier.
     setFormat(p.id, selFormat ? selFormat.id : null);
     addToCart(buy.id, q);
+    // Le produit affiché en haut saute puis tombe dans le bouton panier de la fiche.
+    const d = dims[index];
+    if (d) {
+      drop(
+        { x: width / 2 - d.w / 2, y: top + 52 + d.heroH / 2 - d.h / 2 - scrollY.value, w: d.w, h: d.h },
+        viewRing[index]?.image ?? p.image,
+      );
+    }
     success();
     setAddedId(p.id);
     if (addedTimer.current) clearTimeout(addedTimer.current);
@@ -903,12 +923,15 @@ export function ProductScreen() {
         <Animated.Text style={[styles.barTitle, barStyle]} numberOfLines={1}>
           {p.name}
         </Animated.Text>
-        <RoundButton
-          icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
-          label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
-          badge={cartCount}
-          onPress={goToCart}
-        />
+        {/* Bouton panier : c'est là que tombe le produit ajouté (lib/cartDrop.tsx), il rebondit à l'arrivée. */}
+        <Animated.View ref={cartTarget} collapsable={false} style={cartBumpStyle}>
+          <RoundButton
+            icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
+            label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
+            badge={cartCount}
+            onPress={goToCart}
+          />
+        </Animated.View>
       </View>
 
       {isPro && p.proSheet && (

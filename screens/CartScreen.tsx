@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { BumpText } from '../components/Motion';
+import { BumpText, RollingAmount } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { useNavigation } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -159,7 +159,7 @@ export function CartScreen() {
                     Sous-total{totalsByCurrency.length > 1 ? ` · ${t.currency}` : ''}
                   </Text>
                   <BumpText value={t.amount} style={styles.totalValue}>
-                    {money(t.amount, t.currency)}
+                    <RollingAmount value={t.amount} format={(v) => money(v, t.currency)} />
                   </BumpText>
                 </View>
               ))}

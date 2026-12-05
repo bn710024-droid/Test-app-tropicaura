@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
+import { useCartDrop } from '../lib/cartDrop';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
 import { useNavigation } from '@react-navigation/native';
@@ -136,6 +137,7 @@ export function HomeScreen() {
     setTab,
   } = useStore();
   const toast = useToast();
+  const { drop } = useCartDrop();
   const { width, top, bottom, desktop, page } = useFrame();
   const [filter, setFilter] = useState<FilterId>('tout');
   const [query, setQuery] = useState('');
@@ -219,7 +221,7 @@ export function HomeScreen() {
   );
 
   const onAdd = useCallback(
-    (id: string) => {
+    (id: string, node?: View | null) => {
       // Plusieurs offres (avion, bateau) : le choix se fait sur la fiche du produit.
       if ((byId[id]?.offers?.length ?? 0) > 1) {
         open(id);
@@ -227,6 +229,8 @@ export function HomeScreen() {
       }
       const added = addStep(id);
       if (!added) return;
+      // Le produit tombe dans l'onglet du panier (vidéo de référence).
+      drop(node ?? null, added.product.image);
       toast(addedMessage(added.product, added.qty, isPro), {
         image: added.product.image,
         action: {
@@ -235,7 +239,7 @@ export function HomeScreen() {
         },
       });
     },
-    [addStep, byId, open, isPro, toast, setTab],
+    [addStep, byId, open, isPro, toast, setTab, drop],
   );
 
   const activeFilter = shelves.find((f) => f.id === filter) ?? shelves[0];
