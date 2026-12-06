@@ -1,0 +1,78 @@
+{
+ "image_size": [
+  1122,
+  1402
+ ],
+ "interieur_bord": {
+  "arriere_gauche": [
+   360.0,
+   735.0
+  ],
+  "arriere_droit": [
+   1070.0,
+   818.0
+  ],
+  "avant_droit": [
+   905.0,
+   1000.0
+  ],
+  "avant_gauche": [
+   100.0,
+   865.0
+  ]
+ },
+ "etiquette": {
+  "haut_gauche": [
+   299,
+   940
+  ],
+  "haut_droit": [
+   692,
+   996
+  ],
+  "bas_droit": [
+   697,
+   1172
+  ],
+  "bas_gauche": [
+   302,
+   1104
+  ]
+ },
+ "polygone_avant": [
+  [
+   0,
+   855
+  ],
+  [
+   100,
+   858
+  ],
+  [
+   905,
+   995
+  ],
+  [
+   918,
+   1000
+  ],
+  [
+   1078,
+   815
+  ],
+  [
+   1122,
+   815
+  ],
+  [
+   1122,
+   1402
+  ],
+  [
+   0,
+   1402
+  ]
+ ],
+ "echelle_emplacements": 0.7,
+ "taille_produit_px": 235
+}

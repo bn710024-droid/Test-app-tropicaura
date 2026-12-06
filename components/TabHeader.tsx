@@ -8,20 +8,29 @@ export function TabHeader({
   accent,
   subtitle,
   right,
+  poster = false,
 }: {
   title: string;
   accent?: string;
   subtitle?: string;
   right?: React.ReactNode;
+  /** Titre « affiche » (Commandes, Favoris, Profil) : la police du nom de la fiche produit du site. */
+  poster?: boolean;
 }) {
   const { top } = useFrame();
   return (
     <View style={[styles.root, { paddingTop: top + 18 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-          {accent ? <Text style={styles.accent}> {accent}</Text> : null}
-        </Text>
+        {poster ? (
+          <Text style={styles.poster} accessibilityRole="header">
+            {`${title}${accent ? ` ${accent}` : ''}`.toUpperCase()}
+          </Text>
+        ) : (
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+            {accent ? <Text style={styles.accent}> {accent}</Text> : null}
+          </Text>
+        )}
         {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       </View>
       {right}
@@ -39,6 +48,8 @@ const styles = StyleSheet.create({
   },
   title: { color: C.text, fontFamily: F.display, fontSize: 32, lineHeight: 38 },
   accent: { fontFamily: F.displayItalic, color: C.textDim },
+  // Big Shoulders Black, capitales, interlettrage −1 %, interligne 0,95, 40 px.
+  poster: { color: C.text, fontFamily: F.poster, fontSize: 40, lineHeight: 38, letterSpacing: -0.4 },
   subtitle: {
     marginTop: 6,
     color: C.textDim,

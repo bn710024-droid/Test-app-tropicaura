@@ -54,10 +54,12 @@ import {
   buildProgrammePayload,
   type ProgrammeInput,
   fetchTracking,
+  type Follow,
   sendPosition,
   transmit,
 } from './transmission';
 import { PhotoPost, fetchPhotoPosts, postsFor } from './posts';
+import { setTowerReachable } from './suivi/online';
 import { buildCartPayload, useCartSync, type CartTime } from './cartSync';
 import { currencyOf } from './zones';
 import { REFRESH_MS, RETRY_MS, TEAM_ENDPOINT } from './config';
@@ -206,6 +208,8 @@ export type Order = {
   transmitted?: boolean;
   /** Messages de suivi publiés par la tour, un par changement de statut. */
   notifications?: TrackNotice[];
+  /** Suivi détaillé publié par la tour (livreur, temps d'arrivée, transport, note, avis). */
+  follow?: Follow;
 };
 
 export type Incoterm = 'EXW' | 'FOB';
@@ -241,6 +245,7 @@ export type ProRequest = {
   currency?: string;
   /** Messages de suivi publiés par la tour. */
   notifications?: TrackNotice[];
+  follow?: Follow;
 };
 
 export type VideoComment = { id: string; text: string; at: number };
@@ -404,6 +409,7 @@ function sanitize(
       statusAt: o.statusAt ?? o.createdAt,
       ...(typeof o.transmitted === 'boolean' ? { transmitted: o.transmitted } : null),
       ...(Array.isArray(o.notifications) ? { notifications: o.notifications } : null),
+      ...(o.follow && typeof o.follow === 'object' ? { follow: o.follow } : null),
     }));
 
   // Un conditionnement inconnu du catalogue (ou d'un autre espace) est simplement écarté.
@@ -465,17 +471,18 @@ function applyTracking(prev: Persisted, tracked: Tracked[]): Persisted {
   const orders = prev.orders.map((o) => {
     const t = byRef.get(`commande:${o.number}`);
     if (!t) return o;
-    if (o.status === t.status && o.statusAt === t.statusAt && same(o.notifications, t.notifications) && o.transmitted !== false) {
+    const sameFollow = JSON.stringify(o.follow ?? null) === JSON.stringify(t.follow ?? null);
+    if (o.status === t.status && o.statusAt === t.statusAt && same(o.notifications, t.notifications) && sameFollow && o.transmitted !== false) {
       return o;
     }
     changed = true;
-    return { ...o, status: t.status, statusAt: t.statusAt, notifications: t.notifications, transmitted: true };
+    return { ...o, status: t.status, statusAt: t.statusAt, notifications: t.notifications, follow: t.follow, transmitted: true };
   });
   const requests = prev.requests.map((r) => {
     const t = byRef.get(`demande_professionnelle:${r.number}`);
     // Une demande annulée par le client n'est pas transmise : elle reste annulée ici.
     if (!t || r.status === 'annulee') return r;
-    if (r.status === t.status && r.statusAt === t.statusAt && r.stageLabel === t.stageLabel && same(r.notifications, t.notifications)) {
+    if (r.status === t.status && r.statusAt === t.statusAt && r.stageLabel === t.stageLabel && same(r.notifications, t.notifications) && JSON.stringify(r.follow ?? null) === JSON.stringify(t.follow ?? null)) {
       return r;
     }
     changed = true;
@@ -486,6 +493,7 @@ function applyTracking(prev: Persisted, tracked: Tracked[]): Persisted {
       transmitted: true,
       ...(t.stageLabel ? { stageLabel: t.stageLabel } : null),
       notifications: t.notifications,
+      follow: t.follow,
       // Prise en charge par l'équipe : la demande passe dans « Commandes » dès qu'elle est confirmée.
       takenAt: r.takenAt ?? (t.status !== 'attente' ? t.statusAt : null),
     };
@@ -1288,6 +1296,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!alive) return;
         tracked = await fetchTracking(acc.id);
       }
+      if (alive) setTowerReachable(tracked !== null);
       if (alive && tracked && tracked.length > 0) setData((prev) => applyTracking(prev, tracked));
       // Livraison au Sénégal en cours : la position du téléphone est rafraîchie pour le livreur,
       // seulement si le client l'a partagée à la commande (aucune nouvelle demande d'accord).

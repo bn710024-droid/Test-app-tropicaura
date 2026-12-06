@@ -123,7 +123,7 @@ export function ProfileScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
       >
-        <TabHeader title="Mon" accent="profil" />
+        <TabHeader poster title="Mon" accent="profil" />
 
         <View style={[styles.card, styles.identity]}>
           <View style={styles.avatar}>

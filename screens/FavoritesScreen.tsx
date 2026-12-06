@@ -178,6 +178,7 @@ export function FavoritesScreen() {
   const header = (
     <View>
       <TabHeader
+        poster
         title="Mes"
         accent="favoris"
         subtitle={

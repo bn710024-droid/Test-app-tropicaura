@@ -195,7 +195,72 @@ export type Tracked = {
   tracking: boolean;
   stageLabel?: string;
   notifications: TrackNotice[];
+  /** Champs proposés à la tour (livreur, temps d'arrivée, transport, note, avis) : lus s'ils arrivent. */
+  follow?: Follow;
 };
+
+/**
+ * Suivi détaillé, proposé à la tour (site/rapport/suivi/etape-1-lecture.md). Rien n'est affiché
+ * tant que la tour ne les publie pas.
+ */
+export type Follow = {
+  courier?: { name: string; phone: string };
+  etaMin?: number;
+  transport?: 'moto' | 'avion' | 'bateau';
+  courierNote?: string;
+  /** Vrai : la tour accepte la note au livreur et l'avis. */
+  canNote?: boolean;
+  review?: { stars: number; comment: string };
+};
+
+function followOf(o: Record<string, unknown>): Follow | undefined {
+  const out: Follow = {};
+  const c = (o.courier && typeof o.courier === 'object' ? o.courier : {}) as Record<string, unknown>;
+  if (typeof c.name === 'string' && c.name.trim() && typeof c.phone === 'string' && c.phone.replace(/\D/g, '').length >= 6) {
+    out.courier = { name: c.name.trim().slice(0, 60), phone: c.phone.trim().slice(0, 30) };
+  }
+  const eta = Number(o.etaMin);
+  if (Number.isInteger(eta) && eta > 0 && eta <= 240) out.etaMin = eta;
+  if (o.transport === 'moto' || o.transport === 'avion' || o.transport === 'bateau') out.transport = o.transport;
+  if (typeof o.courierNote === 'string') out.courierNote = o.courierNote.slice(0, 200);
+  if (o.canNote === true) out.canNote = true;
+  const r = (o.review && typeof o.review === 'object' ? o.review : {}) as Record<string, unknown>;
+  const stars = Number(r.stars);
+  if (Number.isInteger(stars) && stars >= 1 && stars <= 5) {
+    out.review = { stars, comment: typeof r.comment === 'string' ? r.comment.slice(0, 300) : '' };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Note au livreur (avant « en route ») : seulement si la tour l'accepte (`canNote`). */
+export async function sendCourierNote(accountId: string, reference: string, text: string) {
+  if (!TEAM_ENDPOINT) return false;
+  try {
+    const r = await fetch(TEAM_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'note-livreur', compte: accountId, reference, texte: text.slice(0, 200) }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Avis après livraison : une seule fois par commande, seulement si la tour l'accepte. */
+export async function sendReview(accountId: string, reference: string, stars: number, comment: string) {
+  if (!TEAM_ENDPOINT) return false;
+  try {
+    const r = await fetch(TEAM_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'avis-livreur', compte: accountId, reference, etoiles: stars, commentaire: comment.slice(0, 300) }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
 
 const STATUSES: StatusId[] = ['attente', 'confirmee', 'preparation', 'expediee', 'livree', 'annulee'];
 const isStatus = (s: unknown): s is StatusId => STATUSES.includes(s as StatusId);
@@ -221,6 +286,7 @@ function parseTracked(raw: unknown): Tracked | null {
     tracking: o.tracking === true,
     ...(typeof o.stageLabel === 'string' ? { stageLabel: o.stageLabel } : null),
     notifications,
+    ...(followOf(o) ? { follow: followOf(o) } : null),
   };
 }
 

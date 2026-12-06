@@ -9,6 +9,8 @@ export type RootStackParamList = {
   Request: undefined;
   Success: { orderId?: string; requestId?: string };
   Credits: undefined;
+  /** Commandes livrées ou annulées (lignes compactes, « Recommander »). */
+  History: undefined;
 };
 
 export type Nav = NativeStackNavigationProp<RootStackParamList>;
