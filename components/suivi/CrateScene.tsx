@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, { SharedValue, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
@@ -89,10 +89,16 @@ export function CrateScene({ mode, wares, seed, fresh, width }: { mode: Mode; wa
   }, [seed]);
 
   // Horloge de la scène (ms), sur le fil de l'interface.
+  // Horloge arrêtée une fois la scène jouée (elle reste sur sa dernière image) : pas de calcul inutile.
   const t = useSharedValue(0);
-  useFrameCallback((f) => {
-    t.value = f.timeSinceFirstFrame;
+  const end = mode === 'S2' ? 6500 : 8000;
+  const clock = useFrameCallback((f) => {
+    t.value = Math.min(f.timeSinceFirstFrame, end);
   });
+  useEffect(() => {
+    const id = setTimeout(() => clock.setActive(false), end + 300);
+    return () => clearTimeout(id);
+  }, [clock, end]);
   const stamped = mode === 'S1';
   const count = pieces.length;
   const px = pieces.map((p) => p.x);

@@ -1296,7 +1296,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!alive) return;
         tracked = await fetchTracking(acc.id);
       }
-      if (alive) setTowerReachable(tracked !== null);
+      // Sans tour configurée ou sans compte valable, la relecture n'a pas lieu : rien à signaler.
+      if (alive && TEAM_ENDPOINT && acc.id.length >= 6) setTowerReachable(tracked !== null);
       if (alive && tracked && tracked.length > 0) setData((prev) => applyTracking(prev, tracked));
       // Livraison au Sénégal en cours : la position du téléphone est rafraîchie pour le livreur,
       // seulement si le client l'a partagée à la commande (aucune nouvelle demande d'accord).

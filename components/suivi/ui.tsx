@@ -175,8 +175,9 @@ function Star({ on, n, onPress }: { on: boolean; n: number; onPress: () => void 
  * Avis après livraison : feuille du bas qui s'ouvre une seule fois, 1 s après l'arrivée sur la
  * page ; 5 étoiles, commentaire facultatif de 300 caractères, « Envoyer » et « Plus tard ».
  */
-export function RatingSheet({ reference, onSend }: { reference: string; onSend: (stars: number, comment: string) => Promise<boolean> }) {
-  const key = `tropicaura-avis-vu:${reference}`;
+export function RatingSheet({ reference, account, onSend }: { reference: string; account: string; onSend: (stars: number, comment: string) => Promise<boolean> }) {
+  // Noté une fois l'avis bien reçu : « Plus tard » ou un envoi raté la laisse revenir à la visite suivante.
+  const key = `tropicaura-avis:${account}:${reference}`;
   const [open, setOpen] = useState(false);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
@@ -186,10 +187,7 @@ export function RatingSheet({ reference, onSend }: { reference: string; onSend: 
     let timer: ReturnType<typeof setTimeout> | undefined;
     AsyncStorage.getItem(key).then((seen) => {
       if (!alive || seen) return;
-      timer = setTimeout(() => {
-        AsyncStorage.setItem(key, '1');
-        setOpen(true);
-      }, 1000);
+      timer = setTimeout(() => setOpen(true), 1000);
     });
     return () => {
       alive = false;
@@ -197,7 +195,7 @@ export function RatingSheet({ reference, onSend }: { reference: string; onSend: 
     };
   }, [key]);
   return (
-    <Sheet visible={open} onClose={() => setOpen(false)} title="Comment s’est passée la livraison ?">
+    <Sheet visible={open} onClose={() => setOpen(false)} title="Notez la livraison">
       <View style={styles.stars} accessibilityRole="radiogroup">
         {[1, 2, 3, 4, 5].map((n) => (
           <Star key={n} n={n} on={n <= stars} onPress={() => setStars(n)} />
@@ -223,8 +221,10 @@ export function RatingSheet({ reference, onSend }: { reference: string; onSend: 
           loading={state === 'sending'}
           onPress={async () => {
             setState('sending');
-            if (await onSend(stars, comment.trim())) setOpen(false);
-            else setState('error');
+            if (await onSend(stars, comment.trim())) {
+              AsyncStorage.setItem(key, '1');
+              setOpen(false);
+            } else setState('error');
           }}
           style={{ flex: 1 }}
         />

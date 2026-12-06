@@ -44,9 +44,10 @@ function VideoScene({ name, loop }: { name: string; loop: boolean }) {
     <View style={StyleSheet.absoluteFill}>
       <SceneBackdrop />
       <Image source={scene.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {/* Largeur et hauteur explicites : sur le web, une vidéo garde sinon sa taille d'origine. */}
       <VideoView
         player={player}
-        style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]}
+        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: shown ? 1 : 0 }]}
         contentFit="cover"
         nativeControls={false}
         allowsPictureInPicture={false}
@@ -62,14 +63,13 @@ function VideoScene({ name, loop }: { name: string; loop: boolean }) {
 export function OrderScene({ spec, wares, seed, fresh, width }: { spec: SceneSpec; wares: Ware<Src>[]; seed: string; fresh: boolean; width: number }) {
   const online = useOnline();
   const height = width * 1.25;
-  const key = `${seed}:${spec.id}:${online ? 1 : 0}`;
+  // La connexion n'entre pas dans la clé : une relecture ratée ne relance pas la scène.
+  const key = `${seed}:${spec.id}`;
   return (
     <View style={[styles.frame, { width, height }]} testID={`scene-${spec.id}`}>
       <SceneBackdrop />
       <Animated.View key={key} entering={FadeIn.duration(450)} exiting={FadeOut.duration(450)} style={StyleSheet.absoluteFill}>
-        {!online ? (
-          <Image source={SCENES[spec.video]?.poster} style={StyleSheet.absoluteFill} contentFit="cover" />
-        ) : spec.id === 'S4' ? (
+        {spec.id === 'S4' ? (
           <DoorScene wares={wares} seed={seed} fresh={fresh} width={width} />
         ) : spec.composed ? (
           <CrateScene mode={spec.id as 'S0' | 'S1' | 'S2'} wares={wares} seed={seed} fresh={fresh} width={width} />
@@ -77,6 +77,7 @@ export function OrderScene({ spec, wares, seed, fresh, width }: { spec: SceneSpe
           <VideoScene name={spec.video} loop={spec.loop} />
         )}
       </Animated.View>
+      {!online && <Image source={SCENES[spec.video]?.poster} style={StyleSheet.absoluteFill} contentFit="cover" />}
       {!online && (
         <View style={styles.offline}>
           <Ionicons name="cloud-offline-outline" size={15} color="#fff" />

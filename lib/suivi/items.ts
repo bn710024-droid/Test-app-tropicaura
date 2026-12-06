@@ -49,7 +49,7 @@ function timesOf(createdAt: number, status: Step, statusAt: number, notices?: { 
 }
 
 export function useOrderItems(): OrderItem[] {
-  const { isPro, orders, requests, byId, baseById } = useStore();
+  const { isPro, orders, requests, byId, baseById, account } = useStore();
   return useMemo(() => {
     const product = (id: string) => baseById[id] ?? byId[id];
     const photo = (lineId: string, i: number) => {
@@ -122,7 +122,8 @@ export function useOrderItems(): OrderItem[] {
           times: timesOf(r.createdAt, r.status, r.statusAt, r.notifications),
           wares,
           fresh: wares.some((w) => w.fresh),
-          transport: transportOf({ transport: r.follow?.transport, containers, country: r.destination }),
+          // Destination en texte libre : le pays du compte décide (comme sur le site).
+          transport: transportOf({ transport: r.follow?.transport, containers, country: account?.country }),
           delivered: true,
           thumb: wares[0]?.src ?? A.mangoes[0],
           lines: r.lines.map((l) => ({ key: l.id, text: requestLineText(l, product(l.id.split(':')[0])?.name ?? l.name ?? l.id), amount: l.priced === false ? 'Prix à confirmer' : euro(l.price * l.qty) })),
@@ -137,5 +138,5 @@ export function useOrderItems(): OrderItem[] {
           lineSet: r.lines,
         };
       });
-  }, [isPro, orders, requests, byId, baseById]);
+  }, [isPro, orders, requests, byId, baseById, account]);
 }

@@ -30,8 +30,8 @@ function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
         <Image source={o.thumb as number} style={{ width: 46, height: 46 }} contentFit="contain" />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={styles.ref} numberOfLines={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
+          <Text style={styles.ref} numberOfLines={2}>
             Commande {o.ref}
           </Text>
           {cancelled && (

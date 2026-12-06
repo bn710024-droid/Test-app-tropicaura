@@ -143,7 +143,7 @@ export function OrdersScreen() {
             </View>
           ))}
           {!!order.note && <Text style={styles.message}>« {order.note} »</Text>}
-          {f?.canNote && !order.pro && (
+          {f?.canNote && !order.pro && !!account && (
             <CourierNote key={order.id} initial={f.courierNote ?? ''} editable={noteEditable} onSave={(text) => sendCourierNote(account?.id ?? '', order.ref, text)} />
           )}
         </Collapsible>
@@ -154,8 +154,8 @@ export function OrdersScreen() {
         )}
       </View>
       <Credits />
-      {order.status === 'livree' && f?.canNote && !f.review && !order.pro && (
-        <RatingSheet key={order.id} reference={order.ref} onSend={(stars, comment) => sendReview(account?.id ?? '', order.ref, stars, comment)} />
+      {order.status === 'livree' && f?.canNote && !f.review && !order.pro && !!account && (
+        <RatingSheet key={order.id} reference={order.ref} account={account?.id ?? ''} onSend={(stars, comment) => sendReview(account?.id ?? '', order.ref, stars, comment)} />
       )}
     </ScrollView>
   );
