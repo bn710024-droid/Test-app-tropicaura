@@ -64,7 +64,8 @@ export function stepTitle(status: Step, transport: Transport, pro: boolean): str
     case 'attente':
       return pro ? 'Demande en cours' : 'En validation';
     case 'confirmee':
-      return pro ? 'Commande confirmée' : 'Commande validée';
+      // Mêmes mots que la ligne d'étapes (« Validée ») pour tous les clients.
+      return 'Commande validée';
     case 'preparation':
       return 'En préparation';
     case 'expediee':

@@ -10,9 +10,9 @@ import { brightness, InkMark, paint, SceneBackdrop, SoftShadow } from './parts';
 /**
  * Scènes composées de la cagette, avec les produits de la commande (§ 4), animées par
  * react-native-reanimated (fil de l'interface) :
- *  - `S0` « En validation » : la cagette arrive, étiquette vierge ;
- *  - `S1` « Validée » : le tampon s'abat, la marque « ✓ VALIDÉ » épouse l'étiquette ;
- *  - `S2` « Préparation » : les produits tombent un à un dans la cagette.
+ *  - `S0` « En validation » : la cagette vide arrive, étiquette vierge ;
+ *  - `S1` « Validée » : le tampon s'abat sur la cagette vide, la marque « ✓ VALIDÉ » épouse l'étiquette ;
+ *  - `S2` « Préparation » : la marque reste, les produits tombent un à un dans la cagette.
  * Coordonnées : pixels de l'image 1536×1024 (vue mise à l'échelle `k`). Les distances du cahier
  * sont en pixels de la vidéo de référence (720 px de large) : `U` les convertit.
  */
@@ -23,6 +23,8 @@ const U = CW / (0.88 * 720);
 const STAMP_W = 210 * U;
 const STAMP_H = (STAMP_W * 1304) / 1206;
 const LEAF_LEN = 300;
+/** Zone du reflet, en pixels de l'image de la cagette (toujours dans sa silhouette). */
+const SHEEN_BOX = { left: 100, right: 1400, top: 360, bottom: 735 };
 
 type Mode = 'S0' | 'S1' | 'S2';
 
@@ -109,6 +111,8 @@ export function CrateScene({ mode, wares, seed, fresh, width }: { mode: Mode; wa
     return last < 0 ? [0, 0, -1] : [px[last], py[last], t.value - s2Land(last)];
   });
   const markInk = useDerivedValue(() => s1Mark(t.value).o);
+  const settledInk = useSharedValue(1);
+  const noGlow = useSharedValue(0);
   const markGlow = useDerivedValue(() => {
     const m = s1Mark(t.value);
     return m.glow * m.o;
@@ -144,16 +148,23 @@ export function CrateScene({ mode, wares, seed, fresh, width }: { mode: Mode; wa
           <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: '50% 100%' }, crate]}>
             <SoftShadow cx={CW / 2} cy={CH - 40} w={CW * 0.9} h={150} opacity={0.55} />
             <Image source={A.crateBack} style={StyleSheet.absoluteFill} contentFit="fill" />
-            {pieces.map((p, i) => (
-              <PieceView key={p.id} p={p} i={i} mode={mode} t={t} />
-            ))}
-            {leaves.map((l, i) => (
-              <LeafView key={l.id} l={l} i={i} mode={mode} t={t} />
-            ))}
+            {/* Récit logique : la cagette reste vide jusqu'à la préparation, où les produits tombent dedans. */}
+            {mode === 'S2' &&
+              pieces.map((p, i) => (
+                <PieceView key={p.id} p={p} i={i} mode={mode} t={t} />
+              ))}
+            {mode === 'S2' &&
+              leaves.map((l, i) => (
+                <LeafView key={l.id} l={l} i={i} mode={mode} t={t} />
+              ))}
             <Image source={A.crateFront} style={StyleSheet.absoluteFill} contentFit="fill" />
             {stamped && <InkMark label="VALIDÉ" quad={CRATE.label} ink={markInk} glow={markGlow} max={0.9} />}
+            {/* Préparation : la commande a été validée, la marque reste sur l'étiquette. */}
+            {mode === 'S2' && <InkMark label="VALIDÉ" quad={CRATE.label} ink={settledInk} glow={noGlow} max={0.9} />}
             {mode !== 'S2' && (
-              <View style={[StyleSheet.absoluteFill, { overflow: 'hidden', left: 40, right: 40, top: 160, bottom: 60 }]}>
+              // Reflet : découpé dans un rectangle mesuré entièrement à l'intérieur de la silhouette de
+              // la cagette (x 100–1400, y 360–735 de l'image) : il ne déborde jamais sur le fond.
+              <View style={[StyleSheet.absoluteFill, { overflow: 'hidden', left: SHEEN_BOX.left, right: CW - SHEEN_BOX.right, top: SHEEN_BOX.top, bottom: CH - SHEEN_BOX.bottom }]}>
                 <Animated.View style={[{ position: 'absolute', top: -200, bottom: -200, left: 0, width: CW * 0.28 }, paint('linear-gradient(90deg, rgba(255,240,210,0), rgba(255,240,210,0.7), rgba(255,240,210,0))'), sheen]} />
               </View>
             )}

@@ -123,7 +123,7 @@ with sync_playwright() as pw:
     page.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click()
     page.wait_for_timeout(700)
     page.get_by_role('button', name='Ouvrir le panier').first.click()
-    page.get_by_text('panier', exact=True).first.wait_for(timeout=10000)
+    page.get_by_role('heading', name='MON PANIER').first.wait_for(timeout=10000)
     check('cart line shows format + unit', page.get_by_text(re.compile('Pot · 4,50')).count() >= 1
           and page.get_by_text(re.compile('4,50.*le pot')).count() >= 1)
     check('cart line total 9,00 €', page.get_by_text('9,00 €', exact=True).count() >= 1)

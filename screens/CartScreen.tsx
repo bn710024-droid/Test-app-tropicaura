@@ -65,6 +65,7 @@ export function CartScreen() {
       ListHeaderComponent={
         <View>
           <TabHeader
+            poster
             title="Mon"
             accent="panier"
             subtitle={

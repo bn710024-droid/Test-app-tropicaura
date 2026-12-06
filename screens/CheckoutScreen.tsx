@@ -577,7 +577,7 @@ export function CheckoutScreen() {
             trailing={totalText}
             onPress={confirm}
             loading={busy}
-            loadingLabel="Paiement simulé…"
+            loadingLabel={TEAM_ENDPOINT ? 'Envoi de la commande…' : 'Paiement simulé…'}
           />
         </View>
       </KeyboardAvoidingView>

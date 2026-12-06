@@ -289,6 +289,7 @@ export function RequestsScreen() {
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
       ListHeaderComponent={
         <TabHeader
+          poster
           title="Mes"
           accent="demandes"
           subtitle={`${proRulesText(rules, usesModes)} · sans paiement dans l’application`}

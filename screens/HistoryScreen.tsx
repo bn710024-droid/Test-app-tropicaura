@@ -31,8 +31,12 @@ function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
-          <Text style={styles.ref} numberOfLines={2}>
-            Commande {o.ref}
+          {/* « Commande » au-dessus, le numéro sur une ligne : il ne se coupe jamais en deux. */}
+          <Text style={styles.refOver}>COMMANDE</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
+          <Text style={styles.ref} numberOfLines={1}>
+            {o.ref}
           </Text>
           {cancelled && (
             <View style={styles.badge}>
@@ -116,6 +120,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: C.text, fontFamily: F.poster, fontSize: 30, letterSpacing: -0.3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   thumb: { width: 56, height: 56, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  refOver: { color: C.textFaint, fontFamily: F.bold, fontSize: 11, letterSpacing: 0.8 },
   ref: { flexShrink: 1, color: C.text, fontFamily: F.heavy, fontSize: 15 },
   meta: { marginTop: 2, color: C.textFaint, fontFamily: F.medium, fontSize: 13.5 },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.09)' },

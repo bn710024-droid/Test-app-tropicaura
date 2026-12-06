@@ -1402,7 +1402,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const products = live.current.byId;
           // Une ancienne ligne sans mode rejoint la première offre du produit.
           const id = products[l.id]?.offers?.[0]?.id ?? l.id;
-          const q = clampQty(products[id], (cart[id] ?? 0) + l.qty);
+          // Remet la quantité commandée, sans l'ajouter : deux appuis sur « Recommander » ne doublent rien.
+          const q = clampQty(products[id], Math.max(cart[id] ?? 0, l.qty));
           if (q > 0) cart[id] = q;
         });
         return withCart(d, cart);
@@ -1589,8 +1590,8 @@ export function useStore() {
 export function confirmationMessage(o: Order) {
   const firstName = o.recipient.trim().split(/\s+/)[0];
   return (
-    `${firstName ? `Bonjour ${firstName}, nous` : 'Nous'} avons bien reçu votre commande ${o.number} ` +
-    `et votre paiement de ${money(o.total, o.currency)}. Notre équipe la vérifie et vous écrit dès qu’elle est validée.`
+    `${firstName ? `Bonjour ${firstName}, nous` : 'Nous'} avons bien reçu votre commande ${o.number} (${money(o.total, o.currency)}). ` +
+    `Elle est validée dès réception de votre paiement${o.payment ? ` par ${o.payment}` : ''}.`
   );
 }
 
@@ -1643,15 +1644,18 @@ export function orderView(o: Order): TrackView {
         : ['Validée', 'Préparation', 'À enlever', 'Enlevée'],
     {
       attente: confirmationMessage(o),
-      confirmee: 'Votre commande est validée par notre équipe.',
-      preparation: 'Nous préparons vos produits.',
+      // Le titre dit déjà l'étape : le message dit ce qui se passe, sans le répéter.
+      confirmee: 'Paiement reçu, merci ! Nous allons préparer vos produits.',
+      preparation: 'Vos produits sont choisis et emballés un par un.',
       expediee: courier
-        ? `Votre livreur est en route avec votre adresse${o.location ? ' et votre position' : ''}. Il vous appelle au ${o.phone} si besoin.`
+        ? o.location || o.address.trim()
+          ? `Il a ${o.address.trim() && o.location ? 'votre adresse et votre position' : o.location ? 'votre position' : 'votre adresse'} et vous appelle au ${o.phone} si besoin.`
+          : `Il vous appelle au ${o.phone} pour vous trouver.`
         : o.transport
           ? `Votre commande a quitté le Sénégal.${destination}`
           : 'Votre commande est prête. Votre transporteur peut l’enlever à notre entrepôt au Sénégal.',
       livree: o.transport
-        ? 'Votre commande est livrée. Bonne dégustation !'
+        ? 'Bonne dégustation !'
         : 'Votre commande a été remise à votre transporteur.',
       annulee: 'Cette commande est annulée.',
     },
@@ -1666,13 +1670,14 @@ export function requestView(r: ProRequest): TrackView {
       // Avant le contrat, l'étape réglée par l'équipe (« Intérêt reçu », « Contacté »,
       // « En discussion », publiée par la tour) ; tant qu'elle n'est pas connue, l'attente.
       attente: r.stageLabel || 'En attente de réponse',
-      confirmee: 'Confirmée',
+      confirmee: 'Validée',
       preparation: 'En préparation',
-      expediee: 'Expédiée',
+      expediee: 'En route',
       livree: 'Livrée',
       annulee: 'Annulée',
     },
-    ['Confirmée', 'Préparation', 'Expédiée', 'Livrée'],
+    // Mêmes mots que la ligne d'étapes de « Commandes ».
+    ['Validée', 'Préparation', 'En route', 'Livrée'],
     {
       attente:
         'Notre équipe vous contacte pour confirmer les détails et organiser le paiement. Rien n’est payé dans l’application.',
