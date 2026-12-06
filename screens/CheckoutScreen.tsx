@@ -23,6 +23,8 @@ import { useFrame } from '../lib/useFrame';
 import { success, tick, warn } from '../lib/haptics';
 
 const NOTE_MAX = 140;
+/** Nom d'une devise pour le client : « F CFA », « € », sinon le code. */
+const curName = (c: string) => (c === 'XOF' ? 'F CFA' : c === 'EUR' ? '€' : c === 'USD' ? '$' : c);
 
 function Option({
   title,
@@ -92,6 +94,7 @@ export function CheckoutScreen() {
     payments,
     transportFees,
     clientCurrency,
+    byId,
   } = useStore();
   const { top, bottom } = useFrame();
   const [transport, setTransport] = useState(true);
@@ -130,8 +133,14 @@ export function CheckoutScreen() {
   // Devises : on n'additionne jamais des montants de devises différentes, et aucune
   // conversion n'est inventée. Total incertain → paiement bloqué, l'équipe confirme.
   const currencies = totalsByCurrency.map((t) => t.currency);
-  const singleCur =
-    currencies.length === 1 ? currencies[0] : currencies.length === 0 ? clientCurrency : null;
+  // Panier en plusieurs devises : on commande une devise à la fois (jamais de somme entre devises).
+  // Par défaut, celle du pays du client ; les autres produits restent au panier.
+  const [payCur, setPayCur] = useState<string | null>(null);
+  const multi = currencies.length > 1;
+  const chosenCur = multi ? (payCur && currencies.includes(payCur) ? payCur : currencies.includes(clientCurrency) ? clientCurrency : currencies[0]) : null;
+  const lineCur = (id: string) => byId[id]?.currency ?? 'EUR';
+  const groupIds = chosenCur ? cartLines.filter((l) => lineCur(l.id) === chosenCur).map((l) => l.id) : undefined;
+  const singleCur = chosenCur ?? (currencies.length === 1 ? currencies[0] : clientCurrency);
   // Pays de livraison : celui d'une adresse enregistrée, sinon celui du compte (inscription).
   const country = address?.country ?? account?.country ?? '';
   // Le transport est forfaitaire, selon le pays de destination, dans la devise du panier (celle
@@ -145,7 +154,7 @@ export function CheckoutScreen() {
   const transportCost = transport ? (fee ?? 0) : 0;
   // Un forfait d'une autre devise que le panier n'est jamais additionné : total à confirmer.
   const mixed = singleCur === null || feeUnknown || (transportCost > 0 && feeCurrency !== singleCur);
-  const goods = singleCur === 'EUR' ? subtotal : (totalsByCurrency[0]?.amount ?? 0);
+  const goods = totalsByCurrency.find((t) => t.currency === singleCur)?.amount ?? (singleCur === 'EUR' ? subtotal : 0);
   const payable = mixed ? 0 : round2(goods + transportCost);
   const totalText = mixed ? 'À confirmer' : money(payable, singleCur ?? undefined);
   // Sénégal : livraison à domicile par nos livreurs (moto), coordonnée par notre équipe.
@@ -199,11 +208,8 @@ export function CheckoutScreen() {
       scrollRef.current?.scrollTo({ y: Math.max(0, contactY.current - 12), animated: true });
       return;
     }
-    // Total incertain (devises mélangées) : aucune commande n'est envoyée.
-    if (mixed) {
-      warn();
-      return;
-    }
+    // Transport sans tarif dans cette devise : la commande part quand même, sans rien inventer ;
+    // notre équipe confirme le transport avant le paiement (le bouton le dit : « Envoyer la commande »).
     const payment = payments.find((p) => p.id === paymentId) ?? payments[0];
     // Ce que le livreur doit savoir, en une ligne : repère (position non partagée), proche, mot du client.
     const words = [
@@ -230,6 +236,7 @@ export function CheckoutScreen() {
         forSelf: !forOther,
         locationLink: forOther && locLink.trim() ? locLink.trim() : undefined,
         country,
+        lineIds: groupIds,
       });
       success();
       nav.replace('Success', { orderId: order.id });
@@ -290,7 +297,33 @@ export function CheckoutScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 24 }}
         >
-          <Text style={[styles.section, { marginTop: 8 }]} accessibilityRole="header">
+          {multi && (
+            <>
+              <Text style={[styles.section, { marginTop: 8 }]} accessibilityRole="header">
+                Que commandez-vous maintenant ?
+              </Text>
+              <Text style={styles.sectionHint}>
+                Votre panier a des prix en {currencies.map(curName).join(' et en ')}. Une commande se paie dans une seule devise : l’autre partie reste dans votre panier pour une seconde commande.
+              </Text>
+              <View accessibilityRole="radiogroup" style={[styles.group, { marginTop: 12 }]}>
+                {totalsByCurrency.map((t) => {
+                  const n = cartLines.filter((l) => lineCur(l.id) === t.currency).length;
+                  return (
+                    <Option
+                      key={t.currency}
+                      title={`Les produits en ${curName(t.currency)}`}
+                      detail={`${n} produit${n > 1 ? 's' : ''}`}
+                      price={money(t.amount, t.currency)}
+                      icon="bag-handle-outline"
+                      selected={chosenCur === t.currency}
+                      onPress={() => setPayCur(t.currency)}
+                    />
+                  );
+                })}
+              </View>
+            </>
+          )}
+          <Text style={[styles.section, { marginTop: multi ? 26 : 8 }]} accessibilityRole="header">
             Livraison
           </Text>
           <View accessibilityRole="radiogroup" style={styles.group}>
@@ -513,11 +546,10 @@ export function CheckoutScreen() {
 
           <View style={styles.summary}>
             {totalsByCurrency.length > 0 ? (
-              totalsByCurrency.map((t) => (
+              totalsByCurrency.filter((t) => !chosenCur || t.currency === chosenCur).map((t) => (
                 <View key={t.currency} style={styles.sumRow}>
                   <Text style={styles.sumLabel} numberOfLines={1}>
-                    Produits
-                    {totalsByCurrency.length > 1 ? ` · ${t.currency}` : ''}
+                    Produits{multi ? ` en ${curName(t.currency)}` : ''}
                   </Text>
                   <Text style={styles.sumValue}>{money(t.amount, t.currency)}</Text>
                 </View>
@@ -555,8 +587,8 @@ export function CheckoutScreen() {
             </View>
             {mixed && (
               <Text style={styles.sumNote}>
-                Plusieurs devises dans cette commande : le total ne peut pas être calculé ici et
-                le paiement est bloqué. Notre équipe confirme le montant avec vous.
+                Le transport{destination ? ` vers ${destination}` : ''} n’a pas encore de tarif dans cette devise : notre équipe vous
+                le confirme avant le paiement. Rien n’est inventé ni additionné entre devises.
               </Text>
             )}
           </View>
@@ -573,7 +605,7 @@ export function CheckoutScreen() {
 
         <View style={[styles.bar, { paddingBottom: bottom + 4 }]}>
           <PrimaryButton
-            label="Payer et confirmer"
+            label={mixed ? 'Envoyer la commande' : 'Payer et confirmer'}
             trailing={totalText}
             onPress={confirm}
             loading={busy}

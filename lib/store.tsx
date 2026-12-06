@@ -620,6 +620,8 @@ type Store = Persisted & {
     saveContact?: boolean;
     /** Pays de livraison sans adresse enregistrée (celui du compte). */
     country?: string;
+    /** Panier en plusieurs devises : seules ces lignes partent ; les autres restent au panier. */
+    lineIds?: string[];
   }) => Order;
   placeRequest: (r: {
     company: string;
@@ -1169,9 +1171,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const placeOrder = useCallback<Store['placeOrder']>(
-    ({ transport, payment, note, contact, location, forSelf, locationLink, saveContact, country: fallbackCountry }) => {
+    ({ transport, payment, note, contact, location, forSelf, locationLink, saveContact, country: fallbackCountry, lineIds }) => {
       const d = live.current.data;
-      const lines = currentLines();
+      const only = lineIds ? new Set(lineIds) : null;
+      const lines = currentLines().filter((l) => !only || only.has(l.id));
       const subtotal = round2(lines.reduce((s, l) => s + l.price * l.qty, 0));
       // Devise de la commande : celle des lignes si elles n'en font qu'une, sinon EUR
       // (le paiement en devises mélangées est bloqué avant d'arriver ici).
@@ -1212,7 +1215,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // pas reçue (file locale sur l'appareil).
         ...(TEAM_ENDPOINT ? { transmitted: false } : null),
       };
-      setData((prev) => ({ ...withCart(prev, {}), contact: saveContact === false ? prev.contact : contact, orders: [order, ...prev.orders] }));
+      // Les lignes commandées quittent le panier ; celles d'une autre devise y restent.
+      const rest = only ? Object.fromEntries(Object.entries(d.cart).filter(([id]) => !only.has(id))) : {};
+      setData((prev) => ({ ...withCart(prev, rest), contact: saveContact === false ? prev.contact : contact, orders: [order, ...prev.orders] }));
       if (TEAM_ENDPOINT) sendOrder(order);
       return order;
     },
