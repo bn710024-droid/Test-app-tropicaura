@@ -7,9 +7,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
-  withSpring,
-  withTiming,
+  withRepeat,  withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -24,6 +22,7 @@ import { TabId, confirmationMessage, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { TEAM_ENDPOINT } from '../lib/config';
+import { spring } from '../lib/spring';
 
 /** Onde qui s'élargit derrière la pastille. `loop` : attente (demande pro) plutôt que réussite. */
 function Ring({ delay, color, loop }: { delay: number; color: string; loop?: boolean }) {
@@ -67,7 +66,7 @@ export function SuccessScreen() {
 
   const pop = useSharedValue(0);
   useEffect(() => {
-    pop.value = withSpring(1, { damping: 11, stiffness: 150 });
+    pop.value = spring(1, { damping: 11, stiffness: 150 });
   }, [pop]);
   const badge = useAnimatedStyle(() => ({
     opacity: Math.min(1, pop.value * 1.4),

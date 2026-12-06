@@ -6,9 +6,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
+  withDelay,  withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -16,6 +14,7 @@ import { Glow } from './Glow';
 import type { Photo } from '../lib/data';
 import { ratioOf } from '../lib/ratios';
 import { C, F } from '../lib/theme';
+import { spring } from '../lib/spring';
 
 /** Un produit de la commande. `image` vaut null quand sa photo n'est plus disponible. */
 export type CelebrationItem = { id: string; name: string; image: Photo | null; tint: string };
@@ -138,7 +137,7 @@ function Mini({
     // Les miniatures partent du symbole l'une après l'autre et se posent avec un léger rebond.
     enter.value = withDelay(
       300 + index * 75,
-      withSpring(1, { damping: 12, stiffness: 110, mass: 0.9 }),
+      spring(1, { damping: 12, stiffness: 110, mass: 0.9 }),
     );
   }, [enter, index, reduced]);
 
@@ -243,8 +242,8 @@ export function OrderCelebration({
 
   useEffect(() => {
     if (reduced) return;
-    pop.value = withSpring(1, { damping: 11, stiffness: 150 });
-    check.value = withDelay(140, withSpring(1, { damping: 9, stiffness: 200 }));
+    pop.value = spring(1, { damping: 11, stiffness: 150 });
+    check.value = withDelay(140, spring(1, { damping: 9, stiffness: 200 }));
     sparks.value = withDelay(
       220,
       withTiming(1, { duration: 1000, easing: Easing.out(Easing.cubic) }),

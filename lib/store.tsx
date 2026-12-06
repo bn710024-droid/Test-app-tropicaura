@@ -545,7 +545,6 @@ type Store = Persisted & {
   deleteAccount: () => void;
   updateAccount: (patch: Partial<NewAccount>) => Result;
 
-  tab: TabId;
   setTab: (t: TabId) => void;
 
   /** Produits visibles dans l'espace du compte : prix particuliers, ou prix de gros. */
@@ -654,6 +653,9 @@ type Store = Persisted & {
 };
 
 const Ctx = createContext<Store | null>(null);
+// Onglet affiché : à part du reste, pour qu'un changement d'onglet ne redessine que ce qui
+// en dépend (barre du bas, pages), pas chaque écran et chaque carte de l'application.
+const TabCtx = createContext<TabId>('home');
 
 const nextStatus = (s: StatusId): StatusId | null => {
   const i = FLOW.indexOf(s);
@@ -1484,7 +1486,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signOut,
       deleteAccount,
       updateAccount,
-      tab,
       setTab,
       catalog,
       byId,
@@ -1538,7 +1539,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signOut,
       deleteAccount,
       updateAccount,
-      tab,
       setTab,
       catalog,
       byId,
@@ -1580,7 +1580,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <TabCtx.Provider value={tab}>{children}</TabCtx.Provider>
+    </Ctx.Provider>
+  );
+}
+
+/** Onglet affiché (« Marché », « Favoris »…). */
+export function useTab() {
+  return useContext(TabCtx);
 }
 
 export function useStore() {

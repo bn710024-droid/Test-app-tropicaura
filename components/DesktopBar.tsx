@@ -4,15 +4,15 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from './Tap';
 import { initials } from '../lib/identity';
-import { TabId, useStore } from '../lib/store';
+import { TabId, useStore, useTab } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 import { DESKTOP_BAR, useFrame } from '../lib/useFrame';
+import { spring } from '../lib/spring';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Item = { id: TabId; label: string; icon: IconName; iconOff: IconName };
@@ -51,7 +51,7 @@ function Link({
       ? active
         ? 1
         : 0
-      : withSpring(active ? 1 : 0, { damping: 18, stiffness: 220 });
+      : spring(active ? 1 : 0, { damping: 18, stiffness: 220 });
   }, [active, reduced, on]);
 
   // Le trait vert se déploie sous l'onglet ouvert ; un survol l'annonce en plus discret.
@@ -103,7 +103,8 @@ function Link({
  * cinq destinations, mêmes compteurs, toujours visible, quelle que soit la page ouverte.
  */
 export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }) {
-  const { account, isPro, tab, cartCount, newVideoCount } = useStore();
+  const { account, isPro, cartCount, newVideoCount } = useStore();
+  const tab = useTab();
   const { width } = useFrame();
   const items = isPro ? PRO : RETAIL;
 

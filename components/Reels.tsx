@@ -18,9 +18,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
@@ -40,6 +38,7 @@ import { C, F, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
 import { TeamVideo, mediaSource } from '../lib/videos';
+import { spring } from '../lib/spring';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Status = 'loading' | 'ready' | 'error';
@@ -140,7 +139,7 @@ function Action({
     }
     pop.value = withSequence(
       withTiming(1.35, { duration: 110 }),
-      withSpring(1, { damping: 8, stiffness: 240 }),
+      spring(1, { damping: 8, stiffness: 240 }),
     );
   }, [bump, pop]);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
@@ -263,7 +262,7 @@ const ReelItem = memo(function ReelItem({
     if (!liked) {
       burst.value = 0;
       burst.value = withSequence(
-        withSpring(1, { damping: 9, stiffness: 220 }),
+        spring(1, { damping: 9, stiffness: 220 }),
         withDelay(280, withTiming(0, { duration: 240 })),
       );
     }

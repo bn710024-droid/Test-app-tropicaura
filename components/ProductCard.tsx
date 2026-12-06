@@ -5,9 +5,7 @@ import Animated, {
   FadeInDown,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,6 +19,7 @@ import type { Product } from '../lib/data';
 import { minQty, priceText, qtyLabel, unitShort, unitTiny } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { thump } from '../lib/haptics';
+import { spring } from '../lib/spring';
 
 const LIFT = 54;
 const IMG_H = 128;
@@ -94,7 +93,7 @@ function ProductCardBase({
             press.value = withTiming(0.97, { duration: 100 });
           }}
           onPressOut={() => {
-            press.value = withSpring(1, { damping: 14, stiffness: 260 });
+            press.value = spring(1, { damping: 14, stiffness: 260 });
           }}
           accessibilityRole="button"
           accessibilityLabel={`${p.name} ${p.variety}, ${priceText(p)}${missing ? '' : ` ${unitShort(p)}`}${modes.length ? `, par ${modes.join(' ou ')}` : ''}`}
@@ -183,7 +182,7 @@ function ProductCardBase({
               thump();
               addScale.value = withSequence(
                 withTiming(0.8, { duration: 80 }),
-                withSpring(1, { damping: 8, stiffness: 320 }),
+                spring(1, { damping: 8, stiffness: 320 }),
               );
               onAdd(p.id, imageRef.current);
             }}

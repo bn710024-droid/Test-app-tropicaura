@@ -12,7 +12,7 @@ import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
 import { addedMessage, inCartLabel } from '../lib/format';
 import type { Nav } from '../lib/navigation';
-import { useStore } from '../lib/store';
+import { useStore, useTab } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
@@ -28,8 +28,9 @@ const VIEWS: { id: View_; label: string }[] = [
 
 export function FavoritesScreen() {
   const nav = useNavigation<Nav>();
-  const { favorites, cart, byId, isPro, tab, newVideoCount, posts, toggleFavorite, addStep, setTab } =
+  const { favorites, cart, byId, isPro, newVideoCount, posts, toggleFavorite, addStep, setTab } =
     useStore();
+  const tab = useTab();
   const focused = useIsFocused();
   // Deux espaces dans l'onglet : les produits gardés, et les vidéos de l'équipe.
   const [view, setView] = useState<View_>('favoris');

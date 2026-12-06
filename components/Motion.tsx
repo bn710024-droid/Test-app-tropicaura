@@ -6,10 +6,10 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { C, F } from '../lib/theme';
+import { spring } from '../lib/spring';
 
 /**
  * Petit sursaut quand une valeur change (montant, quantité, statut) : l'œil voit ce qui vient
@@ -37,7 +37,7 @@ export function Bump({
     if (reduced) return;
     scale.value = withSequence(
       withTiming(amount, { duration: 90 }),
-      withSpring(1, { damping: 11, stiffness: 260 }),
+      spring(1, { damping: 11, stiffness: 260 }),
     );
   }, [value, reduced, amount, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -63,7 +63,7 @@ export function BumpText({
     if (reduced) return;
     scale.value = withSequence(
       withTiming(amount, { duration: 90 }),
-      withSpring(1, { damping: 11, stiffness: 260 }),
+      spring(1, { damping: 11, stiffness: 260 }),
     );
   }, [value, reduced, amount, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));

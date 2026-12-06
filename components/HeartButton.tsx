@@ -4,13 +4,12 @@ import { Pressable } from './Tap';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C } from '../lib/theme';
 import { tick } from '../lib/haptics';
+import { spring } from '../lib/spring';
 
 type Props = {
   active: boolean;
@@ -34,7 +33,7 @@ export function HeartButton({ active, onToggle, name, size = 22, variant = 'bare
         tick();
         scale.value = withSequence(
           withTiming(0.72, { duration: 80 }),
-          withSpring(1, { damping: 7, stiffness: 320 }),
+          spring(1, { damping: 7, stiffness: 320 }),
         );
         onToggle();
       }}

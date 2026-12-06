@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
@@ -10,6 +10,7 @@ import { GhostButton, PrimaryButton } from '../Buttons';
 import { DOTS, rankOf, telLink, waLink, type Step, type Transport } from '../../lib/suivi/model';
 import { tick } from '../../lib/haptics';
 import { C, F, R } from '../../lib/theme';
+import { spring } from '../../lib/spring';
 
 /**
  * Éléments de la page « Commande en cours » (§ 2.2 et § 5.1) : ligne d'étapes compacte, bloc
@@ -156,7 +157,7 @@ function Star({ on, n, onPress }: { on: boolean; n: number; onPress: () => void 
       scaleTo={0.84}
       onPress={() => {
         tick();
-        scale.value = withSequence(withTiming(0.72, { duration: 80 }), withSpring(1, { damping: 7, stiffness: 320 }));
+        scale.value = withSequence(withTiming(0.72, { duration: 80 }), spring(1, { damping: 7, stiffness: 320 }));
         onPress();
       }}
       accessibilityRole="radio"

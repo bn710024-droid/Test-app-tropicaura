@@ -13,7 +13,7 @@ import { EmptyCrate, OrderScene } from '../components/suivi/OrderScene';
 import { Collapsible, CourierBlock, CourierNote, RatingSheet, StepDots } from '../components/suivi/ui';
 import { TEST_TOOLS } from '../lib/config';
 import type { Nav } from '../lib/navigation';
-import { useStore } from '../lib/store';
+import { useStore, useTab } from '../lib/store';
 import { sendCourierNote, sendReview } from '../lib/transmission';
 import { isOnLivePage, useOrderItems, type OrderItem } from '../lib/suivi/items';
 import { isLive, rankOf, sceneOf, stepTitle } from '../lib/suivi/model';
@@ -64,7 +64,8 @@ function Credits() {
 
 export function OrdersScreen() {
   const nav = useNavigation<Nav>();
-  const { isPro, account, tab, setTab, advanceOrder, advanceRequest } = useStore();
+  const { isPro, account, setTab, advanceOrder, advanceRequest } = useStore();
+  const tab = useTab();
   const { bottom, width, height } = useFrame();
   const items = useOrderItems();
   const live = items.filter((o) => isOnLivePage(o)).sort((a, b) => b.createdAt - a.createdAt);

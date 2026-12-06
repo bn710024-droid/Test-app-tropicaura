@@ -25,7 +25,7 @@ import {
   unitTiny,
 } from '../lib/format';
 import type { Nav } from '../lib/navigation';
-import { useStore } from '../lib/store';
+import { useStore, useTab } from '../lib/store';
 import { TEAM_ENDPOINT } from '../lib/config';
 import { C, F, PAD, R } from '../lib/theme';
 import { useHideToast, useToast } from '../lib/toast';
@@ -34,7 +34,7 @@ import { useFrame } from '../lib/useFrame';
 export function CartScreen() {
   // Panier (ou demande) ouvert : le message « ajouté » se retire, il ne chevauche pas le titre.
   const hideToast = useHideToast();
-  const { tab: openTab } = useStore();
+  const openTab = useTab();
   useEffect(() => {
     if (openTab === 'cart') hideToast();
   }, [openTab, hideToast]);

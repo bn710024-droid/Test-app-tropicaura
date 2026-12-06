@@ -7,9 +7,7 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -18,6 +16,7 @@ import { C, F, R, shadow } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 import { useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
+import { spring } from '../lib/spring';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -160,7 +159,7 @@ function TabItem({
   const dropTarget = useCartTarget(isCart);
   useOnCartLand(() => {
     if (!isCart || reduced) return;
-    pop.value = withSequence(withTiming(1.3, { duration: 120 }), withSpring(1, { damping: 8, stiffness: 260 }));
+    pop.value = withSequence(withTiming(1.3, { duration: 120 }), spring(1, { damping: 8, stiffness: 260 }));
   });
 
   // Petit rebond de l'icône quand le bouton devient l'onglet courant (appui ou glissement).
@@ -173,7 +172,7 @@ function TabItem({
     if (!active || reduced) return;
     pop.value = withSequence(
       withTiming(1.16, { duration: 110 }),
-      withSpring(1, { damping: 9, stiffness: 260 }),
+      spring(1, { damping: 9, stiffness: 260 }),
     );
   }, [active, reduced, pop]);
 
@@ -208,7 +207,7 @@ function TabItem({
         if (active && !reduced) {
           pop.value = withSequence(
             withTiming(1.2, { duration: 100 }),
-            withSpring(1, { damping: 9, stiffness: 260 }),
+            spring(1, { damping: 9, stiffness: 260 }),
           );
         }
         onPress();
@@ -217,7 +216,7 @@ function TabItem({
         press.value = withTiming(0.9, { duration: 80 });
       }}
       onPressOut={() => {
-        press.value = withSpring(1, { damping: 11, stiffness: 320 });
+        press.value = spring(1, { damping: 11, stiffness: 320 });
       }}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}

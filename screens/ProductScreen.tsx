@@ -21,9 +21,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import { useCartDrop, useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 import { Image } from 'expo-image';
@@ -70,6 +68,7 @@ import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
 import { ProSheetDetails, ProSheetHead } from '../components/ProSheetView';
 import { ProgrammeSheet } from '../components/ProgrammeSheet';
+import { spring } from '../lib/spring';
 
 const LEAF = require('../assets/decor/leaf.webp');
 const LEAF_SOFT = require('../assets/decor/leaf-soft.webp');
@@ -384,7 +383,7 @@ export function ProductScreen() {
           const aimed = Math.round(progress.value - (e.velocityX * 0.16) / dragW);
           const target = Math.min(near + 1, Math.max(near - 1, aimed));
           lastDragAt.value = Date.now();
-          progress.value = withSpring(target, { ...SNAP, velocity: -e.velocityX / dragW });
+          progress.value = spring(target, { ...SNAP, velocity: -e.velocityX / dragW });
         }),
     [count, dragW, progress, dragStart, lastDragAt, formatsY, formatsH, rowLock],
   );
@@ -408,7 +407,7 @@ export function ProductScreen() {
       idle = null;
       if (active && !locked) {
         const moved = progress.value - start;
-        progress.value = withSpring(start + (Math.abs(moved) > 0.2 ? Math.sign(moved) : 0), SNAP);
+        progress.value = spring(start + (Math.abs(moved) > 0.2 ? Math.sign(moved) : 0), SNAP);
       }
       active = false;
       locked = false;
@@ -446,7 +445,7 @@ export function ProductScreen() {
       if (Math.abs(next - start) >= 0.45) {
         locked = true;
         active = false;
-        progress.value = withSpring(start + Math.sign(next - start), SNAP);
+        progress.value = spring(start + Math.sign(next - start), SNAP);
       } else {
         progress.value = next;
       }
@@ -461,7 +460,7 @@ export function ProductScreen() {
 
   const step = (dir: 1 | -1) => {
     if (Date.now() - lastDragAt.value < 300) return; // fin de glissement : pas de double saut
-    progress.value = withSpring(Math.round(progress.value) + dir, SNAP);
+    progress.value = spring(Math.round(progress.value) + dir, SNAP);
   };
 
   useEffect(() => {
@@ -524,7 +523,7 @@ export function ProductScreen() {
   const cartBump = useSharedValue(1);
   useOnCartLand(() => {
     if (!focused) return;
-    cartBump.value = withSequence(withTiming(1.25, { duration: 120 }), withSpring(1, { damping: 8, stiffness: 260 }));
+    cartBump.value = withSequence(withTiming(1.25, { duration: 120 }), spring(1, { damping: 8, stiffness: 260 }));
   });
   const cartBumpStyle = useAnimatedStyle(() => ({ transform: [{ scale: cartBump.value }] }));
 

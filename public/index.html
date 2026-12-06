@@ -9,6 +9,23 @@
     />
     <meta name="color-scheme" content="dark" />
     <title>%WEB_TITLE%</title>
+    <script>
+      // Servie à l'adresse du site (tropicaura-site.vercel.app, voir site/middleware.js) sur un
+      // écran large : c'est le site qu'il faut montrer. Le cookie le demande et la page se
+      // recharge, une seule fois par session.
+      (function () {
+        if (location.hostname !== 'tropicaura-site.vercel.app') return;
+        if (window.innerWidth < 1024) {
+          sessionStorage.removeItem('tropicaura_vue_essai');
+          return;
+        }
+        document.cookie = 'tropicaura_vue=site; path=/; max-age=31536000; samesite=lax';
+        if (!sessionStorage.getItem('tropicaura_vue_site')) {
+          sessionStorage.setItem('tropicaura_vue_site', '1');
+          location.reload();
+        }
+      })();
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
