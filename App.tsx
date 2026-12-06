@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -166,6 +166,16 @@ export default function App() {
   const { width: windowWidth } = useWindowDimensions();
   const desktop = Platform.OS === 'web' && windowWidth >= DESKTOP_MIN;
   const wide = !desktop && windowWidth > MAX_WIDTH;
+
+  // Web : l'écran d'ouverture en HTML (scripts/web-polish.mjs) s'efface quand l'application est prête.
+  useEffect(() => {
+    if (!fontsLoaded || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const splash = document.getElementById('ecran-ouverture');
+    if (!splash) return;
+    splash.classList.add('fin');
+    const id = setTimeout(() => splash.remove(), 400);
+    return () => clearTimeout(id);
+  }, [fontsLoaded]);
 
   if (!fontsLoaded) {
     return <View style={styles.outer} />;

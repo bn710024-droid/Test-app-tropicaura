@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { Pressable } from '../Tap';
 import { Sheet } from '../Sheet';
 import { GhostButton, PrimaryButton } from '../Buttons';
@@ -45,7 +45,7 @@ export function StepDots({ status, transport, times }: { status: Step; transport
               {current ? (
                 <Animated.View entering={FadeIn.duration(300)} style={styles.dotCurrent}>
                   {d.id === 'expediee' && transport === 'moto' ? (
-                    <MaterialCommunityIcons name="motorbike" size={21} color={C.onLeaf} />
+                    <Image source={require('../../assets/icons/motorbike-fonce.png')} style={{ width: 23, height: 23 }} contentFit="contain" accessible={false} />
                   ) : (
                     <Ionicons name={iconOf(d.id, transport)} size={18} color={C.onLeaf} />
                   )}

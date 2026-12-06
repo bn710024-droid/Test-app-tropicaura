@@ -6,7 +6,7 @@ import { TextInput } from '../components/Input';
 import { useNavigation } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { AddressSheet } from '../components/AddressSheet';
 import { Backdrop } from '../components/Backdrop';
 import { PrimaryButton, RoundButton } from '../components/Buttons';
@@ -23,6 +23,8 @@ import { useFrame } from '../lib/useFrame';
 import { success, tick, warn } from '../lib/haptics';
 
 const NOTE_MAX = 140;
+const MOPED_DARK = require('../assets/icons/moped-outline-fonce.png');
+const MOPED_LIGHT = require('../assets/icons/moped-outline-clair.png');
 /** Nom d'une devise pour le client : « F CFA », « € », sinon le code. */
 const curName = (c: string) => (c === 'XOF' ? 'F CFA' : c === 'EUR' ? '€' : c === 'USD' ? '$' : c);
 
@@ -60,7 +62,8 @@ function Option({
     >
       <View style={[styles.optionIcon, selected && { backgroundColor: C.leaf }]}>
         {icon === 'moto' ? (
-          <MaterialCommunityIcons name="moped-outline" size={19} color={selected ? C.onLeaf : C.textDim} />
+          // Mobylette en petite image (1,5 Ko) : pas de police d'icônes de 1,3 Mo pour une seule icône.
+          <Image source={selected ? MOPED_DARK : MOPED_LIGHT} style={{ width: 21, height: 21 }} contentFit="contain" accessible={false} />
         ) : (
           <Ionicons name={icon} size={18} color={selected ? C.onLeaf : C.textDim} />
         )}

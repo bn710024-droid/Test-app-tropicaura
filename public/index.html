@@ -44,6 +44,25 @@
       body {
         overscroll-behavior: none;
       }
+      /*
+       * Safari sur iPhone : pas de rectangle gris au toucher d'un bouton, pas de texte grossi quand
+       * on tourne le téléphone, et pas de zoom automatique quand on touche un champ (un champ en
+       * dessous de 16 px fait zoomer la page, qui reste ensuite décalée).
+       */
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      @supports (-webkit-touch-callout: none) {
+        input,
+        textarea,
+        select {
+          font-size: max(16px, 1em) !important;
+        }
+      }
     </style>
   </head>
 
