@@ -183,6 +183,8 @@ function base(p: CatalogProduct, doc?: CatalogDocument): Product {
     description: p.description,
     tip: '',
     image: photoOf(p),
+    // Photo envoyée depuis la tour : sa proportion, pour cadrer et animer comme les photos d'origine.
+    ...('url' in p.photo && p.photo.ratio ? { ratio: p.photo.ratio } : null),
     // Emballages ACTIFS publiés pour ce produit (les désactivés ne sont jamais proposés).
     // Aucun emballage publié : le produit se vend dans son mode initial, sans section
     // d'emballage — rien n'est inventé.

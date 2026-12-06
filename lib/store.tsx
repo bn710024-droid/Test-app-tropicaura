@@ -10,6 +10,7 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogSpace } from './config';
 import { AppState } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import {
   Shelf,
   Space,
@@ -78,6 +79,8 @@ import {
 // Tout est enregistré sur l'appareil (pas de serveur) : la liste des comptes et la session
 // d'un côté, les données de chaque compte de l'autre.
 const AUTH_KEY = 'primeur:auth:v1';
+/** Préchargement des photos de la tour : après l'ouverture de l'application. */
+const PREFETCH_DELAY_MS = 4000;
 const dataKey = (accountId: string) => `primeur:data:v1:${accountId}`;
 /** Données d'avant la création des comptes : reprises par le premier compte créé. */
 const LEGACY_KEY = 'primeur:v1';
@@ -613,6 +616,10 @@ type Store = Persisted & {
     location?: OrderLocation | null;
     forSelf?: boolean;
     locationLink?: string;
+    /** Faux : commande pour un proche, son numéro n'écrase pas celui du client. */
+    saveContact?: boolean;
+    /** Pays de livraison sans adresse enregistrée (celui du compte). */
+    country?: string;
   }) => Order;
   placeRequest: (r: {
     company: string;
@@ -762,6 +769,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const catalog = space.catalog;
   const byId = space.byId;
   const baseById = useMemo(() => allProducts(cat.doc), [cat.doc]);
+  // Photos envoyées depuis la tour (nouveaux produits) : chargées d'avance, pour que la carte, la
+  // chute dans le panier et l'envol vers la fiche les montrent aussitôt, comme les photos embarquées.
+  const prefetched = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = Object.values(baseById)
+      .flatMap((p) => [p.image, ...(p.formats ?? []).map((f) => f.preview)])
+      .map((img) => (img && typeof img === 'object' && 'uri' in img ? img.uri : null))
+      .filter((u): u is string => !!u && !prefetched.current.has(u));
+    if (urls.length === 0) return;
+    // Après le démarrage : rien ne doit ralentir l'ouverture de l'application.
+    const id = setTimeout(() => {
+      urls.forEach((u) => prefetched.current.add(u));
+      ExpoImage.prefetch(urls, 'memory-disk').catch(() => {
+        // Réseau coupé : les photos se chargeront à l'affichage, comme avant.
+        urls.forEach((u) => prefetched.current.delete(u));
+      });
+    }, PREFETCH_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [baseById]);
   const campaigns = useMemo(() => docCampaigns(cat.doc), [cat.doc]);
   const shelves = useMemo(() => shelvesOf(cat.doc), [cat.doc]);
   const payments = useMemo(() => cat.doc.payments ?? PAYMENTS, [cat.doc]);
@@ -1143,7 +1169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const placeOrder = useCallback<Store['placeOrder']>(
-    ({ transport, payment, note, contact, location, forSelf, locationLink }) => {
+    ({ transport, payment, note, contact, location, forSelf, locationLink, saveContact, country: fallbackCountry }) => {
       const d = live.current.data;
       const lines = currentLines();
       const subtotal = round2(lines.reduce((s, l) => s + l.price * l.qty, 0));
@@ -1155,7 +1181,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const currency = currencies.length === 1 ? currencies[0] : 'EUR';
       const adr = d.addresses.find((a) => a.id === d.addressId) ?? d.addresses[0];
       // Forfait dans une autre devise que la commande : jamais additionné (paiement bloqué avant).
-      const zone = adr ? transportZone(adr.country, live.current.transportFees, currency) : null;
+      // Pas d'adresse : la position et le numéro suffisent ; le pays est celui du compte.
+      const country = adr?.country ?? fallbackCountry ?? live.current.account?.country ?? '';
+      const zone = country ? transportZone(country, live.current.transportFees, currency) : null;
       const transportCost = transport && zone && zone.fee !== null ? zone.fee : 0;
       const now = Date.now();
       const order: Order = {
@@ -1168,9 +1196,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         transport,
         transportCost,
         total: round2(subtotal + transportCost),
-        recipient: adr?.name ?? '',
+        recipient: adr?.name ?? live.current.account?.name ?? '',
         address: adr ? formatAddress(adr) : '',
-        country: adr?.country ?? '',
+        country,
         email: contact.email,
         phone: contact.phone,
         payment,
@@ -1184,7 +1212,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // pas reçue (file locale sur l'appareil).
         ...(TEAM_ENDPOINT ? { transmitted: false } : null),
       };
-      setData((prev) => ({ ...withCart(prev, {}), contact, orders: [order, ...prev.orders] }));
+      setData((prev) => ({ ...withCart(prev, {}), contact: saveContact === false ? prev.contact : contact, orders: [order, ...prev.orders] }));
       if (TEAM_ENDPOINT) sendOrder(order);
       return order;
     },

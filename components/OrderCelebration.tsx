@@ -14,7 +14,7 @@ import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Glow } from './Glow';
 import type { Photo } from '../lib/data';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import { C, F } from '../lib/theme';
 
 /** Un produit de la commande. `image` vaut null quand sa photo n'est plus disponible. */
@@ -179,7 +179,7 @@ function Mini({
   const { item } = entry;
   const missing = !item.image || failed;
   // Même « poids » à l'œil pour toutes les silhouettes : un citron large, un ananas haut.
-  const ratio = missing ? 0.8 : (RATIO[item.id] ?? 1);
+  const ratio = missing ? 0.8 : ratioOf(item);
   const w = Math.min(s * 1.35, s * Math.sqrt(ratio));
   const h = Math.min(s * 1.35, w / ratio);
 

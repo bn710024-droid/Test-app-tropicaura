@@ -20,7 +20,7 @@ import { Glow } from './Glow';
 import { buildSlides } from './HomeHero';
 import type { Product } from '../lib/data';
 import { Pressable } from './Tap';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import { useStore } from '../lib/store';
 import { C, CLIP, F, R } from '../lib/theme';
 
@@ -73,7 +73,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
   if (!slide) return null;
 
   const artW = Math.min(width * 0.46, 560);
-  const ratio = RATIO[slide.back.id] ?? 1;
+  const ratio = ratioOf(slide.back);
   const imgW = Math.min(artW * 0.82, (HEIGHT - 110) * ratio);
   const imgH = imgW / ratio;
   // L'arche : même motif que sur l'écran d'ouverture, de la gauche du visuel à sa droite.

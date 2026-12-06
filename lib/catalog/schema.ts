@@ -28,7 +28,10 @@ export type Incoterm = 'EXW' | 'FOB';
 export type PriceUnit = 'kg' | 'conteneur';
 
 /** Photo d'un produit : image embarquée dans l'application, ou adresse d'une image publiée. */
-export type Photo = { asset: string } | { url: string };
+/** `ratio` : largeur / hauteur d'une photo envoyée depuis la tour (mesurée au détourage). */
+export type Photo = { asset: string } | { url: string; ratio?: number };
+
+const photoRatio = (r: unknown) => (typeof r === 'number' && Number.isFinite(r) && r >= 0.1 && r <= 10 ? { ratio: r } : null);
 
 /**
  * Réglage propre à un ou plusieurs pays pour un emballage : disponibilité, prix, devise,
@@ -597,7 +600,7 @@ function parseProduct(raw: unknown): CatalogProduct | null {
     description: text(p.description),
     photo:
       typeof photo.url === 'string' && photo.url
-        ? { url: photo.url }
+        ? { url: photo.url, ...photoRatio(photo.ratio) }
         : { asset: text(photo.asset, p.id) },
     tint: /^#[0-9a-fA-F]{6}$/.test(text(p.tint)) ? text(p.tint) : '#7AAA2C',
     months: months.length > 0 ? months : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],

@@ -16,7 +16,7 @@ import { Glow } from './Glow';
 import { HeartButton } from './HeartButton';
 import { MODE_ICON } from './OfferPicker';
 import { useFlight } from '../lib/flight';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import type { Product } from '../lib/data';
 import { minQty, priceText, qtyLabel, unitShort, unitTiny } from '../lib/format';
 import { C, F, R } from '../lib/theme';
@@ -87,7 +87,7 @@ function ProductCardBase({
         <Pressable
           feedback="none"
           onPress={() => {
-            flight.depart(p.id, p.image, imageRef.current, RATIO[p.id] ?? 1);
+            flight.depart(p.id, p.image, imageRef.current, ratioOf(p));
             onOpen(p.id, true);
           }}
           onPressIn={() => {

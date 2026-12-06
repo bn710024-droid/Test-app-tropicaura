@@ -20,7 +20,7 @@ import { Glow } from './Glow';
 import { PressableScale } from './PressableScale';
 import { CAMPAIGNS, PRODUCT_BY_ID, Campaign, Photo, Product } from '../lib/data';
 import { campaignActive, fromMonth, isInSeason, nextSeasonStart } from '../lib/format';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import { C, F, R, shadow } from '../lib/theme';
 import { tick } from '../lib/haptics';
 
@@ -111,7 +111,7 @@ function SlideView({
   const back = slide.back;
   // Annonce illustrée sans bouton (toucher l'image, ou image seule) : l'image se suffit à elle-même.
   const imageOnly = !!slide.photo && slide.link !== 'button';
-  const backRatio = back ? (RATIO[back.id] ?? 1) : 1;
+  const backRatio = back ? ratioOf(back) : 1;
   const backW = Math.min(HEIGHT * 0.8 * backRatio, width * 0.66);
   const backH = backW / backRatio;
 

@@ -62,7 +62,7 @@ import {
   unitTiny,
 } from '../lib/format';
 import type { Nav, RootStackParamList } from '../lib/navigation';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import { useStore } from '../lib/store';
 import { C, CLIP, F, R, shadow } from '../lib/theme';
 import { useToast } from '../lib/toast';
@@ -241,7 +241,7 @@ export function ProductScreen() {
   const dims = useMemo<ArcDims[]>(
     () =>
       ring.map((x) => {
-        const ratio = RATIO[x.id] ?? 1;
+        const ratio = ratioOf(x);
         const w = Math.round(Math.min(width * 0.82, maxH * ratio));
         const h = Math.round(w / ratio);
         return { w, h, heroH: Math.max(h + 12, 236) };

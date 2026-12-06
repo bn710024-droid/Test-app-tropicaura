@@ -351,10 +351,14 @@ with sync_playwright() as pw:
     page3.get_by_role('button', name='Ouvrir le panier').first.click()
     page3.get_by_role('button', name=re.compile('^Commander')).click()
     page3.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
-    check('checkout: moi/proche choice', page3.get_by_role('radio', name='Valider pour moi').count() == 1
-          and page3.get_by_role('radio', name='Valider pour un proche').count() == 1)
-    page3.get_by_role('radio', name='Valider pour moi').click()
-    page3.get_by_role('button', name=re.compile('Ajouter votre adresse')).click()
+    check('checkout: pas de choix « pour moi / pour un proche » obligatoire, simple lien',
+          page3.get_by_role('radio', name='Valider pour moi').count() == 0
+          and page3.get_by_role('button', name='C’est pour un proche ?').count() == 1)
+    check('checkout: numéro de l’inscription déjà rempli, sans e-mail', page3.get_by_text('+1 202 555 0134').count() >= 1
+          and page3.get_by_label('E-mail', exact=True).count() == 0)
+    page3.wait_for_timeout(1500)
+    check('checkout: position demandée d’elle-même et enregistrée', page3.get_by_text(re.compile('Position enregistrée')).count() >= 1)
+    page3.get_by_role('button', name=re.compile('Ajouter une adresse')).click()
     page3.get_by_label('Nom du destinataire').fill('Awa Diop')
     page3.get_by_role('button', name=re.compile('Pays')).click()
     page3.get_by_label('Rechercher un pays').fill('Sénégal')
@@ -366,12 +370,7 @@ with sync_playwright() as pw:
     page3.wait_for_timeout(900)
     check('SN: livraison livreurs moto', page3.get_by_text(re.compile('livreurs \(moto\)')).count() >= 1)
     check('SN: forfait transport 6,00 €', page3.get_by_text('6,00 €').count() >= 1)
-    page3.get_by_role('button', name='Partager ma position pour le livreur').click()
-    page3.wait_for_timeout(3000)
-    check('SN: position enregistrée après accord', page3.get_by_text(re.compile('Position enregistrée')).count() >= 1)
     page3.screenshot(path='/tmp/shot-sn-checkout.png')
-    page3.get_by_label('E-mail', exact=True).fill('dakar@exemple.com')
-    page3.get_by_label('Téléphone ou WhatsApp').fill('+221 77 123 45 67')
     page3.get_by_role('button', name=re.compile('^Payer et confirmer')).click()
     page3.wait_for_timeout(2500)
     check('SN: succès avec position pour le livreur',
@@ -382,6 +381,60 @@ with sync_playwright() as pw:
     page3.wait_for_timeout(1200)
     check('SN: order tracked', page3.get_by_text('En validation').count() >= 1)
     ctx3.close()
+
+    # ─────────── Validation allégée : compte du Sénégal, sans adresse (position accordée, puis refusée)
+    def sn_checkout(granted, shot):
+        kw = dict(geolocation={'latitude': 14.6928, 'longitude': -17.4467}, permissions=['geolocation']) if granted else {}
+        cx = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, locale='fr-FR', timezone_id='Africa/Dakar', **kw)
+        pg = cx.new_page()
+        pg.goto('http://127.0.0.1:8899/')
+        pg.get_by_role('button', name='Créer mon compte').first.click(timeout=30000)
+        pg.get_by_role('radio', name=re.compile('^Particulier')).click()
+        pg.get_by_label('Votre nom').fill('Test Sans Adresse')
+        pg.get_by_label('Numéro de téléphone').fill('+221 77 555 44 33')
+        pg.get_by_role('button', name='Choisir votre pays').click()
+        pg.get_by_label('Rechercher un pays').fill('Sénégal'); pg.wait_for_timeout(300)
+        pg.get_by_role('radio', name=re.compile('^Sénégal')).first.click()
+        pg.get_by_role('button', name='Continuer').click()
+        pg.get_by_role('radio', name=re.compile('^Numéro de téléphone')).click()
+        pg.get_by_role('button', name='Continuer').click()
+        pg.get_by_role('button', name=re.compile('^Entrer dans l')).click()
+        pg.get_by_text('Tout l’étal').wait_for(timeout=30000)
+        pg.get_by_label('Rechercher un fruit ou un légume').fill('pomme'); pg.wait_for_timeout(500)
+        pg.get_by_role('button', name=re.compile('^Pomme Gala')).first.click()
+        pg.get_by_text('Dans le même rayon').wait_for(timeout=15000)
+        pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click(); pg.wait_for_timeout(500)
+        pg.get_by_role('button', name='Ouvrir le panier').first.click()
+        pg.get_by_role('button', name=re.compile('^Commander')).click()
+        pg.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
+        pg.wait_for_timeout(2500)
+        fields = pg.evaluate("() => [...document.querySelectorAll('input, textarea')].filter(e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && getComputedStyle(e).visibility !== 'hidden' }).map(e => e.getAttribute('aria-label') || e.placeholder)")
+        print('   champs visibles :', fields)
+        boxes = len(fields)
+        tag = 'accordée' if granted else 'refusée'
+        if granted:
+            check(f'sans adresse, position {tag} : aucun champ à remplir', boxes == 0, f'{boxes} champs')
+            check(f'sans adresse, position {tag} : « Position enregistrée »', pg.get_by_text(re.compile('Position enregistrée')).count() >= 1)
+        else:
+            check(f'sans adresse, position {tag} : un seul champ facultatif (repère)', boxes == 1 and pg.get_by_label('Quartier ou repère, facultatif').count() == 1, f'{boxes} champs')
+            check(f'sans adresse, position {tag} : le livreur appellera', pg.get_by_text(re.compile('le livreur vous appellera')).count() >= 1)
+            pg.get_by_label('Quartier ou repère, facultatif').fill('Derrière la pharmacie Mame Diarra')
+        check(f'sans adresse, position {tag} : livreurs moto, forfait Sénégal', pg.get_by_text(re.compile('livreurs \\(moto\\)')).count() >= 1)
+        check(f'sans adresse, position {tag} : numéro de l’inscription rempli', pg.get_by_text('+221 77 555 44 33').count() >= 1)
+        pg.screenshot(path=shot, full_page=True)
+        pg.get_by_role('button', name=re.compile('^Payer et confirmer')).click()
+        pg.wait_for_timeout(2500)
+        check(f'sans adresse, position {tag} : commande passée', pg.get_by_role('button', name='Suivre ma commande').count() == 1)
+        order = pg.evaluate("""() => { const k = Object.keys(localStorage).find(k => k.startsWith('primeur:data:v1:')); const o = JSON.parse(localStorage.getItem(k)).orders[0];
+          return { country: o.country, phone: o.phone, located: !!o.location, note: o.note, recipient: o.recipient } }""")
+        if granted:
+            check('commande : pays SN, numéro, position pour le livreur', order['country'] == 'SN' and order['phone'] == '+221 77 555 44 33' and order['located'], str(order))
+        else:
+            check('commande : repère transmis au livreur, sans position', not order['located'] and 'Repère : Derrière la pharmacie' in order['note'], str(order))
+        cx.close()
+
+    sn_checkout(True, '/tmp/shot-sn-sans-adresse.png')
+    sn_checkout(False, '/tmp/shot-sn-position-refusee.png')
     browser.close()
 
 httpd.shutdown()

@@ -91,6 +91,8 @@ export type ProductFormat = {
 
 export type Product = {
   id: string;
+  /** Largeur / hauteur de la photo détourée, quand elle vient de la tour (sinon : table RATIO). */
+  ratio?: number;
   /** Particuliers : vendu uniquement par ses emballages (prix par zone) ; pas de « produit initial ». */
   packed?: boolean;
   name: string;
