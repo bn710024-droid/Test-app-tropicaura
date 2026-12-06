@@ -62,6 +62,13 @@
         overscroll-behavior: none;
       }
       /*
+       * Les listes gardent leur rebond iPhone au bout du défilement : le geste reste dans la
+       * liste au lieu de remonter à la page, qui, elle, ne rebondit pas.
+       */
+      #root div {
+        overscroll-behavior-y: contain;
+      }
+      /*
        * Safari sur iPhone : pas de rectangle gris au toucher d'un bouton, pas de texte grossi quand
        * on tourne le téléphone, et pas de zoom automatique quand on touche un champ (un champ en
        * dessous de 16 px fait zoomer la page, qui reste ensuite décalée).

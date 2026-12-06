@@ -21,7 +21,8 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSequence,  withTiming,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
 import { useCartDrop, useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 import { Image } from 'expo-image';
@@ -743,12 +744,6 @@ export function ProductScreen() {
                   <View style={styles.chip}>
                     <Ionicons name="leaf-outline" size={13} color={C.textDim} />
                     <Text style={styles.chipText}>Bio</Text>
-                  </View>
-                )}
-                {p.demo && (
-                  <View style={styles.chip}>
-                    <Ionicons name="information-circle-outline" size={13} color={C.textDim} />
-                    <Text style={styles.chipText}>Données de démonstration</Text>
                   </View>
                 )}
                 {isPro ? (

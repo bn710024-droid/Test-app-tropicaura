@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     page.get_by_role('button', name=re.compile('^Mangue séchée')).first.click()
     page.get_by_text('Choisissez votre format').wait_for(timeout=15000)
     check('format section on mobile sheet', True)
-    check('demo chip shown', page.get_by_text('Données de démonstration').count() >= 1)
+    check('no demo text shown to clients', page.get_by_text('Données de démonstration').count() == 0)
     sachet = page.get_by_role('radio', name=re.compile('^Sachet'))
     pot = page.get_by_role('radio', name=re.compile('^Pot'))
     initial = page.get_by_role('radio', name=re.compile('^Produit initial'))
