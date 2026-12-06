@@ -64,7 +64,7 @@ function Credits() {
 
 export function OrdersScreen() {
   const nav = useNavigation<Nav>();
-  const { isPro, account, setTab, advanceOrder, advanceRequest } = useStore();
+  const { isPro, account, tab, setTab, advanceOrder, advanceRequest } = useStore();
   const { bottom, width, height } = useFrame();
   const items = useOrderItems();
   const live = items.filter((o) => isOnLivePage(o)).sort((a, b) => b.createdAt - a.createdAt);
@@ -154,7 +154,8 @@ export function OrdersScreen() {
         )}
       </View>
       <Credits />
-      {order.status === 'livree' && f?.canNote && !f.review && !order.pro && !!account && (
+      {/* L'onglet reste monté quand on est ailleurs : la feuille ne s'ouvre que sur « Commandes » à l'écran. */}
+      {tab === 'orders' && order.status === 'livree' && f?.canNote && !f.review && !order.pro && !!account && (
         <RatingSheet key={order.id} reference={order.ref} account={account?.id ?? ''} onSend={(stars, comment) => sendReview(account?.id ?? '', order.ref, stars, comment)} />
       )}
     </ScrollView>
