@@ -8,7 +8,8 @@ const POSTER_LINE = 0.95;
 /** Largeur d'une capitale de Big Shoulders Black, en part de la taille (mesuré : 0,58 pour « COMMANDES »). */
 const POSTER_CHAR = 0.6;
 
-/** Taille du titre « affiche » : 40 px, réduite pour que le mot le plus long tienne sur une ligne (jamais « COMMANDE / S »). */
+/** Taille du titre « affiche » : 40 px, réduite pour que le mot le plus long tienne sur une ligne (jamais « COMMANDE / S »).
+ * Le titre reste caché tant que la place n'est pas mesurée : pas d'image coupée au premier affichage. */
 function posterSize(text: string, room: number) {
   if (room <= 0) return POSTER_MAX;
   const longest = Math.max(...text.split(' ').map((w) => w.length));
@@ -37,7 +38,7 @@ export function TabHeader({
     <View style={[styles.root, { paddingTop: top + 18 }]}>
       <View style={{ flex: 1 }} onLayout={poster ? (e) => setRoom(e.nativeEvent.layout.width) : undefined}>
         {poster ? (
-          <Text style={[styles.poster, { fontSize: size, lineHeight: size * POSTER_LINE }]} accessibilityRole="header">
+          <Text style={[styles.poster, { fontSize: size, lineHeight: size * POSTER_LINE, opacity: room > 0 ? 1 : 0 }]} accessibilityRole="header">
             {text}
           </Text>
         ) : (
