@@ -61,7 +61,7 @@ export type JourneyProps = {
 
 const RATIO: Record<JVariant, number> = { mobile: 1672 / 941, desktop: 941 / 1672 };
 const LIME = '#C8F25A';
-const BOX_OPEN = 643 / 900;
+const BOX_OPEN = 671 / 900;
 const BOX_CLOSED = 647 / 900;
 const LID = 549 / 900;
 const MOTO = 1224 / 700;
@@ -73,7 +73,7 @@ const LAYOUT = {
   mobile: {
     /** Part du haut du fond masquée : la scène tient au-dessus de la barre d'onglets. */
     shift: 0.08,
-    box: { x: 0.5, bottom: 0.652, w: 0.62 },
+    box: { x: 0.5, bottom: 0.655, w: 0.6 },
     moto: { x: 0.53, bottom: 0.705, h: 0.31 },
     plane: { x: 0.56, y: 0.465, w: 0.84 },
     ship: { x: 0.5, bottom: 0.545, w: 0.96 },
@@ -83,7 +83,7 @@ const LAYOUT = {
   },
   desktop: {
     shift: 0,
-    box: { x: 0.72, bottom: 0.805, w: 0.27 },
+    box: { x: 0.71, bottom: 0.81, w: 0.27 },
     moto: { x: 0.74, bottom: 0.985, h: 0.66 },
     plane: { x: 0.7, y: 0.33, w: 0.44 },
     ship: { x: 0.66, bottom: 0.62, w: 0.52 },
@@ -285,16 +285,15 @@ function Ring({ W, H, variant, play }: { W: number; H: number; variant: JVariant
 
 function PackScene({ W, H, variant, images, products, play, seed }: { W: number; H: number; variant: JVariant; images: JourneyImages; products: string[]; play: boolean; seed: number }) {
   const b = LAYOUT[variant].box;
-  // Boîte ouverte : sa largeur inclut le couvercle appuyé à droite (bord droit = 900 px).
-  const ow = b.w * W * 1.18;
+  // Boîte ouverte et boîte nouée : même largeur, même base (les deux images ont le même angle).
+  const ow = b.w * W;
   const oh = ow * BOX_OPEN;
   const bottom = b.bottom * H;
-  const openLeft = b.x * W - ow * 0.39;
+  const openLeft = b.x * W - ow / 2;
   const openTop = bottom - oh;
-  // Boîte fermée : posée sur la même base que la caisse ouverte (sans le couvercle appuyé).
-  const cw = ow * 0.78;
+  const cw = ow;
   const ch = cw * BOX_CLOSED;
-  const closedLeft = openLeft + ow * 0.005;
+  const closedLeft = openLeft;
   const closedTop = bottom - ch;
   const fallMs = 1150;
   const step = Math.max(150, Math.min(320, 2600 / Math.max(1, products.length)));
@@ -307,12 +306,12 @@ function PackScene({ W, H, variant, images, products, play, seed }: { W: number;
     const rand = rng(seed);
     const n = products.length;
     return products.map((src, i) => {
-      const fx = 0.24 + rand() * 0.36;
-      // Bord avant intérieur de la caisse, en pente (gauche plus bas que droite).
-      const rim = 0.59 - ((fx - 0.196) / (0.667 - 0.196)) * 0.14;
+      const fx = 0.3 + rand() * 0.42;
+      // Bord avant intérieur de la boîte, en pente (gauche plus bas que droite).
+      const rim = 0.522 - ((fx - 0.217) / (0.972 - 0.217)) * 0.142;
       const depth = 0.07 - (n > 1 ? i / (n - 1) : 1) * 0.1;
-      const size = ow * (0.12 + rand() * 0.04);
-      return { src, fx, fy: rim + depth, size, r0: rand() * 80 - 40, r1: rand() * 40 - 20, dx: (rand() - 0.5) * ow * 0.25, delay: 500 + i * step };
+      const size = ow * (0.15 + rand() * 0.05);
+      return { src, fx, fy: rim + depth, size, r0: rand() * 80 - 40, r1: rand() * 40 - 20, dx: (rand() - 0.5) * ow * 0.2, delay: 500 + i * step };
     });
   }, [products, seed, ow]);
 
@@ -484,7 +483,7 @@ export function Journey(p: JourneyProps) {
       {(stage === 'preparation' || stage === 'pret') && <PackScene W={W} H={PH} variant={variant} images={images} products={p.products} play={packing} seed={seed} />}
       {stage === 'vide' && (
         <div style={{ ...abs, inset: 0, animation: anim('j-up', 800, 200) }}>
-          <img src={images.boxOpen} alt="" draggable={false} style={{ ...abs, left: LAYOUT[variant].box.x * W - LAYOUT[variant].box.w * W * 1.18 * 0.39, top: LAYOUT[variant].box.bottom * PH - LAYOUT[variant].box.w * W * 1.18 * BOX_OPEN, width: LAYOUT[variant].box.w * W * 1.18, height: LAYOUT[variant].box.w * W * 1.18 * BOX_OPEN, filter: 'brightness(0.8)' }} />
+          <img src={images.boxOpen} alt="" draggable={false} style={{ ...abs, left: LAYOUT[variant].box.x * W - (LAYOUT[variant].box.w * W) / 2, top: LAYOUT[variant].box.bottom * PH - LAYOUT[variant].box.w * W * BOX_OPEN, width: LAYOUT[variant].box.w * W, height: LAYOUT[variant].box.w * W * BOX_OPEN, filter: 'brightness(0.8)' }} />
         </div>
       )}
       {stage === 'expediee' && <Vehicle W={W} H={PH} variant={variant} transport={transport} images={images} play={p.play} />}
