@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Tap';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PAGE_SCROLL } from '../components/PageSwipe';
 import { ProductCard } from '../components/ProductCard';
 import { PhotoPosts } from '../components/PhotoPosts';
-import { Reels } from '../components/Reels';
+import { Reels, sharedVideoId } from '../components/Reels';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
 import { addedMessage, inCartLabel } from '../lib/format';
@@ -33,7 +33,13 @@ export function FavoritesScreen() {
   const tab = useTab();
   const focused = useIsFocused();
   // Deux espaces dans l'onglet : les produits gardés, et les vidéos de l'équipe.
-  const [view, setView] = useState<View_>('favoris');
+  const [view, setView] = useState<View_>(() => (sharedVideoId() ? 'decouvrir' : 'favoris'));
+  // Lien de vidéo partagé : l'application s'ouvre sur l'onglet Favoris, espace Découvrir.
+  useEffect(() => {
+    if (sharedVideoId()) setTab('favorites');
+    // Une seule fois, à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Dans Découvrir : les vidéos, ou les publications photo de l'équipe quand il y en a.
   const [kind, setKind] = useState<'videos' | 'photos'>('videos');
   const showPhotos = kind === 'photos' && posts.length > 0;

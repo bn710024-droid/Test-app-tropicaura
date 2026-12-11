@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -25,6 +26,7 @@ import Animated, {
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PrimaryButton } from './Buttons';
 import { EmptyState } from './EmptyState';
@@ -49,6 +51,44 @@ type Row = { kind: 'video'; id: string; video: TeamVideo } | { kind: 'end'; id: 
 
 /** Hauteur réservée en bas à la barre de navigation, qui reste utilisable par-dessus. */
 const BAR_SPACE = 72;
+
+// Navigateur : une lecture interrompue (vidéo quittée avant de démarrer) rejette `play()` avec une
+// « AbortError » que le lecteur ne rattrape pas. Elle est sans conséquence : on ne la signale pas.
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (e) => {
+    if ((e.reason as Error | undefined)?.name === 'AbortError') e.preventDefault();
+  });
+}
+
+/** Lien qui rouvre l'application sur cette vidéo (onglet Favoris, espace Découvrir). */
+export const VIDEO_PARAM = 'video';
+function videoLink(id: string) {
+  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'https://tropicaura-site.vercel.app';
+  return `${origin}/?${VIDEO_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Vidéo demandée par un lien partagé, s'il y en a une. */
+export function sharedVideoId(): string | null {
+  if (typeof window === 'undefined' || !window.location) return null;
+  return new URLSearchParams(window.location.search).get(VIDEO_PARAM);
+}
+
+/** Feuille de partage du téléphone (WhatsApp et les autres applications) ; à défaut, WhatsApp. */
+async function shareVideo(video: TeamVideo) {
+  const url = videoLink(video.id);
+  const text = `${video.title} — Tropicaura`;
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: ShareData) => Promise<void> }) : undefined;
+  if (nav?.share) {
+    try {
+      await nav.share({ title: video.title, text, url });
+      return;
+    } catch (e) {
+      // Partage refermé par le client : rien à faire.
+      if ((e as Error)?.name === 'AbortError') return;
+    }
+  }
+  Linking.openURL(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`);
+}
 
 /** Lecteur de la vidéo affichée. Une seule vidéo est chargée à la fois. */
 function ReelPlayer({
@@ -104,7 +144,7 @@ function ReelPlayer({
     <VideoView
       player={player}
       style={styles.video}
-      contentFit="contain"
+      contentFit="cover"
       nativeControls={false}
       allowsPictureInPicture={false}
       fullscreenOptions={{ enable: false }}
@@ -221,6 +261,7 @@ const ReelItem = memo(function ReelItem({
   const [firstFrame, setFirstFrame] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [likeBump, setLikeBump] = useState(0);
+  const [soundOn, setSoundOn] = useState(false);
   const progress = useSharedValue(0);
   const flash = useSharedValue(0);
   const burst = useSharedValue(0);
@@ -252,7 +293,14 @@ const ReelItem = memo(function ReelItem({
   const toggle = () => {
     if (status === 'error') return;
     tick();
-    setPaused((p) => !p);
+    // Plus de bouton « Muet » : la première touche donne le son, les suivantes mettent en pause.
+    if (muted && !paused) {
+      setSoundOn(true);
+      onMute();
+    } else {
+      setSoundOn(false);
+      setPaused((p) => !p);
+    }
     flash.value = withSequence(
       withTiming(1, { duration: 90 }),
       withDelay(260, withTiming(0, { duration: 220 })),
@@ -298,16 +346,10 @@ const ReelItem = memo(function ReelItem({
       />
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
 
+      {/* Plein écran, bord à bord (comme les vidéos des réseaux) : l'image remplit tout l'écran. */}
+      {!firstFrame && <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />}
       <View style={[styles.stage, { top, bottom: bottomSpace }]}>
-        {/* L'affiche reste visible tant que la première image de la vidéo n'est pas arrivée. */}
-        {!firstFrame && (
-          <Image
-            source={poster}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            accessible={false}
-          />
-        )}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: -top, bottom: -bottomSpace }}>
         {playing && status !== 'error' && (
           <ReelPlayer
             key={attempt}
@@ -320,6 +362,8 @@ const ReelItem = memo(function ReelItem({
             onBlocked={onBlocked}
           />
         )}
+        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} style={styles.scrim} pointerEvents="none" />
+        </View>
 
         {/* Toute la vidéo est le bouton lecture / pause. */}
         <Pressable
@@ -367,10 +411,10 @@ const ReelItem = memo(function ReelItem({
         <View style={[styles.center, styles.untouchable]}>
           <Animated.View style={[styles.flash, flashStyle]}>
             <Ionicons
-              name={paused ? 'pause' : 'play'}
+              name={soundOn ? 'volume-high' : paused ? 'pause' : 'play'}
               size={34}
               color={C.text}
-              style={paused ? undefined : { marginLeft: 4 }}
+              style={paused || soundOn ? undefined : { marginLeft: 4 }}
             />
           </Animated.View>
         </View>
@@ -405,19 +449,20 @@ const ReelItem = memo(function ReelItem({
             </Text>
             <Text style={styles.date} numberOfLines={1}>
               {formatDay(video.publishedAt)}
-              {video.demo ? ' · démo' : ''} · {index + 1}/{count}
+              {' · '}
+              {index + 1}/{count}
             </Text>
           </View>
         </View>
 
         <View style={styles.actions}>
           <Action
-            icon={muted ? 'volume-mute' : 'volume-high'}
-            label={muted ? 'Muet' : 'Son'}
-            a11y={muted ? 'Activer le son' : 'Couper le son'}
+            icon="paper-plane-outline"
+            label="Partager"
+            a11y="Partager cette vidéo (WhatsApp, autres applications)"
             onPress={() => {
               tick();
-              onMute();
+              shareVideo(video);
             }}
           />
           <Action
@@ -650,6 +695,17 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
     },
     [rows.length, height],
   );
+  // Lien partagé (« ?video=… ») : on arrive directement sur cette vidéo, une seule fois.
+  const linked = useRef(sharedVideoId());
+  useEffect(() => {
+    const id = linked.current;
+    if (!id || height <= 0) return;
+    const i = rows.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    linked.current = null;
+    setIndex(i);
+    requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: i * height, animated: false }));
+  }, [rows, height]);
   const onMute = useCallback(() => setMuted((m) => !m), []);
   const onBlocked = useCallback(() => setMuted(true), []);
   const onInfo = useCallback(() => setInfo(true), []);
@@ -769,7 +825,8 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000000' },
   dim: { backgroundColor: Platform.OS === 'web' ? 'rgba(6,8,5,0.78)' : 'rgba(6,8,5,0.62)' },
-  stage: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '38%' },
+  stage: { position: 'absolute', left: 0, right: 0, overflow: 'visible' },
   center: {
     position: 'absolute',
     top: 0,

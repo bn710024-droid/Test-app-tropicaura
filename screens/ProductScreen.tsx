@@ -952,11 +952,9 @@ export function ProductScreen() {
 
       {/* Quai d'achat */}
       <View style={[styles.dock, { paddingBottom: bottom + 6 }]}>
-        <LinearGradient
-          colors={['rgba(11,14,9,0)', 'rgba(11,14,9,0.93)', C.bg]}
-          locations={[0, 0.3, 0.5]}
-          style={styles.dockFade}
-        />
+        {/* Fond plein sous les boutons (rien ne transparaît), fondu court au-dessus : le titre reste lisible. */}
+        <View style={styles.dockSolid} />
+        <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.dockFade} />
         <View style={[styles.dockRow, { paddingLeft: compact ? 14 : 20, gap: compact ? 8 : 12 }]}>
           <View>
             <Text style={styles.dockOver} numberOfLines={1}>
@@ -1160,7 +1158,8 @@ const styles = StyleSheet.create({
   },
 
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'box-none' },
-  dockFade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -72, pointerEvents: 'none' },
+  dockFade: { position: 'absolute', left: 0, right: 0, top: -40, height: 40, pointerEvents: 'none' },
+  dockSolid: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.bg, pointerEvents: 'none' },
   dockRow: { flexDirection: 'row', alignItems: 'center', pointerEvents: 'box-none' },
   dockOver: {
     marginBottom: 7,

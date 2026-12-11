@@ -142,7 +142,7 @@ function flyPose(p: number, single: boolean, f: Flyer, dx: number, dy: number, e
       y: -lift * 4 * p * (1 - p) + dy * p * p,
       scale: p < 0.3 ? 1 + 0.08 * (p / 0.3) : 1.08 - (1.08 - end) * ((p - 0.3) / 0.7),
       rot: -10 + 26 * p,
-      opacity: p > 0.92 ? (1 - p) / 0.08 : 1,
+      opacity: p > 0.88 ? Math.max(0, (1 - p) / 0.12) : 1,
     };
   }
   // Cascade : la pièce jaillit (sortie amortie), puis file vers le panier en accélérant.
@@ -157,9 +157,10 @@ function flyPose(p: number, single: boolean, f: Flyer, dx: number, dy: number, e
   return {
     x: f.bx + (dx - f.bx) * e,
     y: f.by + (dy - f.by) * e - lift * 4 * q * (1 - q),
-    scale: 1.1 - (1.1 - end) * q,
-    rot: f.spin * p,
-    opacity: p > 0.94 ? (1 - p) / 0.06 : 1,
+    // Aspiré par le panier : rétrécit jusqu'à disparaître dedans, sans « pop » à l'arrivée.
+    scale: Math.max(0.01, 1.1 - (1.1 - end * 0.55) * q),
+    rot: f.spin * p * (1 - q * 0.6),
+    opacity: p > 0.84 ? Math.max(0, (1 - p) / 0.16) : 1,
   };
 }
 
@@ -211,6 +212,35 @@ const FlyerView = React.memo(function FlyerView({ flight, f, clock }: FlyerProps
     </Animated.View>
   );
 });
+
+/**
+ * Halo vert tilleul sous l'icône du panier pendant que les produits y tombent : il s'allume à la
+ * première arrivée, respire, puis s'éteint après la dernière. Animé par le navigateur seul.
+ */
+function Halo({ to, first, total }: { to: Rect; first: number; total: number }) {
+  const ref = useRef<View>(null);
+  useLayoutEffect(() => {
+    if (!WEB) return;
+    const el = ref.current as unknown as HTMLElement | null;
+    if (!el?.animate) return;
+    const end = total + 420;
+    const a = Math.max(0.01, Math.min(0.9, (first - 120) / end));
+    const b = Math.min(0.97, total / end);
+    const anim = el.animate(
+      [
+        { opacity: 0, transform: 'scale(0.5)', offset: 0 },
+        { opacity: 0, transform: 'scale(0.5)', offset: a },
+        { opacity: 0.95, transform: 'scale(1)', offset: Math.min(b, a + 0.08) },
+        { opacity: 0.85, transform: 'scale(1.08)', offset: b },
+        { opacity: 0, transform: 'scale(1.5)', offset: 1 },
+      ],
+      { duration: end, easing: 'ease-out', fill: 'both' },
+    );
+    return () => anim.cancel();
+  }, [first, total]);
+  if (!WEB) return null;
+  return <View ref={ref} style={[styles.halo, { left: to.x - 34, top: to.y - 34 }]} />;
+}
 
 type TallyState = { to: Rect; text: string; pulse: number } | null;
 type TallyHandle = { show: (to: Rect, text: string) => void };
@@ -276,7 +306,14 @@ export function CartDropProvider({ children }: { children: React.ReactNode }) {
     pending.current = Math.max(0, pending.current - 1);
     landers.current.forEach((fn) => fn());
   }, []);
-  const bounce = useCallback(() => landers.current.forEach((fn) => fn()), []);
+  // Rebond de l'icône : au plus un toutes les 150 ms (vingt rebonds collés saccadaient la barre).
+  const lastBounce = useRef(0);
+  const bounce = useCallback(() => {
+    const now = Date.now();
+    if (now - lastBounce.current < 150) return;
+    lastBounce.current = now;
+    landers.current.forEach((fn) => fn());
+  }, []);
 
   useEffect(
     () => () => {
@@ -364,6 +401,7 @@ export function CartDropProvider({ children }: { children: React.ReactNode }) {
         {children}
         {flight &&
           flight.flyers.map((f, i) => <FlyerView key={`${flight.key}-${i}`} flight={flight} f={f} clock={clock} />)}
+        {flight && <Halo key={`halo-${flight.key}`} to={flight.to} first={Math.min(...flight.flyers.map((f) => f.delay + f.dur))} total={flight.total} />}
         <TallyLayer ref={tallyRef} hostW={hostW} />
       </View>
     </Ctx.Provider>
@@ -425,6 +463,16 @@ const styles = StyleSheet.create({
   flyer: { position: 'absolute', zIndex: 1000, pointerEvents: 'none' },
   // Invisible jusqu'au départ (l'animation du navigateur prend la main, `fill: both`).
   flyerWeb: { opacity: 0, willChange: 'transform, opacity' } as object,
+  halo: {
+    position: 'absolute',
+    zIndex: 999,
+    pointerEvents: 'none',
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    opacity: 0,
+    backgroundImage: 'radial-gradient(34px 34px at 50% 50%, rgba(200,242,90,0.55) 0%, rgba(200,242,90,0.22) 45%, rgba(200,242,90,0) 100%)',
+  } as object,
   tally: {
     position: 'absolute',
     zIndex: 1001,
