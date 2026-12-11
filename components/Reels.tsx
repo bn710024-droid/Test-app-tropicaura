@@ -5,6 +5,7 @@ import {
   FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,7 +19,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSequence,  withTiming,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
@@ -38,6 +40,7 @@ import { C, F, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
 import { TeamVideo, mediaSource } from '../lib/videos';
+import { keepVideoAhead } from '../lib/keepMedia';
 import { spring } from '../lib/spring';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -284,11 +287,13 @@ const ReelItem = memo(function ReelItem({
   return (
     <View style={{ width, height, backgroundColor: '#000000', overflow: 'hidden' }}>
       {/* Fond : l'affiche de la vidéo, floutée, pour remplir l'écran sans rien recadrer. */}
+      {/* Navigateur : pas de flou en plein écran, trop lourd pour Safari sur iPhone (zones noires) ;
+          l'affiche, très assombrie, suffit à habiller les bords. */}
       <Image
         source={poster}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
-        blurRadius={28}
+        blurRadius={Platform.OS === 'web' ? 0 : 28}
         accessible={false}
       />
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
@@ -614,6 +619,15 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videos]);
   const count = Math.max(0, rows.length - 1);
+  // La vidéo suivante est gardée d'avance sur le téléphone (lib/keepMedia.ts) : en 4G, elle démarre
+  // sans attendre quand on glisse vers elle.
+  useEffect(() => {
+    if (!active) return;
+    for (const i of [index, index + 1]) {
+      const row = rows[i];
+      if (row?.kind === 'video') keepVideoAhead(row.video.source);
+    }
+  }, [active, index, rows]);
 
   // Application en arrière-plan : la vidéo s'arrête.
   useEffect(() => {
@@ -754,7 +768,7 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000000' },
-  dim: { backgroundColor: 'rgba(6,8,5,0.62)' },
+  dim: { backgroundColor: Platform.OS === 'web' ? 'rgba(6,8,5,0.78)' : 'rgba(6,8,5,0.62)' },
   stage: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   center: {
     position: 'absolute',

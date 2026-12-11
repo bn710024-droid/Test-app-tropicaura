@@ -97,5 +97,20 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
+    <script>
+      // Cache hors ligne (sw.js) : après une première visite, tout ce qui a été vu reste sur le
+      // téléphone. Inscrit après l'ouverture, pour ne rien retarder.
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+          // Ce que la page a déjà chargé avant que le cache soit actif : il le garde aussi
+          // (repris du cache du navigateur, sans nouveau téléchargement en principe).
+          navigator.serviceWorker.ready.then(function (reg) {
+            var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; });
+            if (reg.active) reg.active.postMessage({ type: 'garder-fichiers', urls: urls });
+          });
+        });
+      }
+    </script>
   </body>
 </html>

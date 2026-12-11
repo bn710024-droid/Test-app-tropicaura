@@ -696,7 +696,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Des lamelles charnues séchées à cœur, qui concentrent le sucre et le parfum du fruit frais. Souples sans être collantes, elles se grignotent telles quelles, se glissent dans un granola ou réhydratent une nuit dans un thé léger.',
     tip: 'Refermez bien le sachet : à l’air libre, elle reprend l’humidité et perd son moelleux.',
-    image: require('../assets/produce/mangue-sechee.png'),
+    image: require('../assets/produce/mangue-sechee.webp'),
     demo: true,
     formats: [
       {
@@ -706,7 +706,7 @@ export const PRODUCTS: Product[] = [
         grams: 500,
         price: 3.2,
         noun: ['sachet', 'sachets'],
-        image: require('../assets/formats/sachet.png'),
+        image: require('../assets/formats/sachet.webp'),
       },
       {
         id: 'pot',
@@ -715,7 +715,7 @@ export const PRODUCTS: Product[] = [
         grams: 500,
         price: 4.5,
         noun: ['pot', 'pots'],
-        image: require('../assets/formats/pot.png'),
+        image: require('../assets/formats/pot.webp'),
       },
       {
         // Emballage générique : carton d'expédition annoncé, prix à fixer depuis la tour
@@ -751,7 +751,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Rondelles dorées au goût acidulé et solaire, séchées lentement pour garder un cœur tendre. À picorer, à casser en morceaux dans un muesli, ou à faire gonfler dans un rhum arrangé.',
     tip: 'Coupez les rondelles en lanières pour les répartir plus facilement dans une pâte à cookies.',
-    image: require('../assets/produce/ananas-seche.png'),
+    image: require('../assets/produce/ananas-seche.webp'),
     demo: true,
     formats: [
       {
@@ -761,7 +761,7 @@ export const PRODUCTS: Product[] = [
         grams: 250,
         price: 2.9,
         noun: ['sachet', 'sachets'],
-        image: require('../assets/formats/sachet.png'),
+        image: require('../assets/formats/sachet.webp'),
       },
       {
         // Emballage DÉSACTIVÉ côté configuration : l'application ne le propose pas.
@@ -771,7 +771,7 @@ export const PRODUCTS: Product[] = [
         grams: 250,
         price: null,
         noun: ['pot', 'pots'],
-        image: require('../assets/formats/pot.png'),
+        image: require('../assets/formats/pot.webp'),
         available: false,
       },
     ],
@@ -797,7 +797,7 @@ export const PRODUCTS: Product[] = [
     description:
       'La pulpe du fruit de baobab, séchée puis tamisée : une poudre crème, naturellement acidulée, au goût de poire et de citron. Une cuillère dans un verre d’eau, un yaourt ou un smoothie suffit à parfumer.',
     tip: 'Délayez-la dans un peu d’eau tiède avant de l’ajouter à une pâte : elle se disperse sans grumeaux.',
-    image: require('../assets/produce/baobab.png'),
+    image: require('../assets/produce/baobab.webp'),
     demo: true,
     formats: [
       {
@@ -807,10 +807,10 @@ export const PRODUCTS: Product[] = [
         grams: 200,
         price: 3.9,
         noun: ['sachet', 'sachets'],
-        image: require('../assets/formats/sachet.png'),
+        image: require('../assets/formats/sachet.webp'),
         // Visuels de démonstration « produit dans son emballage » : la base de contrôle
         // publiera les définitifs (champ `preview`).
-        preview: require('../assets/formats/baobab-sachet-preview.png'),
+        preview: require('../assets/formats/baobab-sachet-preview.webp'),
         // EXEMPLE de prix propre à un pays, dans sa devise (donnée d'exemple, aucune
         // conversion calculée) : au Sénégal, ce sachet est vendu 2 500 F CFA.
         settings: [{ mode: 'pays', countries: ['SN'], price: 2500, currency: 'XOF' }],
@@ -829,8 +829,8 @@ export const PRODUCTS: Product[] = [
         min: 1,
         step: 1,
         max: 10,
-        image: require('../assets/formats/pot.png'),
-        preview: require('../assets/formats/baobab-pot-preview.png'),
+        image: require('../assets/formats/pot.webp'),
+        preview: require('../assets/formats/baobab-pot-preview.webp'),
       },
     ],
   },
@@ -853,7 +853,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Les fleurs d’hibiscus séchées puis moulues : une poudre rubis, vive et légèrement acidulée, qui colore et parfume. Infusée froide ou chaude en jus de bissap, ou mêlée à un sucre pour une note fleurie.',
     tip: 'Infusez une cuillère à soupe dans un litre d’eau frémissante dix minutes, puis filtrez.',
-    image: require('../assets/produce/bissap.png'),
+    image: require('../assets/produce/bissap.webp'),
     demo: true,
     formats: [
       {
@@ -863,7 +863,7 @@ export const PRODUCTS: Product[] = [
         grams: 200,
         price: 3.5,
         noun: ['sachet', 'sachets'],
-        image: require('../assets/formats/sachet.png'),
+        image: require('../assets/formats/sachet.webp'),
       },
       {
         // Prix du pot non fixé : la fiche l'indique (« Prix à compléter »), aucun total inventé.
@@ -873,7 +873,7 @@ export const PRODUCTS: Product[] = [
         grams: 200,
         price: null,
         noun: ['pot', 'pots'],
-        image: require('../assets/formats/pot.png'),
+        image: require('../assets/formats/pot.webp'),
       },
     ],
   },

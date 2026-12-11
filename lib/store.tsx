@@ -60,6 +60,7 @@ import {
   transmit,
 } from './transmission';
 import { PhotoPost, fetchPhotoPosts, postsFor } from './posts';
+import { readFeed, saveFeed } from './feedCache';
 import { setTowerReachable } from './suivi/online';
 import { buildCartPayload, useCartSync, type CartTime } from './cartSync';
 import { currencyOf } from './zones';
@@ -679,6 +680,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true;
     let last = '';
+    // Dernière liste gardée sur l'appareil : affichée tout de suite, avant la réponse du réseau.
+    readFeed<PhotoPost>('photos', pubSpace).then((kept) => {
+      if (!alive || !kept || last) return;
+      setPhotoPosts(kept);
+    });
     const load = () =>
       fetchPhotoPosts(pubSpace).then((list) => {
         if (!alive || !list) return;
@@ -686,6 +692,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (text === last) return;
         last = text;
         setPhotoPosts(list);
+        saveFeed('photos', pubSpace, text);
       });
     load();
     const timer = setInterval(load, REFRESH_MS);
@@ -703,6 +710,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true;
     let last = '';
+    // Dernière liste gardée sur l'appareil : affichée tout de suite, avant la réponse du réseau.
+    readFeed<TeamVideo>('videos', pubSpace).then((kept) => {
+      if (!alive || !kept || last) return;
+      setPublished(kept);
+    });
     const load = () =>
       fetchTeamVideos(pubSpace).then((list) => {
         if (!alive || !list) return;
@@ -710,6 +722,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (text === last) return;
         last = text;
         setPublished(list);
+        saveFeed('videos', pubSpace, text);
       });
     load();
     const timer = setInterval(load, REFRESH_MS);

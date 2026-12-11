@@ -6,6 +6,7 @@ import type {
   Visibility,
   WholesaleOffer,
 } from './schema';
+import { MVP_ALL_COUNTRIES } from '../config';
 
 /**
  * Règles de quantité et de prix des offres professionnelles. Fonctions pures : elles ne
@@ -172,7 +173,8 @@ export function checkQuantity(
  *   peut pas confirmer l'éligibilité ; les produits monde / monde-sauf restent affichés
  *   (l'exclusion sera re-vérifiée dès que le pays sera connu, notamment à l'adresse).
  */
-export function visibleIn(v: Visibility, country: string | null): boolean {
+export function visibleIn(v: Visibility, country: string | null, allCountries = MVP_ALL_COUNTRIES): boolean {
+  if (allCountries) return true;
   if (v.mode === 'pays') return !!country && v.countries.includes(country);
   if (v.mode === 'monde_sauf') return !country || !v.countries.includes(country);
   return true;

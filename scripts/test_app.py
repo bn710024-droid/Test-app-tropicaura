@@ -313,22 +313,23 @@ with sync_playwright() as pw:
     page3.get_by_role('button', name=re.compile('^Entrer dans l')).click()
     page3.get_by_text('Tout l’étal').wait_for(timeout=30000)
 
-    # Pays de l'appareil (US ici) : mangue réservée au Sénégal masquée ; séchés (monde) visibles
+    # Phase de test (MVP_ALL_COUNTRIES) : tout est visible partout, même la mangue réglée pour le
+    # Sénégal seul, vue ici depuis un appareil américain.
     page3.get_by_label('Rechercher un fruit ou un légume').fill('mangue')
     page3.wait_for_timeout(600)
-    check('visibility: SN-only mangue hidden (device US)',
-          page3.get_by_role('button', name=re.compile('^Mangue Kent')).count() == 0
+    check('MVP: mangue réglée Sénégal visible aux US',
+          page3.get_by_role('button', name=re.compile('^Mangue Kent')).count() >= 1
           and page3.get_by_role('button', name=re.compile('^Mangue séchée')).count() >= 1)
     page3.get_by_label('Rechercher un fruit ou un légume').fill('piment')
     page3.wait_for_timeout(600)
     check('visibility: monde_sauf FR piment visible in US',
           page3.get_by_role('button', name=re.compile('^Piment')).count() == 1)
-    # Emballage réservé au Sénégal : invisible pour un compte américain
+    # Phase de test : l'emballage réglé pour le Sénégal est proposé aussi aux US
     page3.get_by_label('Rechercher un fruit ou un légume').fill('mangue séchée')
     page3.wait_for_timeout(500)
     page3.get_by_role('button', name=re.compile('^Mangue séchée')).first.click()
     page3.get_by_text('Choisissez votre format').wait_for(timeout=15000)
-    check('US: emballage réservé au Sénégal masqué (carton)', page3.get_by_role('radio', name=re.compile('^Carton')).count() == 0)
+    check('MVP: emballage carton proposé aux US', page3.get_by_role('radio', name=re.compile('^Carton')).count() == 1)
     check('US: sachet au prix origine (EUR)', page3.get_by_text('3,20 €', exact=True).count() >= 1)
     page3.get_by_role('button', name='Retour').first.click()
     page3.wait_for_timeout(600)

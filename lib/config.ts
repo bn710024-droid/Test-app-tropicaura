@@ -29,6 +29,13 @@ export const TEAM_ENDPOINT: string | null = CONTROL_TOWER ? `${CONTROL_TOWER}/ap
 // Tour configurée : les statuts viennent de l'équipe, les boutons de test disparaissent.
 export const TEST_TOOLS = !CONTROL_TOWER;
 
+/**
+ * Phase de test (MVP) : tous les produits et emballages sont proposés dans tous les pays, quelles
+ * que soient les restrictions de pays du catalogue (réglées dans l'application ou par la tour).
+ * Les prix propres à un pays restent appliqués. Repasser à `false` pour rétablir les restrictions.
+ */
+export const MVP_ALL_COUNTRIES = true;
+
 /** Commandes professionnelles : quantités en kilos, par produit. */
 export const PRO_MIN_KG = 500;
 export const PRO_STEP_KG = 100;

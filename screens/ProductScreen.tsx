@@ -24,7 +24,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { useCartDrop, useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
+import { cascadeDuration, useCartDrop, useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -229,6 +229,7 @@ export function ProductScreen() {
   const [addedId, setAddedId] = useState<string | null>(null);
   const added = addedId === p.id;
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fav = favorites.includes(p.id);
   const maxQty = round2(maxOf(buy) - inCart);
@@ -559,16 +560,25 @@ export function ProductScreen() {
       drop(
         { x: width / 2 - d.w / 2, y: top + 52 + d.heroH / 2 - d.h / 2 - scrollY.value, w: d.w, h: d.h },
         viewRing[index]?.image ?? p.image,
+        // Autant de produits que d'unités ajoutées volent vers le panier (lib/cartDrop.tsx).
+        { units: q, label: (v) => qtyLabel(buy, v) },
       );
     }
     success();
     setAddedId(p.id);
     if (addedTimer.current) clearTimeout(addedTimer.current);
     addedTimer.current = setTimeout(() => setAddedId(null), 1600);
-    toast(addedMessage(buy, q, isPro), {
-      image: p.image,
-      action: { label: isPro ? 'Voir la demande' : 'Voir le panier', onPress: goToCart },
-    });
+    const announce = () =>
+      toast(addedMessage(buy, q, isPro), {
+        image: p.image,
+        action: { label: isPro ? 'Voir la demande' : 'Voir le panier', onPress: goToCart },
+      });
+    // Plusieurs unités : le message attend la fin de la cascade, pour ne pas cacher les produits
+    // qui volent ni la pastille « +N » du panier.
+    if (d && !reduced && Math.round(q) > 1) {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(announce, cascadeDuration(q) + 150);
+    } else announce();
   };
 
   const seasonStatus = allYear
