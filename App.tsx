@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -25,7 +25,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DesktopBar } from './components/DesktopBar';
 import type { RootStackParamList } from './lib/navigation';
-import { StoreProvider, TabId, useStore } from './lib/store';
+import { StoreProvider, TabId, useStore, useTab } from './lib/store';
+import { useBrowserBack } from './lib/useBrowserBack';
 import { DESKTOP_MIN, useFrame } from './lib/useFrame';
 import { FlightProvider } from './lib/flight';
 import { CartDropProvider } from './lib/cartDrop';
@@ -59,6 +60,15 @@ const theme: Theme = {
 function Root() {
   const { hydrated, account, setTab } = useStore();
   const { desktop } = useFrame();
+  const tab = useTab();
+  // Écrans ouverts par-dessus les onglets (fiche, commande, historique…).
+  const [opened, setOpened] = useState(0);
+  const onNav = useCallback(() => setOpened(navigation.isReady() ? (navigation.getRootState()?.index ?? 0) : 0), []);
+  // Retour du téléphone : referme l'écran du dessus, puis revient au Marché, puis quitte le site.
+  useBrowserBack(account ? opened + (tab === 'home' ? 0 : 1) : 0, () => {
+    if (navigation.isReady() && navigation.canGoBack()) navigation.goBack();
+    else setTab('home');
+  });
   if (!hydrated) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   // Ordinateur : la barre du haut reste en place ; choisir une destination referme la page
@@ -80,7 +90,7 @@ function Root() {
   return (
     <>
       {desktop && <DesktopBar onNavigate={go} />}
-      <View style={{ flex: 1 }}>{stack(account.id)}</View>
+      <View style={{ flex: 1 }}>{stack(account.id, onNav)}</View>
     </>
   );
 }
@@ -109,13 +119,15 @@ function RequestCurtain() {
   );
 }
 
-function stack(accountId: string) {
+function stack(accountId: string, onNav: () => void) {
   return (
     <NavigationContainer
       key={accountId}
       ref={navigation}
+      onReady={onNav}
+      onStateChange={onNav}
       theme={theme}
-      documentTitle={{ formatter: () => 'Primeur — fruits & légumes du Sénégal et d’Afrique' }}
+      documentTitle={{ formatter: () => 'Tropicaura — fruits & légumes du Sénégal et d’Afrique' }}
     >
       <Stack.Navigator
         screenOptions={{

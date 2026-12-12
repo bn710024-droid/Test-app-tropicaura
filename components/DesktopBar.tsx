@@ -116,10 +116,10 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
           disabled={!account}
           feedback="none"
           accessibilityRole="link"
-          accessibilityLabel="Primeur, retour au marché"
+          accessibilityLabel="Tropicaura, retour au marché"
           style={styles.brand}
         >
-          <Text style={styles.wordmark}>Primeur</Text>
+          <Text style={styles.wordmark}>Tropicaura</Text>
           <View style={styles.brandRule} />
           <Text style={styles.strap}>Fruits & légumes</Text>
         </Pressable>

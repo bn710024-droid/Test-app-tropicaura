@@ -445,7 +445,7 @@ const ReelItem = memo(function ReelItem({
           </View>
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.author} numberOfLines={1}>
-              Primeur · l’équipe
+              Tropicaura · l’équipe
             </Text>
             <Text style={styles.date} numberOfLines={1}>
               {formatDay(video.publishedAt)}

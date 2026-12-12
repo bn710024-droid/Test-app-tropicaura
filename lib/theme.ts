@@ -30,7 +30,7 @@ export const F = {
   semi: 'Manrope_600SemiBold',
   bold: 'Manrope_700Bold',
   heavy: 'Manrope_800ExtraBold',
-  // Voix « étiquette » de Primeur, inspirée des étiquettes de cagette et des bordereaux
+  // Voix « étiquette » de Tropicaura, inspirée des étiquettes de cagette et des bordereaux
   // d'expédition : capitales étroites pour le nom de la marque, les repères et les tampons.
   label: 'BigShoulders_700Bold',
   poster: 'BigShoulders_900Black',

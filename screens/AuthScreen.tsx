@@ -207,7 +207,7 @@ export function AuthScreen() {
 
   const shareWhatsapp = () => {
     const text =
-      'Découvre Primeur : fruits et légumes du Sénégal, séchés et transformés, livrés à domicile.';
+      'Découvre Tropicaura : fruits et légumes du Sénégal, séchés et transformés, livrés à domicile.';
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => {});
   };
 
@@ -569,15 +569,15 @@ export function AuthScreen() {
 
               {step === 4 && (
                 <>
-                  <Text style={styles.section}>Recommandez Primeur</Text>
+                  <Text style={styles.section}>Recommandez Tropicaura</Text>
                   <Text style={styles.lead}>
-                    Dernière étape, facultative : faites découvrir Primeur à vos proches sur
+                    Dernière étape, facultative : faites découvrir Tropicaura à vos proches sur
                     WhatsApp — gratuit, aucun SMS.
                   </Text>
                   <Pressable
                     onPress={shareWhatsapp}
                     accessibilityRole="button"
-                    accessibilityLabel="Partager Primeur sur WhatsApp"
+                    accessibilityLabel="Partager Tropicaura sur WhatsApp"
                     style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.8 }]}
                   >
                     <Ionicons name="logo-whatsapp" size={18} color={C.onLeaf} />

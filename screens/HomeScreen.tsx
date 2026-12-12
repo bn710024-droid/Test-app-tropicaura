@@ -12,6 +12,8 @@ import { RoundButton } from '../components/Buttons';
 import { EmptyState } from '../components/EmptyState';
 import { Glow } from '../components/Glow';
 import { DesktopHero } from '../components/DesktopHero';
+import { MarketScene } from '../components/MarketScene';
+import { SHELF_MEDALS } from '../lib/shelfMedals';
 import { HomeHero } from '../components/HomeHero';
 import { INCOTERM_SHORT, IncotermToggle } from '../components/IncotermToggle';
 import { KeepsOwnSwipes, PAGE_SCROLL } from '../components/PageSwipe';
@@ -44,6 +46,8 @@ import { tick } from '../lib/haptics';
 
 const GAP = 12;
 const LOGO_GAP = 10;
+/** Hauteur du décor du Marché : de la barre du haut jusque sous les rayons. */
+const SCENE_H = 400;
 
 /** Photo de chaque rayon. « De saison » montre un produit réellement de saison ce mois-ci. */
 const SEASON_PHOTO =
@@ -78,6 +82,9 @@ function shelfPhoto(f: Shelf): { source: Photo; ratio: number } {
   if (f.image) return { source: f.image, ratio: f.imageKey ? (RATIO[f.imageKey] ?? 1) : 1 };
   return { source: LEAF, ratio: 1 };
 }
+
+/** Médaillon du rayon ; une photo envoyée par l'équipe depuis la tour passe toujours en premier. */
+const medalOf = (f: Shelf): Photo | undefined => (f.image && !f.imageKey ? undefined : SHELF_MEDALS[f.id]);
 
 /** Taille d'affichage à « poids visuel » constant, quelle que soit la silhouette. */
 function photoSize(ratio: number) {
@@ -324,14 +331,20 @@ export function HomeScreen() {
               accessibilityLabel={`Rayon ${f.label}`}
               style={({ pressed }) => [styles.filter, pressed && { opacity: 0.7 }]}
             >
-              <View style={[styles.filterIcon, on && styles.filterIconOn]}>
-                <Image
-                  source={shelfPhoto(f).source}
-                  style={photoSize(shelfPhoto(f).ratio)}
-                  contentFit="contain"
-                  accessible={false}
-                />
-              </View>
+              {medalOf(f) ? (
+                <View style={[styles.medal, on && styles.medalOn]}>
+                  <Image source={medalOf(f)} style={[styles.medalImage, !on && styles.medalOff]} contentFit="contain" accessible={false} />
+                </View>
+              ) : (
+                <View style={[styles.filterIcon, on && styles.filterIconOn]}>
+                  <Image
+                    source={shelfPhoto(f).source}
+                    style={photoSize(shelfPhoto(f).ratio)}
+                    contentFit="contain"
+                    accessible={false}
+                  />
+                </View>
+              )}
               <Text style={[styles.filterLabel, on && styles.filterLabelOn]} numberOfLines={1}>
                 {f.label}
               </Text>
@@ -353,6 +366,7 @@ export function HomeScreen() {
         )
       ) : (
         <>
+          {!searching && <MarketScene height={top + SCENE_H} />}
           <View style={[styles.topBar, { paddingTop: top + 8 }]}>
             <Animated.View style={[styles.logoWrap, logoStyle]}>
               <BrandLogo width={logoW} />
@@ -368,6 +382,11 @@ export function HomeScreen() {
           </View>
 
           {/* Filtres tout en haut, aux côtés de la recherche et du panier. */}
+          {!searching && (
+            <Text style={styles.poster} accessibilityRole="header">
+              LE MARCHÉ
+            </Text>
+          )}
           {filtersList}
 
           {/* Bandeau d'annonces : piloté par la base de contrôle (état + période de
@@ -535,6 +554,23 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
 
+  // Même titre « affiche » que Mes commandes ; l'espace dessous laisse voir les étals.
+  poster: {
+    marginTop: 22,
+    marginBottom: 62,
+    paddingHorizontal: PAD,
+    color: C.text,
+    fontFamily: F.poster,
+    fontSize: 40,
+    lineHeight: 40,
+    letterSpacing: -0.4,
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowRadius: 24,
+  },
+  medal: { width: 62, height: 62, borderRadius: 31 },
+  medalOn: { boxShadow: '0px 0px 0px 3px rgba(168,213,79,0.9), 0px 0px 22px rgba(168,213,79,0.55)' },
+  medalImage: { width: 62, height: 62 },
+  medalOff: { opacity: 0.88 },
   filters: { paddingHorizontal: PAD - 6, paddingTop: 14, paddingBottom: 4 },
   filter: { width: 76, alignItems: 'center', gap: 8 },
   filterIcon: {
@@ -548,7 +584,7 @@ const styles = StyleSheet.create({
     borderColor: C.line,
   },
   filterIconOn: { backgroundColor: 'rgba(168,213,79,0.2)', borderColor: C.leaf, borderWidth: 2 },
-  filterLabel: { color: C.textDim, fontFamily: F.semi, fontSize: 12, textAlign: 'center' },
+  filterLabel: { color: '#E6E3D8', fontFamily: F.bold, fontSize: 12, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.95)', textShadowRadius: 6 },
   filterLabelOn: { color: C.text, fontFamily: F.heavy },
 
   sectionHead: {

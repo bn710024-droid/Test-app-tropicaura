@@ -535,7 +535,7 @@ export function MainScreen() {
     return (
       <View style={styles.loading}>
         <Backdrop />
-        <Text style={styles.brand}>Primeur</Text>
+        <Text style={styles.brand}>Tropicaura</Text>
         <ActivityIndicator color={C.leaf} style={{ marginTop: 18 }} />
         <Text style={styles.loadingText}>On dresse l’étal…</Text>
       </View>

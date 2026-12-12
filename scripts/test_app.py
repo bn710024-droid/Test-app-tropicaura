@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     page.get_by_text('Choix de connexion').first.wait_for(timeout=10000)
     page.get_by_role('radio', name=re.compile('^Numéro de téléphone')).click()
     page.get_by_role('button', name='Continuer').click()
-    page.get_by_text('Recommandez Primeur').wait_for(timeout=10000)
+    page.get_by_text('Recommandez Tropicaura').wait_for(timeout=10000)
     check('signup: progress bar step 4', page.get_by_text('Étape 4 sur 4').count() >= 1)
     page.get_by_role('button', name=re.compile('^Entrer dans l')).click()
     page.get_by_text('Tout l’étal').wait_for(timeout=30000)
