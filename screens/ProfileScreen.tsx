@@ -14,9 +14,9 @@ import { countryName } from '../lib/countries';
 import { formatAddress, kgText } from '../lib/format';
 import { initials, isEmail, isPhone } from '../lib/identity';
 import type { Nav } from '../lib/navigation';
-import { TEAM_ENDPOINT } from '../lib/config';
+import { TEAM_ENDPOINT, TEST_TOOLS } from '../lib/config';
 import { ACTIVITY_LABEL, useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 
@@ -123,7 +123,7 @@ export function ProfileScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
       >
-        <TabHeader poster title="Mon" accent="profil" />
+        <TabHeader poster title="Mon" accent="profil" scene="profil" />
 
         <View style={[styles.card, styles.identity]}>
           <View style={styles.avatar}>
@@ -322,13 +322,14 @@ export function ProfileScreen() {
               ? `Votre compte et vos favoris sont enregistrés sur cet appareil. Vos ${isPro ? 'demandes' : 'commandes'} sont transmises à notre équipe, qui en règle le suivi. Votre panier est visible par notre équipe, pour vous aider à finaliser votre commande. Pour les retrouver après une déconnexion, reconnectez-vous ici avec votre e-mail ou votre numéro.`
               : `Prototype sans serveur : votre compte, vos favoris et vos ${isPro ? 'demandes' : 'commandes'} sont enregistrés sur cet appareil uniquement. Pour les retrouver après une déconnexion, reconnectez-vous ici avec votre e-mail ou votre numéro.`}
           </Text>
-          <Text style={[styles.addressText, { marginTop: 10 }]}>
-            {catalogOrigin === 'exemple'
-              ? 'Catalogue : données d’exemple embarquées dans l’application. La base de contrôle de notre équipe n’est pas encore connectée ; les produits, prix et offres affichés sont à remplacer par les données réelles.'
-              : catalogOrigin === 'base'
-                ? `Catalogue : reçu de la base de contrôle${catalogExample ? ' (données d’exemple)' : ''}, relu toutes les minutes.`
-                : 'Catalogue : dernière copie reçue, conservée sur cet appareil (réseau indisponible).'}
-          </Text>
+          {/* Origine du catalogue : détail technique, en test seulement. Un client voit juste s'il est hors réseau. */}
+          {TEST_TOOLS ? (
+            <Text style={[styles.addressText, { marginTop: 10 }]}>
+              {catalogOrigin === 'base' ? `Test · catalogue reçu de la tour${catalogExample ? ' (données d’exemple)' : ''}` : `Test · catalogue : ${catalogOrigin}`}
+            </Text>
+          ) : catalogOrigin !== 'base' ? (
+            <Text style={[styles.addressText, { marginTop: 10 }]}>Réseau indisponible : vous voyez le dernier catalogue reçu.</Text>
+          ) : null}
         </View>
 
         <View style={styles.actions}>
@@ -377,7 +378,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     padding: 18,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },

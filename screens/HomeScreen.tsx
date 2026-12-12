@@ -12,7 +12,7 @@ import { RoundButton } from '../components/Buttons';
 import { EmptyState } from '../components/EmptyState';
 import { Glow } from '../components/Glow';
 import { DesktopHero } from '../components/DesktopHero';
-import { MarketScene } from '../components/MarketScene';
+import { PageScene } from '../components/PageScene';
 import { SHELF_MEDALS } from '../lib/shelfMedals';
 import { HomeHero } from '../components/HomeHero';
 import { INCOTERM_SHORT, IncotermToggle } from '../components/IncotermToggle';
@@ -366,7 +366,7 @@ export function HomeScreen() {
         )
       ) : (
         <>
-          {!searching && <MarketScene height={top + SCENE_H} />}
+          {!searching && <PageScene id="marche" height={top + SCENE_H} />}
           <View style={[styles.topBar, { paddingTop: top + 8 }]}>
             <Animated.View style={[styles.logoWrap, logoStyle]}>
               <BrandLogo width={logoW} />

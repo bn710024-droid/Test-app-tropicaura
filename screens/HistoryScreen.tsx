@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Backdrop } from '../components/Backdrop';
+import { PageScene } from '../components/PageScene';
 import { RoundButton } from '../components/Buttons';
 import { WareStrip } from '../components/suivi/WareStrip';
 import { Pressable } from '../components/Tap';
@@ -72,6 +73,7 @@ export function HistoryScreen() {
   return (
     <View style={styles.root}>
       <Backdrop />
+      <PageScene id="historique" height={top + 124} />
       <View style={[styles.header, { paddingTop: top + 4 }]}>
         <RoundButton icon="chevron-back" label="Retour" onPress={() => nav.goBack()} />
         <Text style={styles.headerTitle} accessibilityRole="header">

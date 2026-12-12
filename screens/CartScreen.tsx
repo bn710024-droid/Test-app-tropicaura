@@ -27,7 +27,7 @@ import {
 import type { Nav } from '../lib/navigation';
 import { useStore, useTab } from '../lib/store';
 import { TEAM_ENDPOINT } from '../lib/config';
-import { C, F, PAD, R } from '../lib/theme';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useHideToast, useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 
@@ -68,6 +68,7 @@ export function CartScreen() {
             poster
             title="Mon"
             accent="panier"
+            scene="panier"
             subtitle={
               cartLines.length > 0
                 ? `${cartLines.length} produit${cartLines.length > 1 ? 's' : ''} prêt${cartLines.length > 1 ? 's' : ''} à partir`
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     padding: 10,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
   summary: {
     padding: 18,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
     gap: 12,

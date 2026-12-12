@@ -189,6 +189,7 @@ export function FavoritesScreen() {
         poster
         title="Mes"
         accent="favoris"
+        scene="favoris"
         subtitle={
           list.length > 0
             ? `${list.length} produit${list.length > 1 ? 's' : ''} gardé${list.length > 1 ? 's' : ''} sous le coude`
