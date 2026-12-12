@@ -64,6 +64,11 @@ export type JourneyProps = {
   fadeTo?: string;
   /** Heures des étapes, affichées sous les médaillons (« — » quand l'heure n'est pas connue). */
   times?: JourneyTimes;
+  /**
+   * Ordinateur : hauteur visible voulue (écran sous la barre du haut). La scène garde toute la
+   * largeur et son fond est recadré en hauteur (68 % du fond au moins), au lieu de rétrécir.
+   */
+  height?: number;
 };
 
 const RATIO: Record<JVariant, number> = { mobile: 1672 / 941, desktop: 941 / 1672 };
@@ -92,9 +97,9 @@ const LAYOUT = {
   desktop: {
     shift: 0,
     box: { x: 0.71, bottom: 0.81, w: 0.27 },
-    moto: { x: 0.74, bottom: 0.985, h: 0.66 },
-    plane: { x: 0.7, y: 0.33, w: 0.44 },
-    ship: { x: 0.66, bottom: 0.62, w: 0.52 },
+    moto: { x: 0.74, bottom: 0.95, h: 0.58 },
+    plane: { x: 0.7, y: 0.46, w: 0.44 },
+    ship: { x: 0.66, bottom: 0.66, w: 0.46 },
     ring: { x: 0.72, y: 0.42, r: 0.11 },
     /** Ligne d'étapes à hauteur fixe (fraction de la scène) : le titre pousse vers le haut, jamais elle. */
     rail: { top: 0.655, side: 0 },
@@ -496,7 +501,10 @@ export function Journey(p: JourneyProps) {
   const shift = LAYOUT[variant].shift;
   // Encoche (application installée) : toute la scène descend d'autant, l'en-tête garde sa place.
   const off = variant === 'mobile' ? Math.min(p.topInset ?? 0, shift * PH) : 0;
-  const H = Math.round(PH * (1 - shift) + off);
+  const full = Math.round(PH * (1 - shift) + off);
+  // Ordinateur peu haut : on recadre le fond (plus en haut qu'en bas, la table et le sol restent).
+  const H = variant === 'desktop' && p.height ? Math.round(Math.max(PH * 0.68, Math.min(full, p.height))) : full;
+  const cropTop = (full - H) * 0.62;
   const fadeTo = p.fadeTo ?? '#05070A';
   const plate = plateOf(stage, transport);
   const rank = rankOf(stage);
@@ -525,7 +533,7 @@ export function Journey(p: JourneyProps) {
   return (
     <div className="j-root" style={{ position: 'relative', width: W, height: H, overflow: 'hidden', background: '#05070A', isolation: 'isolate' }}>
       {/* Cadre du fond : les objets sont placés en fraction du fond, haut masqué compris. */}
-      <div style={{ ...abs, left: 0, top: -shift * PH + off, width: W, height: PH }}>
+      <div style={{ ...abs, left: 0, top: -shift * PH + off - cropTop, width: W, height: PH }}>
       <div style={{ ...abs, left: 0, right: 0, top: (PLATE_DY[variant][plate] ?? 0) * PH, bottom: -(PLATE_DY[variant][plate] ?? 0) * PH, opacity: 0, animation: anim('j-fade', intro ? 1400 : 700, bgDelay, 'ease-out') }}>
         <div style={{ ...abs, inset: 0, animation: `${anim('j-zoom', 2600, bgDelay)}, j-drift 22000ms ease-in-out ${bgDelay + 2600}ms infinite alternate` }}>
           <img
