@@ -26,6 +26,14 @@ export const JOURNEY_IMAGES: JourneyImages = {
   moto: uri(require('../../assets/suivi/v2/moto.webp')),
   plane: uri(require('../../assets/suivi/v2/avion.webp')),
   ship: uri(require('../../assets/suivi/v2/bateau.webp')),
+  medals: {
+    validee: uri(require('../../assets/suivi/v2/medaille-validee.webp')),
+    preparation: uri(require('../../assets/suivi/v2/medaille-preparation.webp')),
+    moto: uri(require('../../assets/suivi/v2/medaille-moto.webp')),
+    avion: uri(require('../../assets/suivi/v2/medaille-avion.webp')),
+    bateau: uri(require('../../assets/suivi/v2/medaille-bateau.webp')),
+    livree: uri(require('../../assets/suivi/v2/medaille-livree.webp')),
+  },
 };
 
 /** Adresse d'une image de produit, quelle que soit sa forme (module, `{ uri }`, texte). */

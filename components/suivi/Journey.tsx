@@ -25,7 +25,12 @@ export type JourneyImages = {
   moto: string;
   plane: string;
   ship: string;
+  /** Médaillons de la ligne d'étapes (disques détourés, fond transparent). */
+  medals: Record<'validee' | 'preparation' | JTransport | 'livree', string>;
 };
+
+/** Heures réelles de chaque étape (ISO), quand elles sont connues : jamais inventées. */
+export type JourneyTimes = Partial<Record<'confirmee' | 'preparation' | 'pret' | 'expediee' | 'livree', string>>;
 
 export type JourneyFonts = { poster: string; display: string; sans: string; bold: string };
 
@@ -57,6 +62,8 @@ export type JourneyProps = {
   topInset?: number;
   /** Couleur de la page sous la scène : le bas de la scène s'y fond, sans bord net. */
   fadeTo?: string;
+  /** Heures des étapes, affichées sous les médaillons (« — » quand l'heure n'est pas connue). */
+  times?: JourneyTimes;
 };
 
 const RATIO: Record<JVariant, number> = { mobile: 1672 / 941, desktop: 941 / 1672 };
@@ -74,11 +81,12 @@ const LAYOUT = {
     /** Part du haut du fond masquée : la scène tient au-dessus de la barre d'onglets. */
     shift: 0.08,
     box: { x: 0.5, bottom: 0.655, w: 0.6 },
-    moto: { x: 0.53, bottom: 0.705, h: 0.31 },
+    moto: { x: 0.53, bottom: 0.705, h: 0.29 },
     plane: { x: 0.56, y: 0.465, w: 0.84 },
     ship: { x: 0.5, bottom: 0.545, w: 0.96 },
     ring: { x: 0.5, y: 0.43, r: 0.17 },
-    arc: { y: 0.25, x0: 0.07, x1: 0.93, lift: 0.035 },
+    /** Ligne d'étapes : bande à elle, sous l'en-tête (px sous l'encoche), marges latérales. */
+    rail: { top: 110, side: 12 },
     text: { top: 0.69 },
   },
   desktop: {
@@ -88,10 +96,14 @@ const LAYOUT = {
     plane: { x: 0.7, y: 0.33, w: 0.44 },
     ship: { x: 0.66, bottom: 0.62, w: 0.52 },
     ring: { x: 0.72, y: 0.42, r: 0.11 },
-    arc: { y: 0.885, x0: 0.04, x1: 0.96, lift: 0.07 },
-    text: { top: 0.4 },
+    /** Ligne d'étapes à hauteur fixe (fraction de la scène) : le titre pousse vers le haut, jamais elle. */
+    rail: { top: 0.655, side: 0 },
+    text: { top: 0.36 },
   },
 } as const;
+
+/** Décalage vertical d'un fond (fraction du fond) : sur « livrée », le carton de la photo passe sous la ligne d'étapes. */
+const PLATE_DY: Record<JVariant, Partial<Record<Plate, number>>> = { mobile: { livree: 0.075 }, desktop: {} };
 
 const plateOf = (stage: JStage, transport: JTransport): Plate =>
   stage === 'preparation' || stage === 'pret' || stage === 'vide'
@@ -132,6 +144,8 @@ const CSS = `
 @keyframes j-sail{from{transform:translate3d(-14%,0,0);opacity:0}to{transform:translate3d(0,0,0);opacity:1}}
 @keyframes j-bob{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(0,1.2%,0) rotate(.45deg)}}
 @keyframes j-trail{0%,100%{opacity:.55;transform:rotate(-11deg) scaleX(1)}50%{opacity:1;transform:rotate(-11deg) scaleX(1.06)}}
+@keyframes j-medal{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes j-ring{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
 @keyframes j-cue{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,4px,0)}}
 .j-root *{box-sizing:border-box}
 .j-cue:focus-visible{outline:2px solid ${LIME};outline-offset:4px;border-radius:999px}
@@ -160,90 +174,128 @@ function rng(seed: number) {
   };
 }
 
-/* ───────────── Ligne d'étapes en arc ───────────── */
+/* ───────────── Ligne d'étapes : médaillons sur un fil lumineux ───────────── */
 
-function Arc({ W, H, variant, rank, transport, fonts, delay, minY }: { W: number; H: number; variant: JVariant; rank: number; transport: JTransport; fonts: JourneyFonts; delay: number; minY: number }) {
-  const a = LAYOUT[variant].arc;
-  const x0 = a.x0 * W;
-  const x1 = a.x1 * W;
-  const y0 = Math.max(a.y * H, minY);
-  const cx = (x0 + x1) / 2;
-  const cy = y0 - a.lift * H * 2;
-  const pt = (t: number) => ({ x: (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1, y: (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y0 });
-  const d = `M${x0},${y0} Q${cx},${cy} ${x1},${y0}`;
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+/** « 10 déc. · 14:32 » (heure de l'appareil), ou rien si la date est illisible. */
+function stamp(iso?: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+type RailProps = { width: number; variant: JVariant; rank: number; transport: JTransport; fonts: JourneyFonts; delay: number; images: JourneyImages; times?: JourneyTimes; medal: number };
+
+function Rail({ width, variant, rank, transport, fonts, delay, images, times, medal }: RailProps) {
+  const desktop = variant === 'desktop';
+  const col = width / 4;
+  const big = Math.round(medal * 1.16);
+  const labelSize = desktop ? Math.min(12.5, col / 10) : Math.min(9.5, col / 9.4);
+  const timeSize = desktop ? Math.min(14, col / 9.2) : Math.min(10.5, col / 8.4);
+  const lift = desktop ? medal * 0.32 : medal * 0.28;
+  const cy = big / 2 + lift;
+  // Fil en légère courbe : les extrémités plus basses que le centre, comme un horizon.
+  const yAt = (x: number) => cy - lift * 4 * (x / width) * (1 - x / width);
+  const xs = [0, 1, 2, 3].map((i) => col * (i + 0.5));
+  const N = 48;
+  const path = Array.from({ length: N + 1 }, (_, k) => {
+    const x = (width * k) / N;
+    return `${k ? 'L' : 'M'}${x.toFixed(1)},${yAt(x).toFixed(1)}`;
+  }).join(' ');
+  // Partie parcourue : jusqu'à l'étape en cours, puis un peu vers la suivante (la comète).
+  const head = rank < 0 ? 0 : rank >= 3 ? width : xs[rank] + col * 0.5;
   let len = 0;
-  for (let i = 1, prev = pt(0); i <= 40; i++) {
-    const q = pt(i / 40);
-    len += Math.hypot(q.x - prev.x, q.y - prev.y);
-    prev = q;
-  }
+  for (let k = 1; k <= N; k++) len += Math.hypot(width / N, yAt((width * k) / N) - yAt((width * (k - 1)) / N));
   len = Math.ceil(len) + 2;
-  const reach = rank < 0 ? 0 : rank / 3;
+  const keys: (keyof JourneyTimes)[] = ['confirmee', 'preparation', 'expediee', 'livree'];
   const label = ['Validée', 'Préparation', transport === 'avion' ? 'En vol' : transport === 'bateau' ? 'En mer' : 'En route', 'Livrée'];
-  const size = variant === 'desktop' ? 15 : 12.5;
+  const medals = [images.medals.validee, images.medals.preparation, images.medals[transport], images.medals.livree];
+  const id = `j-rail-${variant}`;
+  const drawMs = 1300;
+  // Libellés et heures sur une même rangée, sous le médaillon le plus bas : alignés au cordeau.
+  const rowTop = Math.ceil(big + lift * 0.6 + (desktop ? 14 : 10));
+  const h = Math.ceil(rowTop + labelSize * 1.25 + 5 + timeSize * 1.3);
   return (
-    <div style={{ ...abs, inset: 0, pointerEvents: 'none', animation: anim('j-fade', 700, delay) }} aria-hidden>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ ...abs, inset: 0, overflow: 'visible' }}>
+    <div data-rail style={{ position: 'relative', width, height: h, pointerEvents: 'none' }} aria-label={`Étape ${Math.max(0, rank) + 1} sur 4 : ${label[Math.max(0, rank)]}`}>
+      <svg width={width} height={big + lift} viewBox={`0 0 ${width} ${big + lift}`} style={{ ...abs, left: 0, top: 0, overflow: 'visible', animation: anim('j-fade', 600, delay) }} aria-hidden>
         <defs>
-          <filter id="j-blur" x="-20%" y="-200%" width="140%" height="500%">
-            <feGaussianBlur stdDeviation="3" />
+          <filter id={`${id}-glow`} x="-10%" y="-400%" width="120%" height="900%">
+            <feGaussianBlur stdDeviation={desktop ? 4 : 3} />
           </filter>
-          <clipPath id={`j-reach-${variant}`}>
-            <rect x={0} y={0} width={x0 + (x1 - x0) * reach + 0.5} height={H} />
+          <linearGradient id={`${id}-rest`} x1="0" x2={width} y1="0" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset={Math.min(0.99, head / width)} stopColor={LIME} stopOpacity={0.55} />
+            <stop offset="1" stopColor={LIME} stopOpacity={0.08} />
+          </linearGradient>
+          <clipPath id={`${id}-done`}>
+            <rect x={-20} y={-40} width={head + 20} height={big + lift + 80} />
           </clipPath>
-          <clipPath id={`j-rest-${variant}`}>
-            <rect x={x0 + (x1 - x0) * reach} y={0} width={W} height={H} />
+          <clipPath id={`${id}-todo`}>
+            <rect x={head} y={-40} width={width} height={big + lift + 80} />
           </clipPath>
         </defs>
-        <path d={d} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.4} strokeDasharray="3 6" strokeLinecap="round" clipPath={`url(#j-rest-${variant})`} />
-        {reach > 0 && (
-          <g clipPath={`url(#j-reach-${variant})`}>
-            <path d={d} fill="none" stroke={LIME} strokeWidth={6} opacity={0.45} filter="url(#j-blur)" style={{ strokeDasharray: len, ['--len' as string]: len, animation: anim('j-draw', 1400, delay + 200, 'cubic-bezier(.65,0,.35,1)') }} />
-            <path d={d} fill="none" stroke={LIME} strokeWidth={2.2} strokeLinecap="round" style={{ strokeDasharray: len, ['--len' as string]: len, animation: anim('j-draw', 1400, delay + 200, 'cubic-bezier(.65,0,.35,1)') }} />
+        {head < width && <path d={path} fill="none" stroke={`url(#${id}-rest)`} strokeWidth={desktop ? 1.6 : 1.3} strokeDasharray={desktop ? '1.5 7' : '1.2 5.5'} strokeLinecap="round" clipPath={`url(#${id}-todo)`} />}
+        {head > 0 && (
+          <g clipPath={`url(#${id}-done)`}>
+            <path d={path} fill="none" stroke={LIME} strokeWidth={desktop ? 7 : 5} opacity={0.5} filter={`url(#${id}-glow)`} style={{ strokeDasharray: len, ['--len' as string]: len, animation: anim('j-draw', drawMs * (width / Math.max(1, head)), delay + 150, 'cubic-bezier(.45,0,.3,1)') }} />
+            <path d={path} fill="none" stroke={LIME} strokeWidth={desktop ? 2.6 : 2} strokeLinecap="round" style={{ strokeDasharray: len, ['--len' as string]: len, animation: anim('j-draw', drawMs * (width / Math.max(1, head)), delay + 150, 'cubic-bezier(.45,0,.3,1)') }} />
           </g>
         )}
       </svg>
-      {[0, 1, 2, 3].map((i) => {
-        const p = pt(i / 3);
+      {head > 0 && head < width && (
+        // Tête de comète : point blanc-vert qui respire au bout de la partie parcourue.
+        <div style={{ ...abs, left: head, top: yAt(head), width: 0, height: 0, opacity: 0, animation: anim('j-fade', 400, delay + 150 + drawMs) }}>
+          <span style={{ ...abs, left: -14, top: -14, width: 28, height: 28, borderRadius: 99, background: `radial-gradient(closest-side, rgba(200,242,90,0.85), rgba(200,242,90,0))`, animation: loop('j-glow', 2200) }} />
+          <span style={{ ...abs, left: -4.5, top: -4.5, width: 9, height: 9, borderRadius: 99, background: '#F4FFD6', boxShadow: `0 0 10px ${LIME}, 0 0 3px #fff` }} />
+        </div>
+      )}
+      {xs.map((x, i) => {
         const done = i <= rank;
         const current = i === rank;
-        const dot = current ? 14 : 9;
-        const below = variant === 'desktop' || i === 0 || i === 3;
+        const size = current ? big : medal;
+        const y = yAt(x);
+        const t = stamp(times?.[keys[i]] ?? (i === 1 ? times?.pret : undefined));
         return (
-          <div key={i} style={{ ...abs, left: p.x, top: p.y, width: 0, height: 0 }}>
-            {current && <span style={{ ...abs, left: -dot / 2, top: -dot / 2, width: dot, height: dot, borderRadius: 99, background: LIME, animation: loop('j-pulse', 2200, delay + 1400, 'cubic-bezier(.2,.6,.3,1)') }} />}
-            <span
+          <div key={i} style={{ ...abs, left: x, top: y, width: 0, height: 0 }}>
+            <div style={{ ...abs, left: -size / 2, top: -size / 2, width: size, height: size, opacity: 0, animation: anim('j-medal', 700, delay + 120 + i * 110, 'cubic-bezier(.3,1.3,.5,1)') }}>
+              {current && (
+                <>
+                  <span style={{ ...abs, inset: -size * 0.09, borderRadius: 999, border: `1.5px solid rgba(200,242,90,0.85)`, boxShadow: `0 0 ${size * 0.35}px rgba(200,242,90,0.55), inset 0 0 ${size * 0.15}px rgba(200,242,90,0.35)` }} />
+                  <span style={{ ...abs, inset: -size * 0.09, borderRadius: 999, border: `1.5px solid ${LIME}`, animation: loop('j-ring', 2400, delay + 900, 'cubic-bezier(.2,.6,.3,1)') }} />
+                </>
+              )}
+              <img
+                src={medals[i]}
+                alt=""
+                draggable={false}
+                style={{
+                  ...abs,
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: 999,
+                  filter: done ? `drop-shadow(0 ${size * 0.08}px ${size * 0.14}px rgba(0,0,0,0.55))` : 'grayscale(1) brightness(0.62) contrast(0.9) drop-shadow(0 4px 8px rgba(0,0,0,0.5))',
+                }}
+              />
+            </div>
+            <div
               style={{
                 ...abs,
-                left: -dot / 2,
-                top: -dot / 2,
-                width: dot,
-                height: dot,
-                borderRadius: 99,
-                background: done ? LIME : 'rgba(255,255,255,0.85)',
-                boxShadow: done ? `0 0 ${current ? 18 : 10}px ${LIME}` : 'none',
-                opacity: done ? 1 : 0.75,
-              }}
-            />
-            <span
-              style={{
-                ...abs,
-                left: i === 0 ? -dot : i === 3 ? undefined : 0,
-                right: i === 3 ? -dot : undefined,
-                top: below ? dot + 4 : undefined,
-                bottom: below ? undefined : dot + 4,
-                transform: i === 0 || i === 3 ? undefined : 'translateX(-50%)',
-                whiteSpace: 'nowrap',
-                fontFamily: current ? fonts.bold : fonts.sans,
-                fontSize: size,
-                fontWeight: current ? 800 : 600,
-                letterSpacing: 0.1,
-                color: current ? '#fff' : 'rgba(255,255,255,0.78)',
-                textShadow: '0 1px 10px rgba(0,0,0,0.55)',
+                left: -col / 2,
+                width: col,
+                top: rowTop - y,
+                textAlign: 'center',
+                opacity: 0,
+                animation: anim('j-fade', 600, delay + 300 + i * 110),
               }}
             >
-              {label[i]}
-            </span>
+              <div style={{ fontFamily: fonts.bold, fontWeight: 700, fontSize: labelSize, lineHeight: 1.25, letterSpacing: labelSize * 0.2, paddingLeft: labelSize * 0.2, textTransform: 'uppercase', whiteSpace: 'nowrap', color: current ? '#fff' : done ? 'rgba(255,255,255,0.82)' : 'rgba(255,255,255,0.5)', textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>
+                {label[i]}
+              </div>
+              <div style={{ marginTop: 5, fontFamily: fonts.sans, fontWeight: 600, fontSize: timeSize, lineHeight: 1.3, whiteSpace: 'nowrap', color: t ? LIME : 'rgba(255,255,255,0.4)', textShadow: '0 1px 8px rgba(0,0,0,0.6)', fontVariantNumeric: 'tabular-nums' }}>
+                {t || '—'}
+              </div>
+            </div>
           </div>
         );
       })}
@@ -418,7 +470,7 @@ function Vehicle({ W, H, variant, transport, images, play }: { W: number; H: num
       <div style={{ ...abs, left: L.plane.x * W - w / 2, top: L.plane.y * H - h / 2, width: w, height: h, animation: intro('j-fly', 2600) }}>
         <div style={{ ...abs, inset: 0, animation: loop('j-float', 6000) }}>
           {/* Traînée lumineuse vert tilleul derrière l'avion. */}
-          <div style={{ ...abs, right: '78%', top: '44%', width: W * 0.9, height: Math.max(4, h * 0.06), borderRadius: 99, background: `linear-gradient(90deg, rgba(200,242,90,0), rgba(200,242,90,0.5) 55%, ${LIME})`, boxShadow: `0 0 12px rgba(200,242,90,0.6)`, transformOrigin: '100% 50%', transform: 'rotate(-11deg)', animation: loop('j-trail', 3200) }} />
+          <div style={{ ...abs, right: '78%', top: '44%', width: W * (variant === 'desktop' ? 0.2 : 0.9), height: Math.max(4, h * 0.06), borderRadius: 99, background: `linear-gradient(90deg, rgba(200,242,90,0), rgba(200,242,90,0.5) 55%, ${LIME})`, boxShadow: `0 0 12px rgba(200,242,90,0.6)`, transformOrigin: '100% 50%', transform: 'rotate(-11deg)', animation: loop('j-trail', 3200) }} />
           <img src={images.plane} alt="" draggable={false} style={{ ...abs, inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 14px 16px rgba(0,0,0,0.35))' }} />
         </div>
       </div>
@@ -442,7 +494,9 @@ export function Journey(p: JourneyProps) {
   const { variant, width: W, stage, transport, images, fonts } = p;
   const PH = W * RATIO[variant];
   const shift = LAYOUT[variant].shift;
-  const H = Math.round(PH * (1 - shift));
+  // Encoche (application installée) : toute la scène descend d'autant, l'en-tête garde sa place.
+  const off = variant === 'mobile' ? Math.min(p.topInset ?? 0, shift * PH) : 0;
+  const H = Math.round(PH * (1 - shift) + off);
   const fadeTo = p.fadeTo ?? '#05070A';
   const plate = plateOf(stage, transport);
   const rank = rankOf(stage);
@@ -455,6 +509,9 @@ export function Journey(p: JourneyProps) {
   const dim = stage === 'attente' || stage === 'annulee' || stage === 'vide';
   const t = LAYOUT[variant].text;
   const desktop = variant === 'desktop';
+  const showRail = rank >= -1 && stage !== 'annulee' && stage !== 'vide';
+  const textLeft = desktop ? Math.max(48, (W - 1280) / 2 + 48) : 20;
+  const textWidth = desktop ? W * 0.52 - textLeft : W - 40;
 
   useEffect(() => {
     if (!p.play) return;
@@ -468,8 +525,8 @@ export function Journey(p: JourneyProps) {
   return (
     <div className="j-root" style={{ position: 'relative', width: W, height: H, overflow: 'hidden', background: '#05070A', isolation: 'isolate' }}>
       {/* Cadre du fond : les objets sont placés en fraction du fond, haut masqué compris. */}
-      <div style={{ ...abs, left: 0, top: -shift * PH, width: W, height: PH }}>
-      <div style={{ ...abs, inset: 0, opacity: 0, animation: anim('j-fade', intro ? 1400 : 700, bgDelay, 'ease-out') }}>
+      <div style={{ ...abs, left: 0, top: -shift * PH + off, width: W, height: PH }}>
+      <div style={{ ...abs, left: 0, right: 0, top: (PLATE_DY[variant][plate] ?? 0) * PH, bottom: -(PLATE_DY[variant][plate] ?? 0) * PH, opacity: 0, animation: anim('j-fade', intro ? 1400 : 700, bgDelay, 'ease-out') }}>
         <div style={{ ...abs, inset: 0, animation: `${anim('j-zoom', 2600, bgDelay)}, j-drift 22000ms ease-in-out ${bgDelay + 2600}ms infinite alternate` }}>
           <img
             src={images.plates[variant][plate]}
@@ -498,13 +555,17 @@ export function Journey(p: JourneyProps) {
           pointerEvents: 'none',
           background: desktop
             ? 'linear-gradient(90deg, rgba(5,7,10,0.72) 0%, rgba(5,7,10,0.35) 38%, rgba(5,7,10,0) 62%), linear-gradient(180deg, rgba(5,7,10,0.5) 0%, rgba(5,7,10,0) 22%, rgba(5,7,10,0) 70%, rgba(5,7,10,0.85) 100%)'
-            : `linear-gradient(180deg, rgba(5,7,10,0.62) 0%, rgba(5,7,10,0.18) 20%, rgba(5,7,10,0) 34%, rgba(5,7,10,0) 56%, rgba(5,7,10,0.72) 74%, ${fadeTo} 100%)`,
+            : `linear-gradient(180deg, rgba(5,7,10,0.66) 0%, rgba(5,7,10,0.36) 26%, rgba(5,7,10,0) 40%, rgba(5,7,10,0) 56%, rgba(5,7,10,0.72) 74%, ${fadeTo} 100%)`,
           opacity: 0,
           animation: anim('j-fade', 900, bgDelay),
         }}
       />
 
-      {rank >= -1 && stage !== 'annulee' && stage !== 'vide' && <Arc W={W} H={H} variant={variant} rank={rank} transport={transport} fonts={fonts} delay={uiDelay} minY={desktop ? 0 : (p.topInset ?? 0) + 172} />}
+      {showRail && !desktop && (
+        <div style={{ ...abs, left: LAYOUT.mobile.rail.side, top: (p.topInset ?? 0) + LAYOUT.mobile.rail.top }}>
+          <Rail width={W - LAYOUT.mobile.rail.side * 2} variant={variant} rank={rank} transport={transport} fonts={fonts} delay={uiDelay} images={images} times={p.times} medal={Math.round(Math.min(44, (W - 24) / 8.4))} />
+        </div>
+      )}
 
       {p.header && <div style={{ ...abs, left: 0, right: 0, top: 0, opacity: 0, animation: anim('j-up', 800, intro ? 2200 : 0) }}>{p.header}</div>}
       {p.belowHeader}
@@ -512,10 +573,11 @@ export function Journey(p: JourneyProps) {
       <div
         style={{
           ...abs,
-          left: desktop ? Math.max(48, (W - 1280) / 2 + 48) : 20,
+          left: textLeft,
           right: desktop ? '48%' : 20,
-          top: t.top * H,
-          bottom: desktop ? undefined : p.bottomInset ?? 0,
+          // Ordinateur : le texte se pose au-dessus de la ligne d'étapes (ou à sa place sans elle).
+          top: desktop ? undefined : t.top * (H - off) + off,
+          bottom: desktop ? H - LAYOUT.desktop.rail.top * H + Math.round(H * 0.045) - (showRail ? 0 : Math.round(H * 0.12)) : p.bottomInset ?? 0,
           opacity: 0,
           animation: anim('j-up', 800, uiDelay + 450),
         }}
@@ -528,6 +590,12 @@ export function Journey(p: JourneyProps) {
         </div>
         {!!p.sub && <div style={{ marginTop: desktop ? 14 : 10, fontFamily: fonts.sans, fontWeight: 600, fontSize: desktop ? 18 : 15, lineHeight: 1.45, color: 'rgba(255,255,255,0.86)' }}>{p.sub}</div>}
       </div>
+
+      {showRail && desktop && (
+        <div style={{ ...abs, left: textLeft, top: LAYOUT.desktop.rail.top * H }}>
+          <Rail width={Math.min(640, textWidth + 12)} variant={variant} rank={rank} transport={transport} fonts={fonts} delay={uiDelay} images={images} times={p.times} medal={Math.round(Math.max(46, Math.min(62, H * 0.074)))} />
+        </div>
+      )}
 
       {p.onScrollCue && (
         <button

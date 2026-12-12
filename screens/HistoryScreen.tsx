@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Backdrop } from '../components/Backdrop';
 import { RoundButton } from '../components/Buttons';
+import { WareStrip } from '../components/suivi/WareStrip';
 import { Pressable } from '../components/Tap';
 import type { Nav } from '../lib/navigation';
 import { useStore } from '../lib/store';
@@ -15,8 +15,9 @@ import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 
 /**
- * Historique (§ 2.1) : une ligne compacte par commande livrée ou annulée, la plus récente en
- * premier, 20 par page (« Voir plus »). Aucune barre d'étapes ici.
+ * Historique (§ 2.1) : une commande livrée ou annulée par bloc, la plus récente en premier, 20 par
+ * page (« Voir plus »). Sous l'en-tête, ses produits en rangée qui glisse de côté, comme dans
+ * « Dans votre commande ». Aucune barre d'étapes ici.
  */
 
 const PAGE = 20;
@@ -25,10 +26,8 @@ const day = (ms: number) => new Date(ms).toLocaleDateString('fr-FR', { day: 'num
 function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
   const cancelled = o.status === 'annulee';
   return (
-    <View style={styles.row} testID="history-row">
-      <View style={[styles.thumb, cancelled && { opacity: 0.5 }]}>
-        <Image source={o.thumb as number} style={{ width: 46, height: 46 }} contentFit="contain" />
-      </View>
+    <View testID="history-row" style={styles.block}>
+    <View style={styles.row}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
           {/* « Commande » au-dessus, le numéro sur une ligne : il ne se coupe jamais en deux. */}
@@ -54,6 +53,8 @@ function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
           <Text style={styles.againText}>Recommander</Text>
         </Pressable>
       )}
+    </View>
+    {o.wares.length > 0 && <WareStrip order={o} size={64} padding={PAD} style={[styles.strip, cancelled && { opacity: 0.5 }]} />}
     </View>
   );
 }
@@ -118,8 +119,10 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: PAD, paddingBottom: 14 },
   headerTitle: { color: C.text, fontFamily: F.poster, fontSize: 30, letterSpacing: -0.3 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  thumb: { width: 56, height: 56, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  block: { paddingVertical: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // La rangée de produits va d'un bord de l'écran à l'autre : elle glisse sous les marges.
+  strip: { marginHorizontal: -PAD },
   refOver: { color: C.textFaint, fontFamily: F.bold, fontSize: 11, letterSpacing: 0.8 },
   ref: { flexShrink: 1, color: C.text, fontFamily: F.heavy, fontSize: 15 },
   meta: { marginTop: 2, color: C.textFaint, fontFamily: F.medium, fontSize: 13.5 },

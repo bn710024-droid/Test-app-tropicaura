@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from '../components/Tap';
-import { PAGE_SCROLL } from '../components/PageSwipe';
+import { KeepsOwnSwipes, PAGE_SCROLL } from '../components/PageSwipe';
+import { WareStrip } from '../components/suivi/WareStrip';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
 import { PrimaryButton } from '../components/Buttons';
@@ -29,14 +30,13 @@ import { useFrame } from '../lib/useFrame';
 
 function LiveCards({ items, current, onSelect }: { items: OrderItem[]; current: string; onSelect: (id: string) => void }) {
   return (
+    <KeepsOwnSwipes style={styles.cardsBleed}>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards} accessibilityLabel="Commandes en cours">
       {items.map((o) => {
         const selected = o.id === current;
         return (
           <Pressable key={o.id} onPress={() => onSelect(o.id)} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.cardMini, selected && styles.cardMiniOn]}>
-            <View style={styles.thumb}>
-              <Image source={o.thumb as number} style={{ width: 40, height: 40 }} contentFit="contain" />
-            </View>
+            <Image source={o.thumb as number} style={styles.thumb} contentFit="contain" />
             <View style={{ flexShrink: 1 }}>
               <Text style={styles.cardRef} numberOfLines={1}>
                 {o.ref}
@@ -49,16 +49,7 @@ function LiveCards({ items, current, onSelect }: { items: OrderItem[]; current: 
         );
       })}
     </ScrollView>
-  );
-}
-
-function Credits() {
-  const nav = useNavigation<Nav>();
-  return (
-    <Pressable onPress={() => nav.navigate('Credits')} accessibilityRole="button" style={({ pressed }) => [styles.credits, pressed && { opacity: 0.6 }]}>
-      <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
-      <Text style={styles.creditsText}>Crédits photo et licences</Text>
-    </Pressable>
+    </KeepsOwnSwipes>
   );
 }
 
@@ -69,19 +60,6 @@ function stageOf(o: OrderItem): JStage {
 }
 
 /** Produits de la commande, détourés, avec leur quantité (sous la scène). */
-function Wares({ order }: { order: OrderItem }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wares} accessibilityLabel="Produits de la commande">
-      {order.wares.map((w, i) => (
-        <View key={w.key} style={styles.ware}>
-          <Image source={w.src as number} style={styles.wareImg} contentFit="contain" accessible={false} />
-          <Text style={styles.wareQty}>{order.lines[i]?.text.split(' · ')[0] ?? `×${w.qty}`}</Text>
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
 const FONTS = { poster: F.poster, display: F.display, sans: F.semi, bold: F.heavy };
 
 export function OrdersScreen() {
@@ -124,7 +102,6 @@ export function OrdersScreen() {
           <Text style={styles.lead}>{isPro ? 'Une demande passe ici dès que notre équipe l’a confirmée avec vous.' : 'Votre prochaine commande apparaîtra ici, de la validation à la livraison.'}</Text>
           <PrimaryButton label="Découvrir le catalogue" onPress={() => setTab('home')} style={{ marginTop: 22, alignSelf: 'flex-start' }} />
         </View>
-        <Credits />
       </ScrollView>
     );
   }
@@ -155,6 +132,7 @@ export function OrdersScreen() {
         header={header}
         topInset={top}
         fadeTo={C.bg}
+        times={order.times}
         play={play}
         onPlayed={() => markScenePlayed(sceneKey)}
       />
@@ -165,7 +143,7 @@ export function OrdersScreen() {
 
         <Text style={styles.section}>{order.pro ? 'DANS VOTRE COMMANDE PRO' : 'DANS VOTRE COMMANDE'}</Text>
       </View>
-      <Wares order={order} />
+      <WareStrip order={order} padding={PAD} />
       <View style={styles.body}>
         <View style={styles.rule} />
         {order.lines.map((l) => (
@@ -195,7 +173,6 @@ export function OrdersScreen() {
           </Pressable>
         )}
       </View>
-      <Credits />
       {/* L'onglet reste monté quand on est ailleurs : la feuille ne s'ouvre que sur « Commandes » à l'écran. */}
       {visible && order.status === 'livree' && f?.canNote && !f.review && !order.pro && !!account && (
         <RatingSheet key={order.id} reference={order.ref} account={account?.id ?? ''} onSend={(stars, comment) => sendReview(account?.id ?? '', order.ref, stars, comment)} />
@@ -207,19 +184,17 @@ export function OrdersScreen() {
 const styles = StyleSheet.create({
   historyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: 'rgba(5,7,10,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   historyText: { color: C.text, fontFamily: F.bold, fontSize: 14 },
-  cards: { gap: 10, paddingBottom: 18 },
+  // La rangée va d'un bord de l'écran à l'autre : les cartes glissent sous les marges, sans coupure.
+  cardsBleed: { marginHorizontal: -PAD },
+  cards: { gap: 10, paddingBottom: 18, paddingHorizontal: PAD },
   cardMini: { width: 210, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   cardMiniOn: { borderColor: 'rgba(168,213,79,0.6)', backgroundColor: C.leafWash },
-  thumb: { width: 48, height: 48, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  thumb: { width: 46, height: 46 },
   cardRef: { color: C.text, fontFamily: F.heavy, fontSize: 14 },
   cardState: { color: C.textDim, fontFamily: F.medium, fontSize: 13 },
   body: { paddingHorizontal: PAD, paddingTop: 8 },
   lead: { color: C.text, fontFamily: F.semi, fontSize: 17, lineHeight: 25 },
   section: { marginTop: 34, color: C.textFaint, fontFamily: F.heavy, fontSize: 12, letterSpacing: 1.4 },
-  wares: { gap: 18, paddingHorizontal: PAD, paddingTop: 14, paddingBottom: 6 },
-  ware: { width: 88, alignItems: 'center' },
-  wareImg: { width: 84, height: 84 },
-  wareQty: { marginTop: 6, color: C.textDim, fontFamily: F.bold, fontSize: 13, fontVariant: ['tabular-nums'] },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: C.line, marginVertical: 14 },
   totalLabel: { color: C.text, fontFamily: F.bold, fontSize: 15 },
   message: { marginTop: 6, color: C.textDim, fontFamily: F.medium, fontSize: 14.5, lineHeight: 21 },
@@ -232,6 +207,4 @@ const styles = StyleSheet.create({
   factVal: { flexShrink: 1, textAlign: 'right', color: C.text, fontFamily: F.semi, fontSize: 13.5 },
   testBtn: { marginTop: 18, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10 },
   testText: { color: C.textFaint, fontFamily: F.semi, fontSize: 13, textDecorationLine: 'underline' },
-  credits: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 48, paddingHorizontal: 16, marginTop: 18 },
-  creditsText: { color: C.textDim, fontFamily: F.semi, fontSize: 13.5, textDecorationLine: 'underline' },
 });
