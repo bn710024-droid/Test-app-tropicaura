@@ -30,7 +30,7 @@ export const F = {
   semi: 'Manrope_600SemiBold',
   bold: 'Manrope_700Bold',
   heavy: 'Manrope_800ExtraBold',
-  // Voix « étiquette » de Primeur, inspirée des étiquettes de cagette et des bordereaux
+  // Voix « étiquette » de Tropicaura, inspirée des étiquettes de cagette et des bordereaux
   // d'expédition : capitales étroites pour le nom de la marque, les repères et les tampons.
   label: 'BigShoulders_700Bold',
   poster: 'BigShoulders_900Black',
@@ -39,6 +39,9 @@ export const F = {
 };
 
 export const R = { sm: 12, md: 18, lg: 24, xl: 30, pill: 999 };
+
+/** Verre sombre des cartes posées sur un décor : prix et textes restent lisibles. */
+export const SCENE_CARD = 'rgba(17,21,14,0.86)';
 
 export const PAD = 20;
 export const MAX_WIDTH = 480;

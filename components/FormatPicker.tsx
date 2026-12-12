@@ -1,10 +1,11 @@
-import React from 'react';
+import { TEST_TOOLS } from '../lib/config';
+import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
 import type { Product, ProductFormat } from '../lib/data';
-import { money, priceText } from '../lib/format';
+import { contentsText, money, priceText } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { tick } from '../lib/haptics';
 
@@ -23,6 +24,8 @@ type Props = {
  * ne permet aucun total. Sans visuel publié, une icône tient lieu de case.
  */
 export function FormatPicker({ product, selected, onSelect }: Props) {
+  // Position du doigt ou de la souris à l'appui : un relâché ailleurs est un glisser, pas un choix.
+  const downX = useRef(0);
   const formats = product.formats ?? [];
   if (formats.length === 0) return null;
   const scroll = formats.length >= 2;
@@ -41,10 +44,15 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
         horizontal
         scrollEnabled={scroll}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.row, !scroll && styles.rowFill]}
+        style={scroll && styles.bleed}
+        contentContainerStyle={[styles.row, scroll ? styles.bleedRow : styles.rowFill]}
         accessibilityRole="radiogroup"
         accessibilityLabel={`Formats disponibles pour ${product.name}`}
       >
+        {/* Produit frais : le produit initial reste accessible (kilo ou pièce). Produit emballé :
+            il n'y a que ses emballages. */}
+        {!product.packed && (
+          <>
         {/* Le produit initial reste toujours accessible : il revient à l'aperçu et aux
             règles de vente configurés (kilo ou pièce). */}
         <PressableScale
@@ -60,17 +68,17 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
           accessibilityLabel={`Produit initial, ${product.unitLabel}, ${priceText(product)}`}
           style={[styles.card, scroll && styles.cardScroll, !selected && styles.cardOn]}
         >
-          {!selected && (
-            <View style={styles.check}>
-              <Ionicons name="checkmark" size={13} color={C.onLeaf} />
-            </View>
-          )}
           <View style={styles.art}>
             <Ionicons
               name={product.unit === 'kg' ? 'scale-outline' : 'pricetag-outline'}
               size={30}
               color={C.textDim}
             />
+            {!selected && (
+              <View style={styles.check}>
+                <Ionicons name="checkmark" size={11} color={C.onLeaf} />
+              </View>
+            )}
           </View>
           <View style={styles.texts}>
             <Text style={styles.label} numberOfLines={1}>
@@ -86,13 +94,20 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
           </View>
         </PressableScale>
 
+          </>
+        )}
         {formats.map((f) => {
           const on = f.id === selected?.id;
           return (
             <PressableScale
               key={f.id}
               scaleTo={0.96}
-              onPress={() => {
+              onPressIn={(e) => {
+                downX.current = e.nativeEvent.pageX;
+              }}
+              onPress={(e) => {
+                // Un glisser (souris ou doigt) relâché sur un emballage ne le choisit pas.
+                if (Math.abs(e.nativeEvent.pageX - downX.current) > 8) return;
                 if (on) return;
                 tick();
                 onSelect(f.id);
@@ -101,16 +116,16 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
               accessibilityState={{ selected: on }}
               aria-checked={on}
               accessibilityLabel={`${f.label}${f.detail ? ` ${f.detail}` : ''}${
-                f.grams ? `, contient ${f.grams} grammes` : ''
+                f.grams ? `, contient ${contentsText(f.grams)}` : ''
               }${f.price === null ? ', prix à compléter' : `, ${money(f.price, f.currency)} par ${f.noun[0]}`}`}
               style={[styles.card, scroll && styles.cardScroll, on && styles.cardOn]}
             >
-              {on && (
-                <View style={styles.check}>
-                  <Ionicons name="checkmark" size={13} color={C.onLeaf} />
-                </View>
-              )}
               <View style={styles.art}>
+                {on && (
+                  <View style={styles.check}>
+                    <Ionicons name="checkmark" size={11} color={C.onLeaf} />
+                  </View>
+                )}
                 {f.image ? (
                   <Image
                     source={f.image}
@@ -140,7 +155,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
                   <Text style={styles.price} numberOfLines={1}>
                     {money(f.price, f.currency)}
                     <Text style={styles.per}>
-                      {f.grams ? ` /\u00A0${f.grams}\u00A0g` : ` / ${f.noun[0]}`}
+                      {f.grams ? ` /\u00A0${contentsText(f.grams)}` : ` / ${f.noun[0]}`}
                     </Text>
                   </Text>
                 )}
@@ -150,7 +165,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
         })}
       </ScrollView>
 
-      {product.demo && (
+      {TEST_TOOLS && product.demo && (
         <View style={styles.demo}>
           <Ionicons name="information-circle-outline" size={14} color={C.textFaint} />
           <Text style={styles.demoText}>
@@ -183,7 +198,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
   },
-  cardScroll: { flex: 0, width: 190 },
+  cardScroll: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 212 },
+  // La rangée glisse jusqu'aux bords de l'écran (marge de la fiche : 24), sans coupure nette.
+  bleed: { marginHorizontal: -24 },
+  bleedRow: { paddingHorizontal: 24 },
   cardOn: {
     backgroundColor: 'rgba(168,213,79,0.10)',
     borderColor: C.leaf,
@@ -191,13 +209,15 @@ const styles = StyleSheet.create({
     padding: 9,
     paddingRight: 11,
   },
+  // Coche posée sur le coin de l'image : jamais sur le texte.
   check: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    zIndex: 1,
+    top: -3,
+    right: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: C.leaf,

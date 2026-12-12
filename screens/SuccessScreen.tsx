@@ -7,9 +7,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
-  withSpring,
-  withTiming,
+  withRepeat,  withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -23,6 +21,8 @@ import type { Nav, RootStackParamList } from '../lib/navigation';
 import { TabId, confirmationMessage, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { TEAM_ENDPOINT } from '../lib/config';
+import { spring } from '../lib/spring';
 
 /** Onde qui s'élargit derrière la pastille. `loop` : attente (demande pro) plutôt que réussite. */
 function Ring({ delay, color, loop }: { delay: number; color: string; loop?: boolean }) {
@@ -66,7 +66,7 @@ export function SuccessScreen() {
 
   const pop = useSharedValue(0);
   useEffect(() => {
-    pop.value = withSpring(1, { damping: 11, stiffness: 150 });
+    pop.value = spring(1, { damping: 11, stiffness: 150 });
   }, [pop]);
   const badge = useAnimatedStyle(() => ({
     opacity: Math.min(1, pop.value * 1.4),
@@ -102,12 +102,17 @@ export function SuccessScreen() {
           {
             done: true,
             title: 'Commande enregistrée',
-            detail: `Paiement simulé de ${money(order.total, order.currency)} · ${order.payment}`,
+            // Reliée à la tour : la commande est bien partie, le paiement reste à régler.
+            detail: TEAM_ENDPOINT
+              ? `À régler : ${money(order.total, order.currency)} · ${order.payment}`
+              : `Paiement simulé de ${money(order.total, order.currency)} · ${order.payment}`,
           },
           {
             done: false,
             title: 'Validation par notre équipe',
-            detail: 'Nous vérifions votre commande et vous écrivons dès qu’elle est validée.',
+            detail: TEAM_ENDPOINT
+              ? 'Notre équipe valide votre commande dès réception de votre paiement.'
+              : 'Nous vérifions votre commande et vous écrivons dès qu’elle est validée.',
           },
           order.transport
             ? {
@@ -170,12 +175,12 @@ export function SuccessScreen() {
           {(order || request) && (
             <View style={styles.pill}>
               <Ionicons
-                name={request ? 'time-outline' : 'flask-outline'}
+                name={request || TEAM_ENDPOINT ? 'time-outline' : 'flask-outline'}
                 size={13}
                 color={C.textDim}
               />
               <Text style={styles.pillText}>
-                {request ? 'En attente de réponse' : 'Démonstration · paiement simulé'}
+                {request ? 'En attente de réponse' : TEAM_ENDPOINT ? 'Paiement à régler' : 'Démonstration · paiement simulé'}
               </Text>
             </View>
           )}
@@ -183,9 +188,13 @@ export function SuccessScreen() {
             {request
               ? 'Aucun paiement dans l’application : notre équipe vous recontacte pour confirmer les détails et organiser le paiement.'
               : order
-                ? `Commande ${order.number}. Rien n’est prélevé dans cette démonstration. Notre équipe la valide, puis vous la suivez ${
-                    order.transport ? 'jusqu’à la livraison' : 'jusqu’à son enlèvement'
-                  }.`
+                ? TEAM_ENDPOINT
+                  ? `Commande ${order.number}, envoyée à notre équipe. Réglez ${money(order.total, order.currency)} par ${order.payment} : nous la validons dès réception, puis vous la suivez ${
+                      order.transport ? 'jusqu’à la livraison' : 'jusqu’à son enlèvement'
+                    }.`
+                  : `Commande ${order.number}. Rien n’est prélevé dans cette démonstration. Notre équipe la valide, puis vous la suivez ${
+                      order.transport ? 'jusqu’à la livraison' : 'jusqu’à son enlèvement'
+                    }.`
                 : 'Nous n’avons pas retrouvé cette commande : rien n’a été confirmé ni payé. Votre panier est intact.'}
           </Text>
         </Animated.View>
@@ -204,7 +213,7 @@ export function SuccessScreen() {
                   order.transport
                     ? [
                         `Transport${order.country ? ` · ${countryName(order.country)}` : ''}`,
-                        euro(order.transportCost),
+                        money(order.transportCost, order.currency),
                       ]
                     : ['Transport', 'Organisé par vos soins'],
                   [order.transport ? 'Total' : 'Total sans transport', money(order.total, order.currency)],
@@ -242,7 +251,8 @@ export function SuccessScreen() {
           </Animated.View>
         )}
 
-        {order && (
+        {/* Aperçu du message : seulement sans tour (démonstration), où rien n'est envoyé. */}
+        {order && !TEAM_ENDPOINT && (
           <Animated.View
             entering={FadeInDown.delay(320).duration(460)}
             style={[styles.card, { marginTop: 12 }]}
@@ -261,7 +271,7 @@ export function SuccessScreen() {
           </Animated.View>
         )}
 
-        {request && (
+        {request && !TEAM_ENDPOINT && (
           <Animated.View
             entering={FadeInDown.delay(320).duration(460)}
             style={[styles.card, { marginTop: 12 }]}

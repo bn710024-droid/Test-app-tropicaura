@@ -35,7 +35,7 @@ import {
 } from '../lib/format';
 import type { Nav } from '../lib/navigation';
 import { ProRequest, requestView, useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
@@ -289,8 +289,10 @@ export function RequestsScreen() {
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
       ListHeaderComponent={
         <TabHeader
+          poster
           title="Mes"
           accent="demandes"
+          scene="panier"
           subtitle={`${proRulesText(rules, usesModes)} · sans paiement dans l’application`}
         />
       }
@@ -432,7 +434,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     padding: 12,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },

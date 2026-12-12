@@ -5,9 +5,7 @@ import Animated, {
   FadeInDown,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,11 +14,12 @@ import { Glow } from './Glow';
 import { HeartButton } from './HeartButton';
 import { MODE_ICON } from './OfferPicker';
 import { useFlight } from '../lib/flight';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import type { Product } from '../lib/data';
 import { minQty, priceText, qtyLabel, unitShort, unitTiny } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { thump } from '../lib/haptics';
+import { spring } from '../lib/spring';
 
 const LIFT = 54;
 const IMG_H = 128;
@@ -40,7 +39,8 @@ type Props = {
   cartLabel?: string | null;
   onOpen: (id: string, fly?: boolean) => void;
   onToggleFav: (id: string) => void;
-  onAdd: (id: string) => void;
+  /** `node` : la photo de la carte, d'où le produit part vers le panier (lib/cartDrop.tsx). */
+  onAdd: (id: string, node?: View | null) => void;
 };
 
 function ProductCardBase({
@@ -86,14 +86,14 @@ function ProductCardBase({
         <Pressable
           feedback="none"
           onPress={() => {
-            flight.depart(p.id, p.image, imageRef.current, RATIO[p.id] ?? 1);
+            flight.depart(p.id, p.image, imageRef.current, ratioOf(p));
             onOpen(p.id, true);
           }}
           onPressIn={() => {
             press.value = withTiming(0.97, { duration: 100 });
           }}
           onPressOut={() => {
-            press.value = withSpring(1, { damping: 14, stiffness: 260 });
+            press.value = spring(1, { damping: 14, stiffness: 260 });
           }}
           accessibilityRole="button"
           accessibilityLabel={`${p.name} ${p.variety}, ${priceText(p)}${missing ? '' : ` ${unitShort(p)}`}${modes.length ? `, par ${modes.join(' ou ')}` : ''}`}
@@ -182,9 +182,9 @@ function ProductCardBase({
               thump();
               addScale.value = withSequence(
                 withTiming(0.8, { duration: 80 }),
-                withSpring(1, { damping: 8, stiffness: 320 }),
+                spring(1, { damping: 8, stiffness: 320 }),
               );
-              onAdd(p.id);
+              onAdd(p.id, imageRef.current);
             }}
             hitSlop={6}
             accessibilityRole="button"

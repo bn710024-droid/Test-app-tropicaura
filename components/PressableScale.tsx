@@ -2,10 +2,9 @@ import React from 'react';
 import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
+  useSharedValue,  withTiming,
 } from 'react-native-reanimated';
+import { spring } from '../lib/spring';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -26,7 +25,7 @@ export function PressableScale({ style, scaleTo = 0.96, onPressIn, onPressOut, .
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 280 });
+        scale.value = spring(1, { damping: 14, stiffness: 280 });
         onPressOut?.(e);
       }}
       style={[style, animated]}

@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { BumpText } from '../components/Motion';
+import { BumpText, RollingAmount } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { useNavigation } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -25,12 +25,19 @@ import {
   unitTiny,
 } from '../lib/format';
 import type { Nav } from '../lib/navigation';
-import { useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
-import { useToast } from '../lib/toast';
+import { useStore, useTab } from '../lib/store';
+import { TEAM_ENDPOINT } from '../lib/config';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
+import { useHideToast, useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 
 export function CartScreen() {
+  // Panier (ou demande) ouvert : le message « ajouté » se retire, il ne chevauche pas le titre.
+  const hideToast = useHideToast();
+  const openTab = useTab();
+  useEffect(() => {
+    if (openTab === 'cart') hideToast();
+  }, [openTab, hideToast]);
   const nav = useNavigation<Nav>();
   const { cartLines, totalsByCurrency, byId, setQty, setTab } = useStore();
   const toast = useToast();
@@ -58,14 +65,21 @@ export function CartScreen() {
       ListHeaderComponent={
         <View>
           <TabHeader
+            poster
             title="Mon"
             accent="panier"
+            scene="panier"
             subtitle={
               cartLines.length > 0
                 ? `${cartLines.length} produit${cartLines.length > 1 ? 's' : ''} prêt${cartLines.length > 1 ? 's' : ''} à partir`
                 : undefined
             }
           />
+          {!!TEAM_ENDPOINT && (
+            <Text style={[styles.sumNote, { paddingHorizontal: PAD }]}>
+              Votre panier est visible par notre équipe, pour vous aider à finaliser votre commande.
+            </Text>
+          )}
         </View>
       }
       renderItem={({ item, index }) => {
@@ -147,7 +161,7 @@ export function CartScreen() {
                     Sous-total{totalsByCurrency.length > 1 ? ` · ${t.currency}` : ''}
                   </Text>
                   <BumpText value={t.amount} style={styles.totalValue}>
-                    {money(t.amount, t.currency)}
+                    <RollingAmount value={t.amount} format={(v) => money(v, t.currency)} />
                   </BumpText>
                 </View>
               ))}
@@ -190,7 +204,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     padding: 10,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },
@@ -214,7 +228,7 @@ const styles = StyleSheet.create({
   summary: {
     padding: 18,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
     gap: 12,

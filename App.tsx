@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -25,14 +25,17 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DesktopBar } from './components/DesktopBar';
 import type { RootStackParamList } from './lib/navigation';
-import { StoreProvider, TabId, useStore } from './lib/store';
+import { StoreProvider, TabId, useStore, useTab } from './lib/store';
+import { useBrowserBack } from './lib/useBrowserBack';
 import { DESKTOP_MIN, useFrame } from './lib/useFrame';
 import { FlightProvider } from './lib/flight';
+import { CartDropProvider } from './lib/cartDrop';
+import { Curtain } from './components/Curtain';
 import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
 import { CheckoutScreen } from './screens/CheckoutScreen';
-import { CreditsScreen } from './screens/CreditsScreen';
+import { HistoryScreen } from './screens/HistoryScreen';
 import { MainScreen } from './screens/MainScreen';
 import { ProductScreen } from './screens/ProductScreen';
 import { RequestScreen } from './screens/RequestScreen';
@@ -57,6 +60,15 @@ const theme: Theme = {
 function Root() {
   const { hydrated, account, setTab } = useStore();
   const { desktop } = useFrame();
+  const tab = useTab();
+  // Écrans ouverts par-dessus les onglets (fiche, commande, historique…).
+  const [opened, setOpened] = useState(0);
+  const onNav = useCallback(() => setOpened(navigation.isReady() ? (navigation.getRootState()?.index ?? 0) : 0), []);
+  // Retour du téléphone : referme l'écran du dessus, puis revient au Marché, puis quitte le site.
+  useBrowserBack(account ? opened + (tab === 'home' ? 0 : 1) : 0, () => {
+    if (navigation.isReady() && navigation.canGoBack()) navigation.goBack();
+    else setTab('home');
+  });
   if (!hydrated) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   // Ordinateur : la barre du haut reste en place ; choisir une destination referme la page
@@ -78,18 +90,44 @@ function Root() {
   return (
     <>
       {desktop && <DesktopBar onNavigate={go} />}
-      <View style={{ flex: 1 }}>{stack(account.id)}</View>
+      <View style={{ flex: 1 }}>{stack(account.id, onNav)}</View>
     </>
   );
 }
 
-function stack(accountId: string) {
+/**
+ * « Commander » et « Envoyer ma demande » montent en rideau (components/Curtain.tsx). Sur le web,
+ * l'écran d'où l'on vient reste affiché dessous (modale transparente) ; sur iPhone et Android,
+ * l'animation native du bas vers le haut.
+ */
+const CURTAIN_OPTIONS =
+  Platform.OS === 'web'
+    ? ({ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const)
+    : ({ animation: 'slide_from_bottom' } as const);
+function CheckoutCurtain() {
+  return (
+    <Curtain>
+      <CheckoutScreen />
+    </Curtain>
+  );
+}
+function RequestCurtain() {
+  return (
+    <Curtain>
+      <RequestScreen />
+    </Curtain>
+  );
+}
+
+function stack(accountId: string, onNav: () => void) {
   return (
     <NavigationContainer
       key={accountId}
       ref={navigation}
+      onReady={onNav}
+      onStateChange={onNav}
       theme={theme}
-      documentTitle={{ formatter: () => 'Primeur — fruits & légumes du Sénégal et d’Afrique' }}
+      documentTitle={{ formatter: () => 'Tropicaura — fruits & légumes du Sénégal et d’Afrique' }}
     >
       <Stack.Navigator
         screenOptions={{
@@ -105,22 +143,14 @@ function stack(accountId: string) {
           // Ouverte depuis une carte, la fiche apparaît en fondu : sa photo arrive de la carte.
           options={({ route }) => ({ animation: route.params.fly ? 'fade' : 'slide_from_right' })}
         />
-        <Stack.Screen
-          name="Checkout"
-          component={CheckoutScreen}
-          options={{ animation: 'slide_from_bottom' }}
-        />
-        <Stack.Screen
-          name="Request"
-          component={RequestScreen}
-          options={{ animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="Checkout" component={CheckoutCurtain} options={CURTAIN_OPTIONS} />
+        <Stack.Screen name="Request" component={RequestCurtain} options={CURTAIN_OPTIONS} />
         <Stack.Screen
           name="Success"
           component={SuccessScreen}
           options={{ animation: 'fade', gestureEnabled: false }}
         />
-        <Stack.Screen name="Credits" component={CreditsScreen} />
+        <Stack.Screen name="History" component={HistoryScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -147,6 +177,16 @@ export default function App() {
   const desktop = Platform.OS === 'web' && windowWidth >= DESKTOP_MIN;
   const wide = !desktop && windowWidth > MAX_WIDTH;
 
+  // Web : l'écran d'ouverture en HTML (scripts/web-polish.mjs) s'efface quand l'application est prête.
+  useEffect(() => {
+    if (!fontsLoaded || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const splash = document.getElementById('ecran-ouverture');
+    if (!splash) return;
+    splash.classList.add('fin');
+    const id = setTimeout(() => splash.remove(), 400);
+    return () => clearTimeout(id);
+  }, [fontsLoaded]);
+
   if (!fontsLoaded) {
     return <View style={styles.outer} />;
   }
@@ -159,7 +199,9 @@ export default function App() {
             <StoreProvider>
               <ToastProvider>
                 <FlightProvider>
-                  <Root />
+                  <CartDropProvider>
+                    <Root />
+                  </CartDropProvider>
                 </FlightProvider>
               </ToastProvider>
             </StoreProvider>

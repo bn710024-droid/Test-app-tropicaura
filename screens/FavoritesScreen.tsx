@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Tap';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -6,12 +6,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { EmptyState } from '../components/EmptyState';
 import { PAGE_SCROLL } from '../components/PageSwipe';
 import { ProductCard } from '../components/ProductCard';
-import { Reels } from '../components/Reels';
+import { PhotoPosts } from '../components/PhotoPosts';
+import { Reels, sharedVideoId } from '../components/Reels';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
 import { addedMessage, inCartLabel } from '../lib/format';
 import type { Nav } from '../lib/navigation';
-import { useStore } from '../lib/store';
+import { useStore, useTab } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
@@ -27,11 +28,21 @@ const VIEWS: { id: View_; label: string }[] = [
 
 export function FavoritesScreen() {
   const nav = useNavigation<Nav>();
-  const { favorites, cart, byId, isPro, tab, newVideoCount, toggleFavorite, addStep, setTab } =
+  const { favorites, cart, byId, isPro, newVideoCount, posts, toggleFavorite, addStep, setTab } =
     useStore();
+  const tab = useTab();
   const focused = useIsFocused();
   // Deux espaces dans l'onglet : les produits gardés, et les vidéos de l'équipe.
-  const [view, setView] = useState<View_>('favoris');
+  const [view, setView] = useState<View_>(() => (sharedVideoId() ? 'decouvrir' : 'favoris'));
+  // Lien de vidéo partagé : l'application s'ouvre sur l'onglet Favoris, espace Découvrir.
+  useEffect(() => {
+    if (sharedVideoId()) setTab('favorites');
+    // Une seule fois, à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Dans Découvrir : les vidéos, ou les publications photo de l'équipe quand il y en a.
+  const [kind, setKind] = useState<'videos' | 'photos'>('videos');
+  const showPhotos = kind === 'photos' && posts.length > 0;
   const toast = useToast();
   const { width, top, bottom } = useFrame();
   const cardW = Math.floor((width - PAD * 2 - GAP) / 2);
@@ -60,7 +71,8 @@ export function FavoritesScreen() {
   const onAdd = useCallback(
     (id: string) => {
       // Plusieurs offres (avion, bateau) : le choix se fait sur la fiche du produit.
-      if ((byId[id]?.offers?.length ?? 0) > 1) {
+      // Particuliers, produit sans prix : la fiche l'explique ; rien n'est ajouté.
+      if ((byId[id]?.offers?.length ?? 0) > 1 || (!isPro && byId[id]?.noPrice)) {
         open(id);
         return;
       }
@@ -121,14 +133,52 @@ export function FavoritesScreen() {
   // Découvrir : les vidéos de l'équipe, directement, en plein écran. Les deux boutons restent
   // en haut pour revenir aux favoris, et la barre de navigation reste utilisable en bas.
   if (view === 'decouvrir') {
+    // Le choix « Vidéos / Photos » n'apparaît que si l'équipe a publié des photos ; il reprend
+    // exactement le sélecteur « Mes favoris / Découvrir » (mêmes styles).
+    const kinds = posts.length > 0 && (
+      <View style={[styles.segments, { marginTop: 8 }]}>
+        {(['videos', 'photos'] as const).map((k) => {
+          const on = (showPhotos ? 'photos' : 'videos') === k;
+          return (
+            <Pressable
+              key={k}
+              onPress={() => {
+                if (on) return;
+                tick();
+                setKind(k);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              aria-pressed={on}
+              accessibilityLabel={
+                k === 'videos' ? 'Vidéos' : `Photos, ${posts.length} publication${posts.length > 1 ? 's' : ''}`
+              }
+              style={({ pressed }) => [styles.segment, on && styles.segmentOn, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={[styles.segmentText, on && styles.segmentTextOn]}>
+                {k === 'videos' ? 'Vidéos' : 'Photos'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+    const offset = posts.length > 0 ? 54 : 0;
     return (
-      <View style={styles.reels}>
-        <Reels active={tab === 'favorites' && focused} top={top + 66} />
+      <View style={[styles.reels, showPhotos && { backgroundColor: C.bg }]}>
+        {showPhotos ? (
+          <PhotoPosts top={top + 78 + offset} />
+        ) : (
+          <Reels active={tab === 'favorites' && focused} top={top + 66 + offset} />
+        )}
         <LinearGradient
-          colors={['rgba(0,0,0,0.72)', 'rgba(0,0,0,0)']}
-          style={[styles.reelsShade, { height: top + 96 }]}
+          colors={showPhotos ? [C.bg, 'rgba(0,0,0,0)'] : ['rgba(0,0,0,0.72)', 'rgba(0,0,0,0)']}
+          style={[styles.reelsShade, { height: top + 96 + offset }]}
         />
-        <View style={[styles.reelsTop, { top: top + 8 }]}>{segments}</View>
+        <View style={[styles.reelsTop, { top: top + 8 }]}>
+          {segments}
+          {kinds}
+        </View>
       </View>
     );
   }
@@ -136,8 +186,10 @@ export function FavoritesScreen() {
   const header = (
     <View>
       <TabHeader
+        poster
         title="Mes"
         accent="favoris"
+        scene="favoris"
         subtitle={
           list.length > 0
             ? `${list.length} produit${list.length > 1 ? 's' : ''} gardé${list.length > 1 ? 's' : ''} sous le coude`

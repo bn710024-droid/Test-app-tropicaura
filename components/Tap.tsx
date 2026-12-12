@@ -11,10 +11,9 @@ import {
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,
-  withSpring,
-  withTiming,
+  useSharedValue,  withTiming,
 } from 'react-native-reanimated';
+import { spring } from '../lib/spring';
 
 const AnimatedPressable = Animated.createAnimatedComponent(RNPressable);
 
@@ -57,7 +56,7 @@ export const Pressable = forwardRef<View, Props>(function Pressable(
       }}
       onPressOut={(e: GestureResponderEvent) => {
         setPressed(false);
-        if (moves) scale.value = withSpring(1, { damping: 13, stiffness: 300 });
+        if (moves) scale.value = spring(1, { damping: 13, stiffness: 300 });
         onPressOut?.(e);
       }}
       style={moves ? [resolved, animated] : resolved}

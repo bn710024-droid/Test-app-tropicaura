@@ -9,6 +9,23 @@
     />
     <meta name="color-scheme" content="dark" />
     <title>%WEB_TITLE%</title>
+    <script>
+      // Servie à l'adresse du site (tropicaura-site.vercel.app, voir site/middleware.js) sur un
+      // écran large : c'est le site qu'il faut montrer. Le cookie le demande et la page se
+      // recharge, une seule fois par session.
+      (function () {
+        if (location.hostname !== 'tropicaura-site.vercel.app') return;
+        if (window.innerWidth < 1024) {
+          sessionStorage.removeItem('tropicaura_vue_essai');
+          return;
+        }
+        document.cookie = 'tropicaura_vue=site; path=/; max-age=31536000; samesite=lax';
+        if (!sessionStorage.getItem('tropicaura_vue_site')) {
+          sessionStorage.setItem('tropicaura_vue_site', '1');
+          location.reload();
+        }
+      })();
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -44,6 +61,32 @@
       body {
         overscroll-behavior: none;
       }
+      /*
+       * Les listes gardent leur rebond iPhone au bout du défilement : le geste reste dans la
+       * liste au lieu de remonter à la page, qui, elle, ne rebondit pas.
+       */
+      #root div {
+        overscroll-behavior-y: contain;
+      }
+      /*
+       * Safari sur iPhone : pas de rectangle gris au toucher d'un bouton, pas de texte grossi quand
+       * on tourne le téléphone, et pas de zoom automatique quand on touche un champ (un champ en
+       * dessous de 16 px fait zoomer la page, qui reste ensuite décalée).
+       */
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      @supports (-webkit-touch-callout: none) {
+        input,
+        textarea,
+        select {
+          font-size: max(16px, 1em) !important;
+        }
+      }
     </style>
   </head>
 
@@ -54,5 +97,20 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
+    <script>
+      // Cache hors ligne (sw.js) : après une première visite, tout ce qui a été vu reste sur le
+      // téléphone. Inscrit après l'ouverture, pour ne rien retarder.
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+          // Ce que la page a déjà chargé avant que le cache soit actif : il le garde aussi
+          // (repris du cache du navigateur, sans nouveau téléchargement en principe).
+          navigator.serviceWorker.ready.then(function (reg) {
+            var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; });
+            if (reg.active) reg.active.postMessage({ type: 'garder-fichiers', urls: urls });
+          });
+        });
+      }
+    </script>
   </body>
 </html>

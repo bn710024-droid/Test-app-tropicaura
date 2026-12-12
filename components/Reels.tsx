@@ -3,8 +3,10 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,12 +21,12 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PrimaryButton } from './Buttons';
 import { EmptyState } from './EmptyState';
@@ -32,7 +34,7 @@ import { TextInput } from './Input';
 import { PAGE_SCROLL } from './PageSwipe';
 import { Sheet } from './Sheet';
 import { Pressable } from './Tap';
-import { WATCHED_AFTER_SEC } from '../lib/config';
+import { TEAM_ENDPOINT, WATCHED_AFTER_SEC } from '../lib/config';
 import { formatDay } from '../lib/format';
 import { initials } from '../lib/identity';
 import { VideoComment, useStore } from '../lib/store';
@@ -40,6 +42,8 @@ import { C, F, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
 import { TeamVideo, mediaSource } from '../lib/videos';
+import { keepVideoAhead } from '../lib/keepMedia';
+import { spring } from '../lib/spring';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Status = 'loading' | 'ready' | 'error';
@@ -47,6 +51,44 @@ type Row = { kind: 'video'; id: string; video: TeamVideo } | { kind: 'end'; id: 
 
 /** Hauteur réservée en bas à la barre de navigation, qui reste utilisable par-dessus. */
 const BAR_SPACE = 72;
+
+// Navigateur : une lecture interrompue (vidéo quittée avant de démarrer) rejette `play()` avec une
+// « AbortError » que le lecteur ne rattrape pas. Elle est sans conséquence : on ne la signale pas.
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (e) => {
+    if ((e.reason as Error | undefined)?.name === 'AbortError') e.preventDefault();
+  });
+}
+
+/** Lien qui rouvre l'application sur cette vidéo (onglet Favoris, espace Découvrir). */
+export const VIDEO_PARAM = 'video';
+function videoLink(id: string) {
+  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'https://tropicaura-site.vercel.app';
+  return `${origin}/?${VIDEO_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Vidéo demandée par un lien partagé, s'il y en a une. */
+export function sharedVideoId(): string | null {
+  if (typeof window === 'undefined' || !window.location) return null;
+  return new URLSearchParams(window.location.search).get(VIDEO_PARAM);
+}
+
+/** Feuille de partage du téléphone (WhatsApp et les autres applications) ; à défaut, WhatsApp. */
+async function shareVideo(video: TeamVideo) {
+  const url = videoLink(video.id);
+  const text = `${video.title} — Tropicaura`;
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: ShareData) => Promise<void> }) : undefined;
+  if (nav?.share) {
+    try {
+      await nav.share({ title: video.title, text, url });
+      return;
+    } catch (e) {
+      // Partage refermé par le client : rien à faire.
+      if ((e as Error)?.name === 'AbortError') return;
+    }
+  }
+  Linking.openURL(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`);
+}
 
 /** Lecteur de la vidéo affichée. Une seule vidéo est chargée à la fois. */
 function ReelPlayer({
@@ -102,7 +144,7 @@ function ReelPlayer({
     <VideoView
       player={player}
       style={styles.video}
-      contentFit="contain"
+      contentFit="cover"
       nativeControls={false}
       allowsPictureInPicture={false}
       fullscreenOptions={{ enable: false }}
@@ -140,7 +182,7 @@ function Action({
     }
     pop.value = withSequence(
       withTiming(1.35, { duration: 110 }),
-      withSpring(1, { damping: 8, stiffness: 240 }),
+      spring(1, { damping: 8, stiffness: 240 }),
     );
   }, [bump, pop]);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
@@ -219,6 +261,7 @@ const ReelItem = memo(function ReelItem({
   const [firstFrame, setFirstFrame] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [likeBump, setLikeBump] = useState(0);
+  const [soundOn, setSoundOn] = useState(false);
   const progress = useSharedValue(0);
   const flash = useSharedValue(0);
   const burst = useSharedValue(0);
@@ -250,7 +293,14 @@ const ReelItem = memo(function ReelItem({
   const toggle = () => {
     if (status === 'error') return;
     tick();
-    setPaused((p) => !p);
+    // Plus de bouton « Muet » : la première touche donne le son, les suivantes mettent en pause.
+    if (muted && !paused) {
+      setSoundOn(true);
+      onMute();
+    } else {
+      setSoundOn(false);
+      setPaused((p) => !p);
+    }
     flash.value = withSequence(
       withTiming(1, { duration: 90 }),
       withDelay(260, withTiming(0, { duration: 220 })),
@@ -263,7 +313,7 @@ const ReelItem = memo(function ReelItem({
     if (!liked) {
       burst.value = 0;
       burst.value = withSequence(
-        withSpring(1, { damping: 9, stiffness: 220 }),
+        spring(1, { damping: 9, stiffness: 220 }),
         withDelay(280, withTiming(0, { duration: 240 })),
       );
     }
@@ -285,25 +335,21 @@ const ReelItem = memo(function ReelItem({
   return (
     <View style={{ width, height, backgroundColor: '#000000', overflow: 'hidden' }}>
       {/* Fond : l'affiche de la vidéo, floutée, pour remplir l'écran sans rien recadrer. */}
+      {/* Navigateur : pas de flou en plein écran, trop lourd pour Safari sur iPhone (zones noires) ;
+          l'affiche, très assombrie, suffit à habiller les bords. */}
       <Image
         source={poster}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
-        blurRadius={28}
+        blurRadius={Platform.OS === 'web' ? 0 : 28}
         accessible={false}
       />
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
 
+      {/* Plein écran, bord à bord (comme les vidéos des réseaux) : l'image remplit tout l'écran. */}
+      {!firstFrame && <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />}
       <View style={[styles.stage, { top, bottom: bottomSpace }]}>
-        {/* L'affiche reste visible tant que la première image de la vidéo n'est pas arrivée. */}
-        {!firstFrame && (
-          <Image
-            source={poster}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            accessible={false}
-          />
-        )}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: -top, bottom: -bottomSpace }}>
         {playing && status !== 'error' && (
           <ReelPlayer
             key={attempt}
@@ -316,6 +362,8 @@ const ReelItem = memo(function ReelItem({
             onBlocked={onBlocked}
           />
         )}
+        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} style={styles.scrim} pointerEvents="none" />
+        </View>
 
         {/* Toute la vidéo est le bouton lecture / pause. */}
         <Pressable
@@ -363,10 +411,10 @@ const ReelItem = memo(function ReelItem({
         <View style={[styles.center, styles.untouchable]}>
           <Animated.View style={[styles.flash, flashStyle]}>
             <Ionicons
-              name={paused ? 'pause' : 'play'}
+              name={soundOn ? 'volume-high' : paused ? 'pause' : 'play'}
               size={34}
               color={C.text}
-              style={paused ? undefined : { marginLeft: 4 }}
+              style={paused || soundOn ? undefined : { marginLeft: 4 }}
             />
           </Animated.View>
         </View>
@@ -397,23 +445,24 @@ const ReelItem = memo(function ReelItem({
           </View>
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.author} numberOfLines={1}>
-              Primeur · l’équipe
+              Tropicaura · l’équipe
             </Text>
             <Text style={styles.date} numberOfLines={1}>
               {formatDay(video.publishedAt)}
-              {video.demo ? ' · démo' : ''} · {index + 1}/{count}
+              {' · '}
+              {index + 1}/{count}
             </Text>
           </View>
         </View>
 
         <View style={styles.actions}>
           <Action
-            icon={muted ? 'volume-mute' : 'volume-high'}
-            label={muted ? 'Muet' : 'Son'}
-            a11y={muted ? 'Activer le son' : 'Couper le son'}
+            icon="paper-plane-outline"
+            label="Partager"
+            a11y="Partager cette vidéo (WhatsApp, autres applications)"
             onPress={() => {
               tick();
-              onMute();
+              shareVideo(video);
             }}
           />
           <Action
@@ -474,14 +523,16 @@ const ReelItem = memo(function ReelItem({
   );
 });
 
-function Comments({
-  video,
+/** Commentaires d'une vidéo ou d'une publication photo (réutilisé par PhotoPosts). */
+export function Comments({
+  empty,
   list,
   name,
   onAdd,
   onRemove,
 }: {
-  video: TeamVideo;
+  /** Texte affiché tant qu'il n'y a aucun commentaire. */
+  empty: string;
   list: VideoComment[];
   name: string;
   onAdd: (text: string) => void;
@@ -498,8 +549,9 @@ function Comments({
   return (
     <View>
       <Text style={styles.sheetNote}>
-        Démonstration : vos commentaires restent sur cet appareil. Ils ne sont ni publiés, ni
-        modérés, ni visibles par d’autres personnes pour l’instant.
+        {TEAM_ENDPOINT
+          ? 'Vos commentaires sont transmis à notre équipe. Ils ne sont pas publiés : personne d’autre ne les voit.'
+          : 'Démonstration : vos commentaires restent sur cet appareil. Ils ne sont ni publiés, ni modérés, ni visibles par d’autres personnes pour l’instant.'}
       </Text>
       <ScrollView
         style={styles.comments}
@@ -507,9 +559,7 @@ function Comments({
         showsVerticalScrollIndicator={false}
       >
         {list.length === 0 ? (
-          <Text style={styles.noComment}>
-            Aucun commentaire sur « {video.title} ». Écrivez le premier.
-          </Text>
+          <Text style={styles.noComment}>{empty}</Text>
         ) : (
           list.map((c) => (
             <Animated.View
@@ -614,6 +664,15 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videos]);
   const count = Math.max(0, rows.length - 1);
+  // La vidéo suivante est gardée d'avance sur le téléphone (lib/keepMedia.ts) : en 4G, elle démarre
+  // sans attendre quand on glisse vers elle.
+  useEffect(() => {
+    if (!active) return;
+    for (const i of [index, index + 1]) {
+      const row = rows[i];
+      if (row?.kind === 'video') keepVideoAhead(row.video.source);
+    }
+  }, [active, index, rows]);
 
   // Application en arrière-plan : la vidéo s'arrête.
   useEffect(() => {
@@ -636,6 +695,17 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
     },
     [rows.length, height],
   );
+  // Lien partagé (« ?video=… ») : on arrive directement sur cette vidéo, une seule fois.
+  const linked = useRef(sharedVideoId());
+  useEffect(() => {
+    const id = linked.current;
+    if (!id || height <= 0) return;
+    const i = rows.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    linked.current = null;
+    setIndex(i);
+    requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: i * height, animated: false }));
+  }, [rows, height]);
   const onMute = useCallback(() => setMuted((m) => !m), []);
   const onBlocked = useCallback(() => setMuted(true), []);
   const onInfo = useCallback(() => setInfo(true), []);
@@ -722,7 +792,7 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
       <Sheet visible={!!current} onClose={() => setCommentsFor(null)} title="Commentaires">
         {current && (
           <Comments
-            video={current}
+            empty={`Aucun commentaire sur « ${current.title} ». Écrivez le premier.`}
             list={comments[current.id] ?? []}
             name={account?.name ?? ''}
             onAdd={(text) => addComment(current.id, text)}
@@ -754,8 +824,9 @@ export function Reels({ active, top }: { active: boolean; top: number }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000000' },
-  dim: { backgroundColor: 'rgba(6,8,5,0.62)' },
-  stage: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  dim: { backgroundColor: Platform.OS === 'web' ? 'rgba(6,8,5,0.78)' : 'rgba(6,8,5,0.62)' },
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '38%' },
+  stage: { position: 'absolute', left: 0, right: 0, overflow: 'visible' },
   center: {
     position: 'absolute',
     top: 0,

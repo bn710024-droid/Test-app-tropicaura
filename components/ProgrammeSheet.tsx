@@ -1,0 +1,136 @@
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Sheet } from './Sheet';
+import { Field } from './Field';
+import { PrimaryButton } from './Buttons';
+import { Pressable } from './Tap';
+import { C, F, R } from '../lib/theme';
+import { useStore } from '../lib/store';
+import { useToast } from '../lib/toast';
+import { countryName } from '../lib/countries';
+import type { ProSheetDoc } from '../lib/pro';
+import type { ProgrammeInput } from '../lib/transmission';
+
+const UNITS: ProgrammeInput['unit'][] = ['kg', 'tonnes', 'conteneurs'];
+const FREQ: [ProgrammeInput['frequency'], string][] = [
+  ['hebdomadaire', 'Chaque semaine'],
+  ['mensuelle', 'Chaque mois'],
+  ['ponctuelle', 'Ponctuelle'],
+];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function Chips<T extends string>({ label, options, value, onPick, multi }: { label: string; options: [T, string][]; value: T[]; onPick: (v: T) => void; multi?: boolean }) {
+  return (
+    <View style={styles.block}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.chips} accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={label}>
+        {options.map(([v, text]) => {
+          const on = value.includes(v);
+          return (
+            <Pressable
+              key={v}
+              onPress={() => onPick(v)}
+              accessibilityRole={multi ? 'checkbox' : 'radio'}
+              accessibilityState={multi ? { checked: on } : { selected: on }}
+              aria-checked={on}
+              accessibilityLabel={text}
+              style={[styles.chip, on && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>{text}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * « Faire un programme » : une quantité étalée dans le temps (calibres, conditionnement, quantité,
+ * début, fin, fréquence, destination). Envoyé à l'équipe ; compte pro obligatoire.
+ */
+export function ProgrammeSheet({ visible, onClose, productId, productName, sheet }: { visible: boolean; onClose: () => void; productId: string; productName: string; sheet: ProSheetDoc }) {
+  const { account, sendProgramme } = useStore();
+  const toast = useToast();
+  const [calibres, setCalibres] = useState<string[]>([]);
+  const [packaging, setPackaging] = useState(sheet.packaging);
+  const [quantity, setQuantity] = useState('');
+  const [unit, setUnit] = useState<ProgrammeInput['unit']>('tonnes');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [frequency, setFrequency] = useState<ProgrammeInput['frequency']>('hebdomadaire');
+  const [country, setCountry] = useState(account?.country ? countryName(account.country) : '');
+  const [place, setPlace] = useState('');
+  const [details, setDetails] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const qty = Number(quantity.replace(',', '.'));
+    const e: Record<string, string> = {};
+    if (!(qty > 0)) e.quantity = 'Indiquez la quantité totale.';
+    if (!DAY.test(start)) e.start = 'Date de début au format AAAA-MM-JJ.';
+    if (end && !DAY.test(end)) e.end = 'Date de fin au format AAAA-MM-JJ.';
+    if (end && DAY.test(start) && DAY.test(end) && end < start) e.end = 'La fin doit suivre le début.';
+    if (!country.trim()) e.country = 'Indiquez le pays de destination.';
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+    setBusy(true);
+    const result = await sendProgramme({
+      productId,
+      product: productName,
+      calibres,
+      packaging: packaging.trim(),
+      quantity: qty,
+      unit,
+      start,
+      end: end || null,
+      frequency,
+      destination: { country: country.trim(), place: place.trim() },
+      details: details.trim(),
+    });
+    setBusy(false);
+    toast(result.message);
+    if (result.ok) onClose();
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Faire un programme">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <Text style={styles.intro}>{productName} · une quantité livrée dans le temps. Notre équipe vous contacte pour le mettre en place.</Text>
+        {sheet.calibres.length > 0 && (
+          <Chips label="Calibres" multi options={sheet.calibres.map((c) => [c, `Calibre ${c}`] as [string, string])} value={calibres} onPick={(c) => setCalibres((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c]))} />
+        )}
+        <Field label="Conditionnement" optional value={packaging} onChangeText={setPackaging} maxLength={120} containerStyle={styles.block} />
+        <Field label="Quantité totale" value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" error={errors.quantity} containerStyle={styles.block} />
+        <Chips label="Unité" options={UNITS.map((u) => [u, u] as [ProgrammeInput['unit'], string])} value={[unit]} onPick={setUnit} />
+        <View style={styles.two}>
+          <Field label="Début" placeholder="AAAA-MM-JJ" value={start} onChangeText={setStart} maxLength={10} error={errors.start} containerStyle={styles.half} />
+          <Field label="Fin" optional placeholder="AAAA-MM-JJ" value={end} onChangeText={setEnd} maxLength={10} error={errors.end} containerStyle={styles.half} />
+        </View>
+        <Chips label="Fréquence" options={FREQ} value={[frequency]} onPick={setFrequency} />
+        <View style={styles.two}>
+          <Field label="Pays de destination" value={country} onChangeText={setCountry} maxLength={60} error={errors.country} containerStyle={styles.half} />
+          <Field label="Port ou ville" optional value={place} onChangeText={setPlace} maxLength={80} containerStyle={styles.half} />
+        </View>
+        <Field label="Précisions" optional value={details} onChangeText={setDetails} multiline maxLength={600} containerStyle={styles.block} />
+        <PrimaryButton label="Envoyer le programme" onPress={submit} loading={busy} loadingLabel="Envoi…" style={styles.send} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { gap: 12, paddingBottom: 8 },
+  intro: { color: C.textDim, fontFamily: F.medium, fontSize: 14, lineHeight: 20 },
+  block: {},
+  label: { color: C.textDim, fontFamily: F.bold, fontSize: 13, marginBottom: 7 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 44, justifyContent: 'center', borderRadius: R.pill, borderWidth: 1, borderColor: C.lineStrong, paddingHorizontal: 14 },
+  chipOn: { borderColor: C.leaf, backgroundColor: C.leafWash },
+  chipText: { color: C.textDim, fontFamily: F.bold, fontSize: 13.5 },
+  chipTextOn: { color: C.leaf },
+  two: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 },
+  send: { marginTop: 6 },
+});

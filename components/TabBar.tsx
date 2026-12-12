@@ -7,9 +7,7 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
+  withSequence,  withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -17,6 +15,8 @@ import type { TabId } from '../lib/store';
 import { C, F, R, shadow } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
+import { useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
+import { spring } from '../lib/spring';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -144,12 +144,23 @@ function TabItem({
   const reduced = useReducedMotion();
   // Largeur réelle du libellé, mesurée une fois : il n'est jamais coupé.
   const [measured, setMeasured] = useState<number | null>(null);
-  const textW = measured ?? estimate(tab, m.font);
+  // Jamais plus étroit que l'estimation : une mesure prise avant le chargement de la police
+  // (plus étroite) coupait « Marché » en « Marc… ».
+  const textW = Math.max(measured ?? 0, estimate(tab, m.font));
   const labelW = m.padL + textW + m.padR;
 
   const open = useDerivedValue(() => tabOpen(index, progress.value, jump.value, count));
   const press = useSharedValue(1);
   const pop = useSharedValue(1);
+
+  // Onglet du panier (ou de la demande) : c'est là que tombent les produits ajoutés, et l'icône
+  // rebondit à leur arrivée (lib/cartDrop.tsx).
+  const isCart = tab.id === 'cart' || tab.id === 'requests';
+  const dropTarget = useCartTarget(isCart);
+  useOnCartLand(() => {
+    if (!isCart || reduced) return;
+    pop.value = withSequence(withTiming(1.3, { duration: 120 }), spring(1, { damping: 8, stiffness: 260 }));
+  });
 
   // Petit rebond de l'icône quand le bouton devient l'onglet courant (appui ou glissement).
   const mounted = useRef(false);
@@ -161,7 +172,7 @@ function TabItem({
     if (!active || reduced) return;
     pop.value = withSequence(
       withTiming(1.16, { duration: 110 }),
-      withSpring(1, { damping: 9, stiffness: 260 }),
+      spring(1, { damping: 9, stiffness: 260 }),
     );
   }, [active, reduced, pop]);
 
@@ -196,7 +207,7 @@ function TabItem({
         if (active && !reduced) {
           pop.value = withSequence(
             withTiming(1.2, { duration: 100 }),
-            withSpring(1, { damping: 9, stiffness: 260 }),
+            spring(1, { damping: 9, stiffness: 260 }),
           );
         }
         onPress();
@@ -205,7 +216,7 @@ function TabItem({
         press.value = withTiming(0.9, { duration: 80 });
       }}
       onPressOut={() => {
-        press.value = withSpring(1, { damping: 11, stiffness: 320 });
+        press.value = spring(1, { damping: 11, stiffness: 320 });
       }}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
@@ -221,7 +232,7 @@ function TabItem({
           itemStyle,
         ]}
       >
-        <View style={disc}>
+        <View ref={dropTarget} collapsable={false} style={disc}>
           <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, discStyle]} />
           <Animated.View style={[styles.iconLayer, offStyle]}>
             <Ionicons name={tab.iconOff} size={20} color={C.textDim} />
@@ -280,6 +291,8 @@ export function TabBar({
   pro: boolean;
 }) {
   const { bottom, width } = useFrame();
+  // Le compteur du panier change quand le produit tombe dans l'onglet, pas avant.
+  const shownCart = useLandedValue(cartCount);
   const tabs = pro ? PRO_TABS : RETAIL_TABS;
   const metrics = metricsFor(width, tabs);
   return (
@@ -311,7 +324,7 @@ export function TabBar({
               t.id === 'favorites'
                 ? newVideos
                 : t.id === 'cart' || t.id === 'requests'
-                  ? cartCount
+                  ? shownCart
                   : 0
             }
             badgeNoun={

@@ -110,7 +110,7 @@ function Traveller({
 }
 
 /**
- * Écran d'ouverture : l'histoire de Primeur en une image et trois temps.
+ * Écran d'ouverture : l'histoire de Tropicaura en une image et trois temps.
  *
  * Une arche pointillée relie le Sénégal à la table. Des produits du catalogue la parcourent
  * lentement, l'un après l'autre : le verger prend le large. L'arche reprend le demi-cercle des
@@ -171,7 +171,7 @@ export function WelcomeStory({
     <View>
       <Animated.View entering={reduced ? undefined : FadeIn.duration(400)} style={styles.head}>
         <Text style={styles.wordmark} accessibilityRole="header">
-          Primeur
+          Tropicaura
         </Text>
         <View style={styles.rule} />
         <Text style={styles.strap} numberOfLines={1}>

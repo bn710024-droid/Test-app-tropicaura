@@ -10,12 +10,12 @@ import { checkQuantity } from '../lib/catalog/rules';
 import type { Product } from '../lib/data';
 import {
   MODE_LABEL,
-  euro,
   kgEquivalent,
   kgText,
   lineTotalText,
   maxQty,
   minQty,
+  money,
   priceText,
   qtyLabel,
   unitShort,
@@ -138,7 +138,7 @@ export function OfferPicker({
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 aria-checked={on}
-                accessibilityLabel={`Transport par ${mode ?? 'défaut'}${o.noPrice ? ', prix à confirmer' : ''}`}
+                accessibilityLabel={`Transport par ${mode ?? 'défaut'}${o.noPrice ? ', prix sur demande' : ''}`}
                 style={[styles.mode, on && styles.modeOn]}
               >
                 {mode && (
@@ -161,7 +161,7 @@ export function OfferPicker({
       </View>
       {sea && !line.noPrice && line.shownUnit === 'le kg' && !!line.containerKg && (
         <Text style={styles.sub}>
-          Soit {euro(line.price)} le conteneur de {kgText(line.containerKg)}.
+          Soit {money(line.price, line.currency)} le conteneur de {kgText(line.containerKg)}.
         </Text>
       )}
       {line.noPrice && (

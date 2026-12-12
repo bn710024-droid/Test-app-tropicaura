@@ -1,195 +1,210 @@
-import React from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { Pressable } from '../components/Tap';
+import React, { useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { EmptyState } from '../components/EmptyState';
-import { PAGE_SCROLL } from '../components/PageSwipe';
+import { Pressable } from '../components/Tap';
+import { KeepsOwnSwipes, PAGE_SCROLL } from '../components/PageSwipe';
+import { WareStrip } from '../components/suivi/WareStrip';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
-import { TrackCard } from '../components/TrackCard';
+import { PrimaryButton } from '../components/Buttons';
+import { Journey, type JStage } from '../components/suivi/Journey';
+import { CourierBlock, CourierNote, RatingSheet } from '../components/suivi/ui';
+import { JOURNEY_IMAGES, cascadeOf, markScenePlayed, scenePlayed, srcUri } from '../lib/suivi/journeyAssets';
 import { TEST_TOOLS } from '../lib/config';
-import { euro, formatDate, money, requestLineText } from '../lib/format';
 import type { Nav } from '../lib/navigation';
-import { Order, ProRequest, orderView, requestView, useStore } from '../lib/store';
-import { C, F, PAD } from '../lib/theme';
-import { useToast } from '../lib/toast';
+import { useStore, useTab } from '../lib/store';
+import { sendCourierNote, sendReview } from '../lib/transmission';
+import { isOnLivePage, useOrderItems, type OrderItem } from '../lib/suivi/items';
+import { isLive, rankOf, stepTitle } from '../lib/suivi/model';
+import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 
-const plural = (n: number) => `${n} produit${n > 1 ? 's' : ''}`;
+/**
+ * Commande en cours (§ 2.2) : la scène (4:5 de la largeur, 62 % de l'écran au plus), le titre
+ * d'étape, la ligne d'étapes, le livreur (« En route »), le détail repliable. Plusieurs commandes
+ * en cours : des cartes horizontales au-dessus, une scène par commande. L'historique est une
+ * page à part (écran « Historique »).
+ */
+
+function LiveCards({ items, current, onSelect }: { items: OrderItem[]; current: string; onSelect: (id: string) => void }) {
+  return (
+    <KeepsOwnSwipes style={styles.cardsBleed}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards} accessibilityLabel="Commandes en cours">
+      {items.map((o) => {
+        const selected = o.id === current;
+        return (
+          <Pressable key={o.id} onPress={() => onSelect(o.id)} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.cardMini, selected && styles.cardMiniOn]}>
+            <Image source={o.thumb as number} style={styles.thumb} contentFit="contain" />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.cardRef} numberOfLines={1}>
+                {o.ref}
+              </Text>
+              <Text style={styles.cardState} numberOfLines={1}>
+                {o.label}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+    </KeepsOwnSwipes>
+  );
+}
+
+/** Étape montrée par la scène immersive. Enlèvement par le client : pas de voyage, la boîte attend. */
+function stageOf(o: OrderItem): JStage {
+  if (o.status === 'expediee' && !o.delivered) return 'pret';
+  return o.status;
+}
+
+/** Produits de la commande, détourés, avec leur quantité (sous la scène). */
+const FONTS = { poster: F.poster, display: F.display, sans: F.semi, bold: F.heavy };
 
 export function OrdersScreen() {
   const nav = useNavigation<Nav>();
-  const { isPro, orders, requests, byId, baseById, reorder, setTab, advanceOrder, advanceRequest } =
-    useStore();
-  const toast = useToast();
-  const { bottom } = useFrame();
+  const { isPro, account, setTab, advanceOrder, advanceRequest } = useStore();
+  const tab = useTab();
+  const { bottom, width, top } = useFrame();
+  const items = useOrderItems();
+  const live = items.filter((o) => isOnLivePage(o)).sort((a, b) => b.createdAt - a.createdAt);
+  const past = items.filter((o) => !isLive(o.status));
+  const [chosen, setChosen] = useState<string | null>(null);
+  // Décidé une fois par commande et par étape, au premier affichage de l'onglet : la scène ne se recharge jamais en cours de route.
+  const decided = useRef(new Map<string, boolean>());
+  const scrollRef = useRef<ScrollView>(null);
+  const order = live.find((o) => o.id === chosen) ?? live[0];
+  const scroll = { paddingBottom: TAB_BAR_SPACE + bottom + 16 };
+  const visible = tab === 'orders';
 
-  // Professionnels : seules les demandes prises en charge par l'équipe sont des commandes.
-  const taken = requests.filter((r) => r.takenAt !== null);
-  const count = isPro ? taken.length : orders.length;
-
-  // Une ligne « mangue:avion » ouvre la fiche du produit « mangue ».
-  const open = (id: string) => {
-    const productId = id.split(':')[0];
-    if (byId[productId]) nav.navigate('Product', { id: productId });
-  };
-
-  const again = (lines: Order['lines']) => {
-    reorder(lines);
-    toast(isPro ? 'Produits ajoutés à votre demande en cours' : 'Produits ajoutés à votre panier', {
-      action: { label: 'Voir', onPress: () => setTab('cart') },
-    });
-  };
-
-  const footer = (
-    <>
-      {TEST_TOOLS && count > 0 && (
-        <Text style={styles.testNote}>
-          Mode test : le logiciel de notre équipe n’est pas encore connecté. Le bouton « simuler
-          l’étape suivante » joue son rôle pour parcourir le suivi.
-          {isPro ? '' : ' Paiement simulé : rien n’est prélevé.'}
-        </Text>
-      )}
-      <Pressable
-        onPress={() => nav.navigate('Credits')}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.credits, pressed && { opacity: 0.6 }]}
-      >
-        <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
-        <Text style={styles.creditsText}>Crédits photo et licences</Text>
-      </Pressable>
-    </>
+  const header = (
+    <TabHeader
+      poster
+      title="Mes"
+      accent="commandes"
+      right={
+        <Pressable onPress={() => nav.navigate('History')} accessibilityRole="button" accessibilityLabel={`Historique, ${past.length} commande${past.length > 1 ? 's' : ''}`} style={styles.historyBtn}>
+          <Ionicons name="time-outline" size={17} color={C.text} />
+          <Text style={styles.historyText}>Historique</Text>
+        </Pressable>
+      }
+    />
   );
 
-  const shared = {
-    style: PAGE_SCROLL,
-    showsVerticalScrollIndicator: false,
-    contentContainerStyle: { paddingBottom: TAB_BAR_SPACE + bottom + 16, flexGrow: 1 },
-    ListFooterComponent: footer,
-  };
+  const products = useMemo(() => (order ? cascadeOf(order.wares.map((w) => ({ src: srcUri(w.src), qty: w.qty })).filter((w) => !!w.src)) : []), [order]);
 
-  if (isPro) {
+  if (!order) {
     return (
-      <FlatList<ProRequest>
-        {...shared}
-        data={taken}
-        keyExtractor={(r) => r.id}
-        ListHeaderComponent={
-          <TabHeader
-            title="Mes"
-            accent="commandes"
-            subtitle={count > 0 ? 'Demandes prises en charge par notre équipe' : undefined}
-          />
-        }
-        renderItem={({ item }) => (
-          <TrackCard
-            title={`Commande ${item.number}`}
-            date={formatDate(item.createdAt)}
-            view={requestView(item)}
-            messageLabel="Suivi"
-            info={[
-              {
-                icon: 'pricetag-outline',
-                text: `Prix ${item.incoterm}${item.destination ? ` · destination : ${item.destination}` : ''}`,
-              },
-            ]}
-            lines={item.lines.map((l) =>
-              requestLineText(l, baseById[l.id.split(':')[0]]?.name ?? l.id),
-            )}
-            lineIds={item.lines.map((l) => l.id)}
-            totalOver={`Estimation ${item.incoterm}${item.unpriced ? ` · hors ${item.unpriced} ligne${item.unpriced > 1 ? 's' : ''} sans prix` : ''}\nPaiement hors application`}
-            total={euro(item.subtotal)}
-            action={{ label: 'Renouveler', icon: 'refresh', onPress: () => again(item.lines) }}
-            onOpenProduct={open}
-            onTest={() => advanceRequest(item.id)}
-          />
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            title="Aucune commande en cours"
-            body="Une demande passe ici dès que notre équipe l’a confirmée avec vous. En attendant, elle reste dans « Demandes »."
-            cta="Voir mes demandes"
-            onPress={() => setTab('requests')}
-            image={require('../assets/produce/mangue.webp')}
-            tint="#A8801C"
-          />
-        }
-      />
+      <ScrollView style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
+        <Journey variant="mobile" width={width} stage="vide" transport="moto" images={JOURNEY_IMAGES} fonts={FONTS} products={[]} title="Aucune commande en cours" header={header} play={false} topInset={top} fadeTo={C.bg} />
+        <View style={styles.body}>
+          <Text style={styles.lead}>{isPro ? 'Une demande passe ici dès que notre équipe l’a confirmée avec vous.' : 'Votre prochaine commande apparaîtra ici, de la validation à la livraison.'}</Text>
+          <PrimaryButton label="Découvrir le catalogue" onPress={() => setTab('home')} style={{ marginTop: 22, alignSelf: 'flex-start' }} />
+        </View>
+      </ScrollView>
     );
   }
 
+  const stage = stageOf(order);
+  const title = !order.delivered || (order.pro && order.status === 'attente') ? order.label : stepTitle(order.status, order.transport, order.pro);
+  const f = order.follow;
+  const noteEditable = !!f?.canNote && rankOf(order.status) >= 0 && rankOf(order.status) < rankOf('expediee');
+  const sceneKey = `${order.ref}:${stage}`;
+  // La scène complète se joue une seule fois, et seulement quand l'onglet est à l'écran.
+  if (visible && !decided.current.has(sceneKey)) decided.current.set(sceneKey, !scenePlayed(sceneKey));
+  const play = decided.current.get(sceneKey) ?? false;
+  const phase = decided.current.has(sceneKey) ? 'vu' : 'cache';
+
   return (
-    <FlatList<Order>
-      {...shared}
-      data={orders}
-      keyExtractor={(o) => o.id}
-      ListHeaderComponent={
-        <TabHeader
-          title="Mes"
-          accent="commandes"
-          subtitle={count > 0 ? 'Validation par notre équipe, puis suivi' : undefined}
-        />
-      }
-      renderItem={({ item }) => (
-        <TrackCard
-          title={`Commande ${item.number}`}
-          date={formatDate(item.createdAt)}
-          view={orderView(item)}
-          messageLabel="Dernier message"
-          info={[
-            item.transport
-              ? { icon: 'airplane-outline', text: `Transport inclus · ${item.address}` }
-              : {
-                  icon: 'cube-outline',
-                  text: 'Sans transport · enlèvement organisé par vos soins',
-                },
-          ]}
-          lineIds={item.lines.map((l) => l.id)}
-          totalOver={`${plural(item.lines.length)} · paiement simulé${item.payment ? `\n${item.payment}` : ''}`}
-          total={money(item.total, item.currency)}
-          action={{ label: 'Recommander', icon: 'refresh', onPress: () => again(item.lines) }}
-          onOpenProduct={open}
-          onTest={() => advanceOrder(item.id)}
-        />
+    <ScrollView ref={scrollRef} style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
+      <Journey
+        key={`${sceneKey}:${phase}`}
+        variant="mobile"
+        width={width}
+        stage={stage}
+        transport={order.transport}
+        images={JOURNEY_IMAGES}
+        fonts={FONTS}
+        products={products}
+        overline={`${order.pro ? 'Commande pro' : 'Commande'} ${order.ref}`}
+        title={title}
+        header={header}
+        topInset={top}
+        fadeTo={C.bg}
+        times={order.times}
+        play={play}
+        onPlayed={() => markScenePlayed(sceneKey)}
+      />
+      <View style={styles.body}>
+        {live.length > 1 && <LiveCards items={live} current={order.id} onSelect={setChosen} />}
+        {!!order.message && <Text style={styles.lead}>{order.message}</Text>}
+        {order.status === 'expediee' && f?.courier && <CourierBlock courier={f.courier} etaMin={f.etaMin} />}
+
+        <Text style={styles.section}>{order.pro ? 'DANS VOTRE COMMANDE PRO' : 'DANS VOTRE COMMANDE'}</Text>
+      </View>
+      <WareStrip order={order} padding={PAD} />
+      <View style={styles.body}>
+        <View style={styles.rule} />
+        {order.lines.map((l) => (
+          <View key={l.key} style={styles.line}>
+            <Text style={styles.lineText}>{l.text}</Text>
+            <Text style={styles.lineAmount}>{l.amount}</Text>
+          </View>
+        ))}
+        <View style={[styles.line, styles.totalRow]}>
+          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.total}>{order.total}</Text>
+        </View>
+        <View style={styles.rule} />
+        {order.facts.map(([k, v]) => (
+          <View key={k} style={styles.line}>
+            <Text style={styles.factKey}>{k}</Text>
+            <Text style={styles.factVal}>{v}</Text>
+          </View>
+        ))}
+        {!!order.note && <Text style={styles.message}>« {order.note} »</Text>}
+        {f?.canNote && !order.pro && !!account && (
+          <CourierNote key={order.id} initial={f.courierNote ?? ''} editable={noteEditable} onSave={(text) => sendCourierNote(account?.id ?? '', order.ref, text)} />
+        )}
+        {TEST_TOOLS && isLive(order.status) && (
+          <Pressable onPress={() => (order.pro ? advanceRequest(order.id) : advanceOrder(order.id))} accessibilityRole="button" style={styles.testBtn}>
+            <Text style={styles.testText}>Mode test : simuler l’étape suivante</Text>
+          </Pressable>
+        )}
+      </View>
+      {/* L'onglet reste monté quand on est ailleurs : la feuille ne s'ouvre que sur « Commandes » à l'écran. */}
+      {visible && order.status === 'livree' && f?.canNote && !f.review && !order.pro && !!account && (
+        <RatingSheet key={order.id} reference={order.ref} account={account?.id ?? ''} onSend={(stars, comment) => sendReview(account?.id ?? '', order.ref, stars, comment)} />
       )}
-      ListEmptyComponent={
-        <EmptyState
-          title="Aucune commande pour l’instant"
-          body="Votre première commande et son suivi, de la validation à la livraison, apparaîtront ici."
-          cta="Faire mon marché"
-          onPress={() => setTab('home')}
-          image={require('../assets/produce/citron.webp')}
-          tint="#A8901C"
-        />
-      }
-    />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  testNote: {
-    marginTop: 6,
-    paddingHorizontal: PAD + 4,
-    color: C.textFaint,
-    fontFamily: F.medium,
-    fontSize: 12.5,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  credits: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    minHeight: 48,
-    paddingHorizontal: 16,
-    marginTop: 18,
-  },
-  creditsText: {
-    color: C.textDim,
-    fontFamily: F.semi,
-    fontSize: 13.5,
-    textDecorationLine: 'underline',
-  },
+  historyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: 'rgba(5,7,10,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  historyText: { color: C.text, fontFamily: F.bold, fontSize: 14 },
+  // La rangée va d'un bord de l'écran à l'autre : les cartes glissent sous les marges, sans coupure.
+  cardsBleed: { marginHorizontal: -PAD },
+  cards: { gap: 10, paddingBottom: 18, paddingHorizontal: PAD },
+  cardMini: { width: 210, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  cardMiniOn: { borderColor: 'rgba(168,213,79,0.6)', backgroundColor: C.leafWash },
+  thumb: { width: 46, height: 46 },
+  cardRef: { color: C.text, fontFamily: F.heavy, fontSize: 14 },
+  cardState: { color: C.textDim, fontFamily: F.medium, fontSize: 13 },
+  body: { paddingHorizontal: PAD, paddingTop: 8 },
+  lead: { color: C.text, fontFamily: F.semi, fontSize: 17, lineHeight: 25 },
+  section: { marginTop: 34, color: C.textFaint, fontFamily: F.heavy, fontSize: 12, letterSpacing: 1.4 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: C.line, marginVertical: 14 },
+  totalLabel: { color: C.text, fontFamily: F.bold, fontSize: 15 },
+  message: { marginTop: 6, color: C.textDim, fontFamily: F.medium, fontSize: 14.5, lineHeight: 21 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
+  lineText: { flexShrink: 1, color: C.textDim, fontFamily: F.medium, fontSize: 14.5 },
+  lineAmount: { color: C.text, fontFamily: F.bold, fontSize: 14.5 },
+  totalRow: { marginTop: 8 },
+  total: { color: C.text, fontFamily: F.heavy, fontSize: 18 },
+  factKey: { color: C.textFaint, fontFamily: F.medium, fontSize: 13.5 },
+  factVal: { flexShrink: 1, textAlign: 'right', color: C.text, fontFamily: F.semi, fontSize: 13.5 },
+  testBtn: { marginTop: 18, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10 },
+  testText: { color: C.textFaint, fontFamily: F.semi, fontSize: 13, textDecorationLine: 'underline' },
 });

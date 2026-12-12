@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
 import { Glow } from './Glow';
 import { C, CLIP } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
@@ -34,10 +34,26 @@ export function Backdrop({ tint }: { tint?: string }) {
         opacity={0.42}
         style={{ left: desktop ? -mossW * 0.2 : wide ? 0 : -width * 0.55, top: -mossW * 0.42 }}
       />
+      {Platform.OS === 'web' && !desktop && <View style={styles.topFade} />}
     </View>
   );
 }
 
+/**
+ * Safari sur iPhone peint la zone de l'heure et de la batterie, hors de la page, avec la couleur
+ * de fond unie. Sans ce fondu, la lueur verte commence net juste en dessous : une bande sombre
+ * barrait le haut de l'écran. Le haut de la page part donc de la même couleur de fond.
+ */
+const TOP_FADE = 110;
+
 const styles = StyleSheet.create({
   root: { pointerEvents: 'none', backgroundColor: C.bg, ...CLIP },
+  topFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    height: TOP_FADE,
+    backgroundImage: `linear-gradient(${C.bg} 0%, rgba(11,14,9,0.85) 30%, rgba(11,14,9,0) 100%)`,
+  } as ViewStyle,
 });

@@ -3,7 +3,7 @@ import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 import { BumpText } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -21,9 +21,10 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSpring,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { cascadeDuration, useCartDrop, useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -60,12 +61,15 @@ import {
   unitTiny,
 } from '../lib/format';
 import type { Nav, RootStackParamList } from '../lib/navigation';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import { useStore } from '../lib/store';
 import { C, CLIP, F, R, shadow } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
+import { ProSheetDetails, ProSheetHead } from '../components/ProSheetView';
+import { ProgrammeSheet } from '../components/ProgrammeSheet';
+import { spring } from '../lib/spring';
 
 const LEAF = require('../assets/decor/leaf.webp');
 const LEAF_SOFT = require('../assets/decor/leaf-soft.webp');
@@ -176,6 +180,7 @@ export function ProductScreen() {
     setTab,
     formats,
     setFormat,
+    shelves,
   } = useStore();
   const first = byId[params.id] ?? catalog[0];
   // L'anneau parcouru en glissant, en boucle, depuis le produit ouvert : tout le catalogue de
@@ -201,6 +206,7 @@ export function ProductScreen() {
   // Professionnels : un produit peut avoir plusieurs offres (avion, bateau). `o` est l'offre
   // choisie ; pour un particulier ou une offre unique, c'est le produit lui-même.
   const [choice, setChoice] = useState<Record<string, string>>({});
+  const [programme, setProgramme] = useState(false);
   const o = p.offers ? (p.offers.find((x) => x.id === choice[p.id]) ?? p.offers[0]) : p;
   // À l'ouverture, aucun emballage n'est présélectionné : le produit initial s'applique
   // (son visuel, son prix, son unité, ses minimums). Quand le client choisit un emballage,
@@ -223,6 +229,7 @@ export function ProductScreen() {
   const [addedId, setAddedId] = useState<string | null>(null);
   const added = addedId === p.id;
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fav = favorites.includes(p.id);
   const maxQty = round2(maxOf(buy) - inCart);
@@ -235,7 +242,7 @@ export function ProductScreen() {
   const dims = useMemo<ArcDims[]>(
     () =>
       ring.map((x) => {
-        const ratio = RATIO[x.id] ?? 1;
+        const ratio = ratioOf(x);
         const w = Math.round(Math.min(width * 0.82, maxH * ratio));
         const h = Math.round(w / ratio);
         return { w, h, heroH: Math.max(h + 12, 236) };
@@ -320,6 +327,11 @@ export function ProductScreen() {
   const lastDragAt = useSharedValue(0);
   const rootRef = useRef<View>(null);
   const similarRef = useRef<View>(null);
+  // Rangée « Choisissez votre format » : elle défile seule. Un geste qui y commence ne change
+  // jamais de produit (doigt, souris, molette) — sa position dans le bloc est suivie ici.
+  const formatsRef = useRef<View>(null);
+  const formatsY = useSharedValue(0);
+  const formatsH = useSharedValue(0);
   const scrollRef = useRef<Animated.ScrollView | null>(null);
 
   // Aperçu du haut : chaque produit y paraît avec la photo « produit + emballage » de son
@@ -336,35 +348,49 @@ export function ProductScreen() {
 
   // Le même geste est posé sur deux zones : le visuel et le bloc d'informations.
   // On glisse donc n'importe où sur la fiche (hors liste « Dans le même rayon »).
+  // Un geste commencé sur la rangée d'emballages est verrouillé : il ne déplace jamais le
+  // carrousel (sur le web, `manager.fail()` n'interrompt pas le geste ; le verrou, si).
+  const rowLock = useSharedValue(false);
   const makePan = useCallback(
-    () =>
+    (onRow: boolean) =>
       Gesture.Pan()
         .enabled(count > 1)
         .activeOffsetX([-10, 10])
         .failOffsetY([-14, 14])
+        .onTouchesDown((e, manager) => {
+          'worklet';
+          const t = e.allTouches[0];
+          const inRow =
+            onRow && !!t && formatsH.value > 0 && t.y >= formatsY.value && t.y <= formatsY.value + formatsH.value;
+          rowLock.value = inRow;
+          if (inRow) manager.fail();
+        })
         .onStart(() => {
           'worklet';
+          if (rowLock.value) return;
           cancelAnimation(progress);
           dragStart.value = progress.value;
         })
         .onUpdate((e) => {
           'worklet';
+          if (rowLock.value) return;
           progress.value = dragStart.value - e.translationX / dragW;
         })
         .onEnd((e) => {
           'worklet';
+          if (rowLock.value) return;
           // On prolonge un peu le geste selon sa vitesse, puis on se cale sur un produit
           // (au plus un cran au-delà de celui qui est sous le doigt).
           const near = Math.round(progress.value);
           const aimed = Math.round(progress.value - (e.velocityX * 0.16) / dragW);
           const target = Math.min(near + 1, Math.max(near - 1, aimed));
           lastDragAt.value = Date.now();
-          progress.value = withSpring(target, { ...SNAP, velocity: -e.velocityX / dragW });
+          progress.value = spring(target, { ...SNAP, velocity: -e.velocityX / dragW });
         }),
-    [count, dragW, progress, dragStart, lastDragAt],
+    [count, dragW, progress, dragStart, lastDragAt, formatsY, formatsH, rowLock],
   );
-  const panStage = useMemo(makePan, [makePan]);
-  const panBody = useMemo(makePan, [makePan]);
+  const panStage = useMemo(() => makePan(false), [makePan]);
+  const panBody = useMemo(() => makePan(true), [makePan]);
 
   // Web : le glissement à deux doigts d'un pavé tactile (ou Maj + molette) n'émet pas de
   // « toucher » mais des événements de défilement horizontal. On les suit de la même façon :
@@ -383,7 +409,7 @@ export function ProductScreen() {
       idle = null;
       if (active && !locked) {
         const moved = progress.value - start;
-        progress.value = withSpring(start + (Math.abs(moved) > 0.2 ? Math.sign(moved) : 0), SNAP);
+        progress.value = spring(start + (Math.abs(moved) > 0.2 ? Math.sign(moved) : 0), SNAP);
       }
       active = false;
       locked = false;
@@ -393,6 +419,8 @@ export function ProductScreen() {
     const onWheel = (e: WheelEvent) => {
       const list = similarRef.current as unknown as HTMLElement | null;
       if (list && list.contains(e.target as Node)) return; // cette liste défile toute seule
+      const row = formatsRef.current as unknown as HTMLElement | null;
+      if (row && row.contains(e.target as Node)) return; // la rangée d'emballages aussi
       const unit = e.deltaMode === 1 ? 32 : 1;
       const dx = e.deltaX * unit;
       if (Math.abs(dx) <= Math.abs(e.deltaY * unit)) return; // vertical : la page défile
@@ -419,7 +447,7 @@ export function ProductScreen() {
       if (Math.abs(next - start) >= 0.45) {
         locked = true;
         active = false;
-        progress.value = withSpring(start + Math.sign(next - start), SNAP);
+        progress.value = spring(start + Math.sign(next - start), SNAP);
       } else {
         progress.value = next;
       }
@@ -434,7 +462,7 @@ export function ProductScreen() {
 
   const step = (dir: 1 | -1) => {
     if (Date.now() - lastDragAt.value < 300) return; // fin de glissement : pas de double saut
-    progress.value = withSpring(Math.round(progress.value) + dir, SNAP);
+    progress.value = spring(Math.round(progress.value) + dir, SNAP);
   };
 
   useEffect(() => {
@@ -489,6 +517,18 @@ export function ProductScreen() {
     opacity: interpolate(scrollY.value, [heroH - 150, heroH - 70], [0, 1], Extrapolation.CLAMP),
   }));
 
+  const { drop } = useCartDrop();
+  // Compteur du panier : change quand le produit tombe dedans, pas avant (lib/cartDrop.tsx).
+  const shownCart = useLandedValue(cartCount);
+  const focused = useIsFocused();
+  const cartTarget = useCartTarget(focused);
+  const cartBump = useSharedValue(1);
+  useOnCartLand(() => {
+    if (!focused) return;
+    cartBump.value = withSequence(withTiming(1.25, { duration: 120 }), spring(1, { damping: 8, stiffness: 260 }));
+  });
+  const cartBumpStyle = useAnimatedStyle(() => ({ transform: [{ scale: cartBump.value }] }));
+
   const goToCart = () => {
     setTab('cart');
     nav.popToTop();
@@ -503,8 +543,8 @@ export function ProductScreen() {
       return;
     }
     // Format sans prix fixé : rien n'est ajouté, aucun montant n'est inventé.
-    if (!isPro && selFormat && selFormat.price === null) {
-      toast('Le prix de ce format n’est pas encore fixé : notre équipe vous le confirmera.', {
+    if (!isPro && ((selFormat && selFormat.price === null) || (!selFormat && buy.noPrice))) {
+      toast(selFormat ? 'Le prix de ce format n’est pas encore fixé : notre équipe vous le confirmera.' : 'Le prix de ce produit n’est pas encore fixé : il sera bientôt disponible.', {
         icon: 'information-circle-outline',
         tint: C.textDim,
       });
@@ -514,14 +554,31 @@ export function ProductScreen() {
     // La sélection affichée est exactement ce qui rejoint le panier.
     setFormat(p.id, selFormat ? selFormat.id : null);
     addToCart(buy.id, q);
+    // Le produit affiché en haut saute puis tombe dans le bouton panier de la fiche.
+    const d = dims[index];
+    if (d) {
+      drop(
+        { x: width / 2 - d.w / 2, y: top + 52 + d.heroH / 2 - d.h / 2 - scrollY.value, w: d.w, h: d.h },
+        viewRing[index]?.image ?? p.image,
+        // Autant de produits que d'unités ajoutées volent vers le panier (lib/cartDrop.tsx).
+        { units: q, label: (v) => qtyLabel(buy, v) },
+      );
+    }
     success();
     setAddedId(p.id);
     if (addedTimer.current) clearTimeout(addedTimer.current);
     addedTimer.current = setTimeout(() => setAddedId(null), 1600);
-    toast(addedMessage(buy, q, isPro), {
-      image: p.image,
-      action: { label: isPro ? 'Voir la demande' : 'Voir le panier', onPress: goToCart },
-    });
+    const announce = () =>
+      toast(addedMessage(buy, q, isPro), {
+        image: p.image,
+        action: { label: isPro ? 'Voir la demande' : 'Voir le panier', onPress: goToCart },
+      });
+    // Plusieurs unités : le message attend la fin de la cascade, pour ne pas cacher les produits
+    // qui volent ni la pastille « +N » du panier.
+    if (d && !reduced && Math.round(q) > 1) {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(announce, cascadeDuration(q) + 150);
+    } else announce();
   };
 
   const seasonStatus = allYear
@@ -575,7 +632,8 @@ export function ProductScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 150 + bottom + 44 }}
+        // Pros : la fin de la fiche (prix, bouton programme) reste au-dessus du dégradé du quai.
+        contentContainerStyle={{ paddingBottom: 150 + bottom + 44 + (isPro ? 56 : 0) }}
       >
         <GestureDetector gesture={panStage} touchAction="pan-y">
           <View style={[styles.stage, { height: stageH + top + 96 }]}>
@@ -698,12 +756,6 @@ export function ProductScreen() {
                     <Text style={styles.chipText}>Bio</Text>
                   </View>
                 )}
-                {p.demo && (
-                  <View style={styles.chip}>
-                    <Ionicons name="information-circle-outline" size={13} color={C.textDim} />
-                    <Text style={styles.chipText}>Données de démonstration</Text>
-                  </View>
-                )}
                 {isPro ? (
                   // Pas de familles dans l'espace professionnel : on indique où l'on en est.
                   count > 1 && (
@@ -716,7 +768,10 @@ export function ProductScreen() {
                   )
                 ) : (
                   <View style={styles.chip}>
-                    <Text style={styles.chipText}>{CATEGORY_LABEL[p.category]}</Text>
+                    <Text style={styles.chipText}>
+                      {shelves.find((s) => s.id === p.category)?.label ??
+                        CATEGORY_LABEL[p.category]}
+                    </Text>
                   </View>
                 )}
               </Animated.View>
@@ -739,8 +794,8 @@ export function ProductScreen() {
                 </View>
                 <Text style={styles.variety}>
                   {selFormat
-                    ? `${selFormat.label}${selFormat.grams ? ` · contient ${selFormat.grams} g` : ''} · ${p.origin}`
-                    : `${p.variety} · ${p.origin}`}
+                    ? [selFormat.label + (selFormat.grams ? ` · contient ${contentsText(selFormat.grams)}` : ''), p.origin].filter(Boolean).join(' · ')
+                    : [p.variety, p.origin].filter(Boolean).join(' · ')}
                 </Text>
                 <View style={styles.priceRow}>
                   <Text style={styles.price}>{priceText(buy)}</Text>
@@ -752,11 +807,14 @@ export function ProductScreen() {
                 </View>
                 {selFormat?.grams ? (
                   <Text style={styles.contents}>
-                    Contenu : {selFormat.grams} g par {selFormat.noun[0]} · contenu total{' '}
+                    Contenu : {contentsText(selFormat.grams)} par {selFormat.noun[0]} · contenu total{' '}
                     {contentsText(selFormat.grams * qty)}
                   </Text>
                 ) : null}
               </Animated.View>
+
+              {/* Espace Pros : statut, compte à rebours, badge GlobalG.A.P, volume, variétés, calibres. */}
+              {isPro && p.proSheet && <ProSheetHead sheet={p.proSheet} />}
 
               {isPro && (
                 <OfferPicker
@@ -782,10 +840,22 @@ export function ProductScreen() {
                 <Text style={styles.description}>{p.description}</Text>
               </Animated.View>
 
-              {/* Choix de l'emballage : seulement si le produit en a d'actifs. Aucun n'est
-                  coché à l'ouverture ; « Produit initial » permet de revenir au produit nu. */}
+              {isPro && p.proSheet && (
+                <ProSheetDetails sheet={p.proSheet} onProgramme={() => setProgramme(true)} />
+              )}
+
+              {/* Choix de l'emballage : seulement si le produit en a d'actifs. Produit frais :
+                  aucun n'est coché, « Produit initial » revient au produit nu. Produit emballé :
+                  ouvert sur son emballage par défaut. */}
               {!isPro && (p.formats?.length ?? 0) > 0 && (
-                <View style={styles.formats}>
+                <View
+                  ref={formatsRef}
+                  style={styles.formats}
+                  onLayout={(e) => {
+                    formatsY.value = e.nativeEvent.layout.y;
+                    formatsH.value = e.nativeEvent.layout.height;
+                  }}
+                >
                   <FormatPicker
                     product={p}
                     selected={selFormat}
@@ -859,21 +929,32 @@ export function ProductScreen() {
         <Animated.Text style={[styles.barTitle, barStyle]} numberOfLines={1}>
           {p.name}
         </Animated.Text>
-        <RoundButton
-          icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
-          label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
-          badge={cartCount}
-          onPress={goToCart}
-        />
+        {/* Bouton panier : c'est là que tombe le produit ajouté (lib/cartDrop.tsx), il rebondit à l'arrivée. */}
+        <Animated.View ref={cartTarget} collapsable={false} style={cartBumpStyle}>
+          <RoundButton
+            icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
+            label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
+            badge={shownCart}
+            onPress={goToCart}
+          />
+        </Animated.View>
       </View>
+
+      {isPro && p.proSheet && (
+        <ProgrammeSheet
+          visible={programme}
+          onClose={() => setProgramme(false)}
+          productId={p.productId ?? p.id}
+          productName={p.name}
+          sheet={p.proSheet}
+        />
+      )}
 
       {/* Quai d'achat */}
       <View style={[styles.dock, { paddingBottom: bottom + 6 }]}>
-        <LinearGradient
-          colors={['rgba(11,14,9,0)', 'rgba(11,14,9,0.93)', C.bg]}
-          locations={[0, 0.3, 0.5]}
-          style={styles.dockFade}
-        />
+        {/* Fond plein sous les boutons (rien ne transparaît), fondu court au-dessus : le titre reste lisible. */}
+        <View style={styles.dockSolid} />
+        <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.dockFade} />
         <View style={[styles.dockRow, { paddingLeft: compact ? 14 : 20, gap: compact ? 8 : 12 }]}>
           <View>
             <Text style={styles.dockOver} numberOfLines={1}>
@@ -1077,7 +1158,8 @@ const styles = StyleSheet.create({
   },
 
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'box-none' },
-  dockFade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -72, pointerEvents: 'none' },
+  dockFade: { position: 'absolute', left: 0, right: 0, top: -40, height: 40, pointerEvents: 'none' },
+  dockSolid: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.bg, pointerEvents: 'none' },
   dockRow: { flexDirection: 'row', alignItems: 'center', pointerEvents: 'box-none' },
   dockOver: {
     marginBottom: 7,

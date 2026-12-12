@@ -19,7 +19,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,7 +26,7 @@ import { Backdrop } from '../components/Backdrop';
 import { PageSwipeGuardProvider } from '../components/PageSwipe';
 import { TabBar, TabJump, tabOpen } from '../components/TabBar';
 import { SWIPE_FORWARD } from '../lib/config';
-import { TabId, useStore } from '../lib/store';
+import { TabId, useStore, useTab } from '../lib/store';
 import { C, CLIP, F } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
@@ -37,6 +36,7 @@ import { HomeScreen } from './HomeScreen';
 import { OrdersScreen } from './OrdersScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { RequestsScreen } from './RequestsScreen';
+import { spring } from '../lib/spring';
 
 const SCREENS: Record<TabId, React.ComponentType> = {
   home: HomeScreen,
@@ -52,6 +52,7 @@ const PRO: TabId[] = ['home', 'favorites', 'requests', 'orders', 'profile'];
 
 /** Sens du geste (voir lib/config) : -1 = le doigt part vers la gauche pour avancer. */
 const DIR = SWIPE_FORWARD;
+const WEB = Platform.OS === 'web';
 const SETTLE = { stiffness: 260, damping: 30, mass: 1 };
 const CORNER = 30;
 const EDGE = 28;
@@ -80,6 +81,9 @@ const Page = memo(function Page({
   progress: SharedValue<number>;
 }) {
   const Body = SCREENS[id];
+  // Le contenu de la page ne dépend pas de l'onglet affiché : il n'est pas redessiné quand on
+  // change d'onglet (avant, l'étal entier et ses cartes l'étaient à chaque appui).
+  const body = useMemo(() => <Body />, [Body]);
   const ref = useRef<View>(null);
 
   // Web : une page qui n'est pas au premier plan sort de l'ordre de tabulation.
@@ -91,16 +95,24 @@ const Page = memo(function Page({
 
   const card = useAnimatedStyle(() => {
     const d = Math.min(Math.max(progress.value, 0), count - 1) - index;
+    // Web : une page à plus d'un cran de celle affichée n'est pas dessinée du tout. Avant, les
+    // cinq pages restaient peintes l'une sur l'autre : chaque image d'une animation retraitait
+    // les cinq, et Safari sur iPhone, à court de mémoire graphique, pouvait laisser des
+    // rectangles vides. `visibility` garde la mise en page et la position de défilement.
+    const visibility = !WEB || Math.abs(d) <= 1 ? 'visible' : 'hidden';
     // Écartée : rangée juste hors de l'écran, déjà peinte, prête à revenir.
-    if (d >= 1) return { transform: [{ translateX: width * DIR }, { scale: 1 }] };
+    if (d >= 1) return { visibility, transform: [{ translateX: width * DIR }, { scale: 1 }] };
     // Plus bas dans le paquet : à sa place, cachée par les cartes du dessus.
-    if (d <= -1) return { transform: [{ translateX: 0 }, { scale: 1 }] };
+    if (d <= -1) return { visibility, transform: [{ translateX: 0 }, { scale: 1 }] };
     if (d >= 0) {
       // Carte du dessus : elle part avec le doigt.
-      return { transform: [{ translateX: d * width * DIR }, { scale: 1 - 0.035 * d }] };
+      return { visibility, transform: [{ translateX: d * width * DIR }, { scale: 1 - 0.035 * d }] };
     }
     // Carte du dessous : elle remonte vers sa place.
-    return { transform: [{ translateX: 0.14 * width * d * DIR }, { scale: 1 + 0.085 * d }] };
+    return {
+      visibility,
+      transform: [{ translateX: 0.14 * width * d * DIR }, { scale: 1 + 0.085 * d }],
+    };
   });
   const face = useAnimatedStyle(() => {
     const d = Math.min(Math.max(progress.value, 0), count - 1) - index;
@@ -133,7 +145,7 @@ const Page = memo(function Page({
       </Animated.View>
       <Animated.View style={[styles.face, face]}>
         <Backdrop />
-        <Body />
+        {body}
       </Animated.View>
     </Animated.View>
   );
@@ -146,6 +158,9 @@ const Page = memo(function Page({
  */
 function DesktopPage({ id, active }: { id: TabId; active: boolean }) {
   const Body = SCREENS[id];
+  // Le contenu de la page ne dépend pas de l'onglet affiché : il n'est pas redessiné quand on
+  // change d'onglet (avant, l'étal entier et ses cartes l'étaient à chaque appui).
+  const body = useMemo(() => <Body />, [Body]);
   const ref = useRef<View>(null);
   const reduced = useReducedMotion();
   const shown = useSharedValue(active ? 1 : 0);
@@ -178,13 +193,14 @@ function DesktopPage({ id, active }: { id: TabId; active: boolean }) {
       ]}
       aria-hidden={!active}
     >
-      <Body />
+      {body}
     </Animated.View>
   );
 }
 
 export function MainScreen() {
-  const { tab, setTab, cartCount, newVideoCount, hydrated, isPro } = useStore();
+  const { setTab, cartCount, newVideoCount, hydrated, isPro } = useStore();
+  const tab = useTab();
   const { width, desktop } = useFrame();
   const focused = useIsFocused();
   const order = isPro ? PRO : RETAIL;
@@ -363,7 +379,7 @@ export function MainScreen() {
           const reach = here + Math.min(0.6, Math.max(-0.6, speed * 0.22)) - base.value;
           const step = reach > 0.3 ? 1 : reach < -0.3 ? -1 : 0;
           const target = Math.min(count - 1, Math.max(0, base.value + step));
-          progress.value = withSpring(target, { ...SETTLE, velocity: speed });
+          progress.value = spring(target, { ...SETTLE, velocity: speed });
           runOnJS(commit)(target);
         }),
     [
@@ -445,7 +461,7 @@ export function MainScreen() {
         // Geste court mais net : on va au bout. Sinon la page revient à sa place.
         const moved = progress.value - start;
         const target = Math.abs(moved) > 0.18 ? start + Math.sign(moved) : start;
-        progress.value = withSpring(target, SETTLE);
+        progress.value = spring(target, SETTLE);
         if (target !== start) commit(target);
       }
       active = false;
@@ -485,7 +501,7 @@ export function MainScreen() {
         locked = true;
         active = false;
         const target = start + Math.sign(next - start);
-        progress.value = withSpring(target, SETTLE);
+        progress.value = spring(target, SETTLE);
         commit(target);
       } else {
         progress.value = next;
@@ -519,7 +535,7 @@ export function MainScreen() {
     return (
       <View style={styles.loading}>
         <Backdrop />
-        <Text style={styles.brand}>Primeur</Text>
+        <Text style={styles.brand}>Tropicaura</Text>
         <ActivityIndicator color={C.leaf} style={{ marginTop: 18 }} />
         <Text style={styles.loadingText}>On dresse l’étal…</Text>
       </View>

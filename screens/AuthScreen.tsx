@@ -1,3 +1,4 @@
+import { TEST_TOOLS } from '../lib/config';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -206,7 +207,7 @@ export function AuthScreen() {
 
   const shareWhatsapp = () => {
     const text =
-      'Découvre Primeur : fruits et légumes du Sénégal, séchés et transformés, livrés à domicile.';
+      'Découvre Tropicaura : fruits et légumes du Sénégal, séchés et transformés, livrés à domicile.';
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => {});
   };
 
@@ -568,15 +569,15 @@ export function AuthScreen() {
 
               {step === 4 && (
                 <>
-                  <Text style={styles.section}>Recommandez Primeur</Text>
+                  <Text style={styles.section}>Recommandez Tropicaura</Text>
                   <Text style={styles.lead}>
-                    Dernière étape, facultative : faites découvrir Primeur à vos proches sur
+                    Dernière étape, facultative : faites découvrir Tropicaura à vos proches sur
                     WhatsApp — gratuit, aucun SMS.
                   </Text>
                   <Pressable
                     onPress={shareWhatsapp}
                     accessibilityRole="button"
-                    accessibilityLabel="Partager Primeur sur WhatsApp"
+                    accessibilityLabel="Partager Tropicaura sur WhatsApp"
                     style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.8 }]}
                   >
                     <Ionicons name="logo-whatsapp" size={18} color={C.onLeaf} />
@@ -623,6 +624,7 @@ export function AuthScreen() {
 
           {!!errors.form && <ErrorText style={styles.formError}>{errors.form}</ErrorText>}
 
+          {TEST_TOOLS && (
           <View style={styles.notice}>
             <Ionicons name="phone-portrait-outline" size={17} color={C.textDim} />
             <Text style={styles.noticeText}>
@@ -630,6 +632,7 @@ export function AuthScreen() {
               uniquement, sans mot de passe ni code de vérification pour l’instant.
             </Text>
           </View>
+          )}
 
           <Pressable
             onPress={() => go(signup ? 'signin' : 'signup')}

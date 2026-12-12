@@ -26,6 +26,8 @@ type ShowOptions = {
 };
 
 const Ctx = createContext<(message: string, options?: ShowOptions) => void>(() => {});
+/** Retire le message affiché (ex. en ouvrant le Panier : il ne chevauche pas son titre). */
+const HideCtx = createContext<() => void>(() => {});
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
@@ -52,13 +54,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     },
     [],
   );
+  const hide = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    setToast(null);
+  }, []);
 
   // Écran étroit : le bouton passe sous le message plutôt que de l'écraser.
   const stacked = !!toast?.action && width < 360;
 
   return (
     <Ctx.Provider value={show}>
-      {children}
+      <HideCtx.Provider value={hide}>{children}</HideCtx.Provider>
       <View style={[styles.host, { top: desktop ? DESKTOP_BAR + 18 : top + 58 }]}>
         {toast && (
           <Animated.View
@@ -120,6 +126,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useToast = () => useContext(Ctx);
+export const useHideToast = () => useContext(HideCtx);
 
 const styles = StyleSheet.create({
   host: {

@@ -15,7 +15,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 socketserver.TCPServer.allow_reuse_address = True
-httpd = socketserver.TCPServer(('127.0.0.1', 8899), Handler)
+httpd = socketserver.ThreadingTCPServer(('127.0.0.1', 8899), Handler)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
 RESULTS = []
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     page.get_by_text('Choix de connexion').first.wait_for(timeout=10000)
     page.get_by_role('radio', name=re.compile('^Numéro de téléphone')).click()
     page.get_by_role('button', name='Continuer').click()
-    page.get_by_text('Recommandez Primeur').wait_for(timeout=10000)
+    page.get_by_text('Recommandez Tropicaura').wait_for(timeout=10000)
     check('signup: progress bar step 4', page.get_by_text('Étape 4 sur 4').count() >= 1)
     page.get_by_role('button', name=re.compile('^Entrer dans l')).click()
     page.get_by_text('Tout l’étal').wait_for(timeout=30000)
@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     page.get_by_role('button', name=re.compile('^Mangue séchée')).first.click()
     page.get_by_text('Choisissez votre format').wait_for(timeout=15000)
     check('format section on mobile sheet', True)
-    check('demo chip shown', page.get_by_text('Données de démonstration').count() >= 1)
+    check('no demo text shown to clients', page.get_by_text('Données de démonstration').count() == 0)
     sachet = page.get_by_role('radio', name=re.compile('^Sachet'))
     pot = page.get_by_role('radio', name=re.compile('^Pot'))
     initial = page.get_by_role('radio', name=re.compile('^Produit initial'))
@@ -123,7 +123,7 @@ with sync_playwright() as pw:
     page.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click()
     page.wait_for_timeout(700)
     page.get_by_role('button', name='Ouvrir le panier').first.click()
-    page.get_by_text('panier', exact=True).first.wait_for(timeout=10000)
+    page.get_by_role('heading', name='MON PANIER').first.wait_for(timeout=10000)
     check('cart line shows format + unit', page.get_by_text(re.compile('Pot · 4,50')).count() >= 1
           and page.get_by_text(re.compile('4,50.*le pot')).count() >= 1)
     check('cart line total 9,00 €', page.get_by_text('9,00 €', exact=True).count() >= 1)
@@ -187,7 +187,7 @@ with sync_playwright() as pw:
     after_pot = page.evaluate("Math.max(0, ...[...document.querySelectorAll('div')].map(d => d.scrollTop))")
     check('baobab: pot choice scrolls to top', after_pot < 60, f'after={after_pot}')
     check('baobab: total 5,20 € pot', page.get_by_text('5,20 €', exact=True).count() >= 1)
-    check('baobab: contenu 200 g par pot', page.get_by_text(re.compile('Contenu : 200 g par pot')).count() >= 1)
+    check('baobab: contenu 200 g par pot', page.get_by_text(re.compile('Contenu : 200[ \u00A0]g par pot')).count() >= 1)
     page.screenshot(path='/tmp/shot-baobab-pot.png')
     # Retour au produit initial plus bas dans la fiche
     page.get_by_role('radio', name=re.compile('^Produit initial')).click()
@@ -239,8 +239,9 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(800)
     page.get_by_role('tab', name=re.compile('Profil')).click()
-    page.get_by_text('Tour de contrôle').wait_for(timeout=10000)
-    check('profile: control tower area with 4 links', page.get_by_text('Non connecté').count() == 4)
+    page.get_by_text('Vos données').wait_for(timeout=10000)
+    # Carte technique « Tour de contrôle » retirée du Profil (28/11/2026).
+    check('profile: no technical control tower card', page.get_by_text('Tour de contrôle').count() == 0 and page.get_by_text('Non connecté').count() == 0)
     page.screenshot(path='/tmp/shot-profile-control.png')
     ctx.close()
 
@@ -287,7 +288,7 @@ with sync_playwright() as pw:
     page2.wait_for_timeout(500)
     page2.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     page2.get_by_text('Offre professionnelle').wait_for(timeout=15000)
-    check('pro: baobab price to confirm', page2.get_by_text('Prix à confirmer').count() >= 1)
+    check('pro: baobab price on request', page2.get_by_text('Prix sur demande').count() >= 1)
     ctx2.close()
 
     # ─────────── Visibilité par pays + livraison Sénégal
@@ -312,22 +313,23 @@ with sync_playwright() as pw:
     page3.get_by_role('button', name=re.compile('^Entrer dans l')).click()
     page3.get_by_text('Tout l’étal').wait_for(timeout=30000)
 
-    # Pays de l'appareil (US ici) : mangue réservée au Sénégal masquée ; séchés (monde) visibles
+    # Phase de test (MVP_ALL_COUNTRIES) : tout est visible partout, même la mangue réglée pour le
+    # Sénégal seul, vue ici depuis un appareil américain.
     page3.get_by_label('Rechercher un fruit ou un légume').fill('mangue')
     page3.wait_for_timeout(600)
-    check('visibility: SN-only mangue hidden (device US)',
-          page3.get_by_role('button', name=re.compile('^Mangue Kent')).count() == 0
+    check('MVP: mangue réglée Sénégal visible aux US',
+          page3.get_by_role('button', name=re.compile('^Mangue Kent')).count() >= 1
           and page3.get_by_role('button', name=re.compile('^Mangue séchée')).count() >= 1)
     page3.get_by_label('Rechercher un fruit ou un légume').fill('piment')
     page3.wait_for_timeout(600)
     check('visibility: monde_sauf FR piment visible in US',
           page3.get_by_role('button', name=re.compile('^Piment')).count() == 1)
-    # Emballage réservé au Sénégal : invisible pour un compte américain
+    # Phase de test : l'emballage réglé pour le Sénégal est proposé aussi aux US
     page3.get_by_label('Rechercher un fruit ou un légume').fill('mangue séchée')
     page3.wait_for_timeout(500)
     page3.get_by_role('button', name=re.compile('^Mangue séchée')).first.click()
     page3.get_by_text('Choisissez votre format').wait_for(timeout=15000)
-    check('US: emballage réservé au Sénégal masqué (carton)', page3.get_by_role('radio', name=re.compile('^Carton')).count() == 0)
+    check('MVP: emballage carton proposé aux US', page3.get_by_role('radio', name=re.compile('^Carton')).count() == 1)
     check('US: sachet au prix origine (EUR)', page3.get_by_text('3,20 €', exact=True).count() >= 1)
     page3.get_by_role('button', name='Retour').first.click()
     page3.wait_for_timeout(600)
@@ -350,10 +352,14 @@ with sync_playwright() as pw:
     page3.get_by_role('button', name='Ouvrir le panier').first.click()
     page3.get_by_role('button', name=re.compile('^Commander')).click()
     page3.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
-    check('checkout: moi/proche choice', page3.get_by_role('radio', name='Valider pour moi').count() == 1
-          and page3.get_by_role('radio', name='Valider pour un proche').count() == 1)
-    page3.get_by_role('radio', name='Valider pour moi').click()
-    page3.get_by_role('button', name=re.compile('Ajouter votre adresse')).click()
+    check('checkout: pas de choix « pour moi / pour un proche » obligatoire, simple lien',
+          page3.get_by_role('radio', name='Valider pour moi').count() == 0
+          and page3.get_by_role('button', name='C’est pour un proche ?').count() == 1)
+    check('checkout: numéro de l’inscription déjà rempli, sans e-mail', page3.get_by_text('+1 202 555 0134').count() >= 1
+          and page3.get_by_label('E-mail', exact=True).count() == 0)
+    page3.wait_for_timeout(1500)
+    check('checkout: position demandée d’elle-même et enregistrée', page3.get_by_text(re.compile('Position enregistrée')).count() >= 1)
+    page3.get_by_role('button', name=re.compile('Ajouter une adresse')).click()
     page3.get_by_label('Nom du destinataire').fill('Awa Diop')
     page3.get_by_role('button', name=re.compile('Pays')).click()
     page3.get_by_label('Rechercher un pays').fill('Sénégal')
@@ -365,12 +371,7 @@ with sync_playwright() as pw:
     page3.wait_for_timeout(900)
     check('SN: livraison livreurs moto', page3.get_by_text(re.compile('livreurs \(moto\)')).count() >= 1)
     check('SN: forfait transport 6,00 €', page3.get_by_text('6,00 €').count() >= 1)
-    page3.get_by_role('button', name='Partager ma position pour le livreur').click()
-    page3.wait_for_timeout(3000)
-    check('SN: position enregistrée après accord', page3.get_by_text(re.compile('Position enregistrée')).count() >= 1)
     page3.screenshot(path='/tmp/shot-sn-checkout.png')
-    page3.get_by_label('E-mail', exact=True).fill('dakar@exemple.com')
-    page3.get_by_label('Téléphone ou WhatsApp').fill('+221 77 123 45 67')
     page3.get_by_role('button', name=re.compile('^Payer et confirmer')).click()
     page3.wait_for_timeout(2500)
     check('SN: succès avec position pour le livreur',
@@ -381,6 +382,105 @@ with sync_playwright() as pw:
     page3.wait_for_timeout(1200)
     check('SN: order tracked', page3.get_by_text('En validation').count() >= 1)
     ctx3.close()
+
+    # ─────────── Validation allégée : compte du Sénégal, sans adresse (position accordée, puis refusée)
+    def sn_checkout(granted, shot):
+        kw = dict(geolocation={'latitude': 14.6928, 'longitude': -17.4467}, permissions=['geolocation']) if granted else {}
+        cx = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, locale='fr-FR', timezone_id='Africa/Dakar', **kw)
+        pg = cx.new_page()
+        pg.goto('http://127.0.0.1:8899/')
+        pg.get_by_role('button', name='Créer mon compte').first.click(timeout=30000)
+        pg.get_by_role('radio', name=re.compile('^Particulier')).click()
+        pg.get_by_label('Votre nom').fill('Test Sans Adresse')
+        pg.get_by_label('Numéro de téléphone').fill('+221 77 555 44 33')
+        pg.get_by_role('button', name='Choisir votre pays').click()
+        pg.get_by_label('Rechercher un pays').fill('Sénégal'); pg.wait_for_timeout(300)
+        pg.get_by_role('radio', name=re.compile('^Sénégal')).first.click()
+        pg.get_by_role('button', name='Continuer').click()
+        pg.get_by_role('radio', name=re.compile('^Numéro de téléphone')).click()
+        pg.get_by_role('button', name='Continuer').click()
+        pg.get_by_role('button', name=re.compile('^Entrer dans l')).click()
+        pg.get_by_text('Tout l’étal').wait_for(timeout=30000)
+        pg.get_by_label('Rechercher un fruit ou un légume').fill('pomme'); pg.wait_for_timeout(500)
+        pg.get_by_role('button', name=re.compile('^Pomme Gala')).first.click()
+        pg.get_by_text('Dans le même rayon').wait_for(timeout=15000)
+        pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click(); pg.wait_for_timeout(500)
+        pg.get_by_role('button', name='Ouvrir le panier').first.click()
+        pg.get_by_role('button', name=re.compile('^Commander')).click()
+        pg.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
+        pg.wait_for_timeout(2500)
+        fields = pg.evaluate("() => [...document.querySelectorAll('input, textarea')].filter(e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && getComputedStyle(e).visibility !== 'hidden' }).map(e => e.getAttribute('aria-label') || e.placeholder)")
+        print('   champs visibles :', fields)
+        boxes = len(fields)
+        tag = 'accordée' if granted else 'refusée'
+        if granted:
+            check(f'sans adresse, position {tag} : aucun champ à remplir', boxes == 0, f'{boxes} champs')
+            check(f'sans adresse, position {tag} : « Position enregistrée »', pg.get_by_text(re.compile('Position enregistrée')).count() >= 1)
+        else:
+            check(f'sans adresse, position {tag} : un seul champ facultatif (repère)', boxes == 1 and pg.get_by_label('Quartier ou repère, facultatif').count() == 1, f'{boxes} champs')
+            check(f'sans adresse, position {tag} : le livreur appellera', pg.get_by_text(re.compile('le livreur vous appellera')).count() >= 1)
+            pg.get_by_label('Quartier ou repère, facultatif').fill('Derrière la pharmacie Mame Diarra')
+        check(f'sans adresse, position {tag} : livreurs moto, forfait Sénégal', pg.get_by_text(re.compile('livreurs \\(moto\\)')).count() >= 1)
+        check(f'sans adresse, position {tag} : numéro de l’inscription rempli', pg.get_by_text('+221 77 555 44 33').count() >= 1)
+        pg.screenshot(path=shot, full_page=True)
+        pg.get_by_role('button', name=re.compile('^Payer et confirmer')).click()
+        pg.wait_for_timeout(2500)
+        check(f'sans adresse, position {tag} : commande passée', pg.get_by_role('button', name='Suivre ma commande').count() == 1)
+        order = pg.evaluate("""() => { const k = Object.keys(localStorage).find(k => k.startsWith('primeur:data:v1:')); const o = JSON.parse(localStorage.getItem(k)).orders[0];
+          return { country: o.country, phone: o.phone, located: !!o.location, note: o.note, recipient: o.recipient } }""")
+        if granted:
+            check('commande : pays SN, numéro, position pour le livreur', order['country'] == 'SN' and order['phone'] == '+221 77 555 44 33' and order['located'], str(order))
+        else:
+            check('commande : repère transmis au livreur, sans position', not order['located'] and 'Repère : Derrière la pharmacie' in order['note'], str(order))
+        cx.close()
+
+    # ─────────── Panier en € et en F CFA (capture de Baba, 06/12) : le bouton ne reste jamais muet
+    cx = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, locale='fr-FR', timezone_id='Africa/Dakar',
+                             geolocation={'latitude': 14.6928, 'longitude': -17.4467}, permissions=['geolocation'])
+    pg = cx.new_page()
+    pg.goto('http://127.0.0.1:8899/')
+    pg.get_by_role('button', name='Créer mon compte').first.click(timeout=30000)
+    pg.get_by_role('radio', name=re.compile('^Particulier')).click()
+    pg.get_by_label('Votre nom').fill('Test Deux Devises')
+    pg.get_by_label('Numéro de téléphone').fill('+221 77 555 44 22')
+    pg.get_by_role('button', name='Choisir votre pays').click()
+    pg.get_by_label('Rechercher un pays').fill('Sénégal'); pg.wait_for_timeout(300)
+    pg.get_by_role('radio', name=re.compile('^Sénégal')).first.click()
+    pg.get_by_role('button', name='Continuer').click()
+    pg.get_by_role('radio', name=re.compile('^Numéro de téléphone')).click()
+    pg.get_by_role('button', name='Continuer').click()
+    pg.get_by_role('button', name=re.compile('^Entrer dans l')).click()
+    pg.get_by_text('Tout l’étal').wait_for(timeout=30000)
+    pg.get_by_label('Rechercher un fruit ou un légume').fill('pomme'); pg.wait_for_timeout(700)
+    pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).first.click(); pg.wait_for_timeout(1300)
+    # Le sachet de baobab, au prix du Sénégal (F CFA), depuis sa fiche.
+    pg.get_by_label('Rechercher un fruit ou un légume').fill('baobab'); pg.wait_for_timeout(700)
+    pg.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
+    pg.get_by_text('Choisissez votre format').wait_for(timeout=15000)
+    pg.get_by_role('radio', name=re.compile('^Sachet')).first.click(); pg.wait_for_timeout(400)
+    pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click(); pg.wait_for_timeout(1300)
+    pg.get_by_role('button', name='Retour').first.click(); pg.wait_for_timeout(800)
+    pg.get_by_role('button', name='Ouvrir le panier').first.click(); pg.wait_for_timeout(800)
+    print('   panier :', pg.evaluate("() => { const k = Object.keys(localStorage).find(k => k.startsWith('primeur:data:v1:')); return JSON.parse(localStorage.getItem(k)).cart }"))
+    pg.screenshot(path='/tmp/shot-deux-devises-panier.png')
+    pg.get_by_role('button', name=re.compile('^Commander')).click()
+    pg.get_by_role('heading', name='Votre commande').wait_for(timeout=15000); pg.wait_for_timeout(2000)
+    check('deux devises : « Que commandez-vous maintenant ? »', pg.get_by_text('Que commandez-vous maintenant ?').count() == 1)
+    check('deux devises : un choix par devise', pg.get_by_role('radio', name=re.compile('^Les produits en F CFA')).count() == 1 and pg.get_by_role('radio', name=re.compile('^Les produits en €')).count() == 1)
+    btn = pg.get_by_role('button', name=re.compile('^(Payer et confirmer|Envoyer la commande)'))
+    check('deux devises : le bouton dit ce qu’il fait (payer, ou envoyer si le transport reste à confirmer)', btn.count() == 1, btn.inner_text() if btn.count() else '')
+    pg.screenshot(path='/tmp/shot-deux-devises.png')
+    pg.get_by_role('radio', name=re.compile('^Les produits en F CFA')).click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name=re.compile('^(Payer et confirmer|Envoyer la commande)')).click(); pg.wait_for_timeout(2500)
+    check('deux devises : le bouton fait quelque chose (commande passée)', pg.get_by_role('button', name='Suivre ma commande').count() == 1)
+    state = pg.evaluate("""() => { const k = Object.keys(localStorage).find(k => k.startsWith('primeur:data:v1:')); const d = JSON.parse(localStorage.getItem(k));
+      return { order: d.orders[0].lines.map(l => l.id), currency: d.orders[0].currency, cart: Object.keys(d.cart) } }""")
+    check('deux devises : la commande ne contient que la devise choisie, le reste attend au panier',
+          state['currency'] == 'XOF' and all('pomme' not in i for i in state['order']) and any('pomme' in i for i in state['cart']), str(state))
+    cx.close()
+
+    sn_checkout(True, '/tmp/shot-sn-sans-adresse.png')
+    sn_checkout(False, '/tmp/shot-sn-position-refusee.png')
     browser.close()
 
 httpd.shutdown()
