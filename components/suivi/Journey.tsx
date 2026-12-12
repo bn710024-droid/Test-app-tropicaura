@@ -123,6 +123,9 @@ const plateOf = (stage: JStage, transport: JTransport): Plate =>
         ? 'livree'
         : 'validee';
 
+/** Partie visible du fond, en pixels du fond : haut, bas (scène recadrée sur un écran peu haut). */
+type View = { top: number; bottom: number };
+
 /** Rang sur la ligne d'étapes : 0 validée … 3 livrée ; -1 avant validation. */
 const rankOf = (stage: JStage) =>
   ({ vide: -1, attente: -1, annulee: -1, confirmee: 0, preparation: 1, pret: 1, expediee: 2, livree: 3 })[stage];
@@ -340,12 +343,13 @@ function Ring({ W, H, variant, play }: { W: number; H: number; variant: JVariant
 
 /* ───────────── Boîte (préparation) ───────────── */
 
-function PackScene({ W, H, variant, images, products, play, seed }: { W: number; H: number; variant: JVariant; images: JourneyImages; products: string[]; play: boolean; seed: number }) {
+function PackScene({ W, H, variant, images, products, play, seed, view }: { W: number; H: number; variant: JVariant; images: JourneyImages; products: string[]; play: boolean; seed: number; view: View }) {
   const b = LAYOUT[variant].box;
   // Boîte ouverte et boîte nouée : même largeur, même base (les deux images ont le même angle).
   const ow = b.w * W;
   const oh = ow * BOX_OPEN;
-  const bottom = b.bottom * H;
+  // Toujours au-dessus du fondu du bas, même quand le fond est recadré.
+  const bottom = Math.min(b.bottom * H, view.bottom - (view.bottom - view.top) * 0.1);
   const openLeft = b.x * W - ow / 2;
   const openTop = bottom - oh;
   const cw = ow;
@@ -452,14 +456,19 @@ function ClosedBox({ left, top, w, h, images, sealDelay, thudAt }: { left: numbe
 
 /* ───────────── Véhicules ───────────── */
 
-function Vehicle({ W, H, variant, transport, images, play }: { W: number; H: number; variant: JVariant; transport: JTransport; images: JourneyImages; play: boolean }) {
+function Vehicle({ W, H, variant, transport, images, play, view }: { W: number; H: number; variant: JVariant; transport: JTransport; images: JourneyImages; play: boolean; view: View }) {
+  const vh = view.bottom - view.top;
+  // Fond recadré : le véhicule reste entier, roues au-dessus du fondu, tête sous les onglets.
+  const floor = view.bottom - vh * 0.09;
+  const ceiling = view.top + vh * (variant === 'desktop' ? 0.25 : 0);
   const L = LAYOUT[variant];
   const intro = (name: string, ms: number) => (play ? anim(name, ms, 150) : undefined);
   if (transport === 'moto') {
-    const h = L.moto.h * H;
+    const motoBottom = Math.min(L.moto.bottom * H, floor);
+    const h = Math.min(L.moto.h * H, motoBottom - ceiling);
     const w = h / MOTO;
     return (
-      <div style={{ ...abs, left: L.moto.x * W - w / 2, top: L.moto.bottom * H - h, width: w, height: h, transformOrigin: '50% 100%', animation: intro('j-ride', 2400) }}>
+      <div style={{ ...abs, left: L.moto.x * W - w / 2, top: motoBottom - h, width: w, height: h, transformOrigin: '50% 100%', animation: intro('j-ride', 2400) }}>
         <div style={{ ...abs, inset: 0, animation: loop('j-idle', 420) }}>
           <img src={images.moto} alt="" draggable={false} style={{ ...abs, inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 18px 18px rgba(0,0,0,0.5))' }} />
           {/* Phare : halo froid qui respire. */}
@@ -484,7 +493,7 @@ function Vehicle({ W, H, variant, transport, images, play }: { W: number; H: num
   const w = L.ship.w * W;
   const h = w * SHIP;
   return (
-    <div style={{ ...abs, left: L.ship.x * W - w / 2, top: L.ship.bottom * H - h, width: w, height: h, animation: intro('j-sail', 3200) }}>
+    <div style={{ ...abs, left: L.ship.x * W - w / 2, top: Math.min(L.ship.bottom * H, floor) - h, width: w, height: h, animation: intro('j-sail', 3200) }}>
       <div style={{ ...abs, inset: 0, transformOrigin: '50% 90%', animation: loop('j-bob', 5200) }}>
         <img src={images.ship} alt="" draggable={false} style={{ ...abs, inset: 0, width: '100%', height: '100%' }} />
       </div>
@@ -505,6 +514,8 @@ export function Journey(p: JourneyProps) {
   // Ordinateur peu haut : on recadre le fond (plus en haut qu'en bas, la table et le sol restent).
   const H = variant === 'desktop' && p.height ? Math.round(Math.max(PH * 0.68, Math.min(full, p.height))) : full;
   const cropTop = (full - H) * 0.62;
+  // Partie du fond réellement à l'écran (pixels du fond).
+  const view: View = { top: shift * PH - off + cropTop, bottom: shift * PH - off + cropTop + H };
   const fadeTo = p.fadeTo ?? '#05070A';
   const plate = plateOf(stage, transport);
   const rank = rankOf(stage);
@@ -545,13 +556,13 @@ export function Journey(p: JourneyProps) {
         </div>
       </div>
 
-      {(stage === 'preparation' || stage === 'pret') && <PackScene W={W} H={PH} variant={variant} images={images} products={p.products} play={packing} seed={seed} />}
+      {(stage === 'preparation' || stage === 'pret') && <PackScene W={W} H={PH} variant={variant} images={images} products={p.products} play={packing} seed={seed} view={view} />}
       {stage === 'vide' && (
         <div style={{ ...abs, inset: 0, animation: anim('j-up', 800, 200) }}>
           <img src={images.boxOpen} alt="" draggable={false} style={{ ...abs, left: LAYOUT[variant].box.x * W - (LAYOUT[variant].box.w * W) / 2, top: LAYOUT[variant].box.bottom * PH - LAYOUT[variant].box.w * W * BOX_OPEN, width: LAYOUT[variant].box.w * W, height: LAYOUT[variant].box.w * W * BOX_OPEN, filter: 'brightness(0.8)' }} />
         </div>
       )}
-      {stage === 'expediee' && <Vehicle W={W} H={PH} variant={variant} transport={transport} images={images} play={p.play} />}
+      {stage === 'expediee' && <Vehicle W={W} H={PH} variant={variant} transport={transport} images={images} play={p.play} view={view} />}
       {stage === 'confirmee' && <Ring W={W} H={PH} variant={variant} play={intro} />}
       </div>
 
@@ -562,7 +573,7 @@ export function Journey(p: JourneyProps) {
           inset: 0,
           pointerEvents: 'none',
           background: desktop
-            ? 'linear-gradient(90deg, rgba(5,7,10,0.72) 0%, rgba(5,7,10,0.35) 38%, rgba(5,7,10,0) 62%), linear-gradient(180deg, rgba(5,7,10,0.5) 0%, rgba(5,7,10,0) 22%, rgba(5,7,10,0) 70%, rgba(5,7,10,0.85) 100%)'
+            ? `linear-gradient(90deg, rgba(5,7,10,0.72) 0%, rgba(5,7,10,0.35) 38%, rgba(5,7,10,0) 62%), linear-gradient(180deg, rgba(5,7,10,0.5) 0%, rgba(5,7,10,0) 22%, rgba(5,7,10,0) 66%, rgba(5,7,10,0.6) 86%, ${fadeTo} 100%)`
             : `linear-gradient(180deg, rgba(5,7,10,0.66) 0%, rgba(5,7,10,0.36) 26%, rgba(5,7,10,0) 40%, rgba(5,7,10,0) 56%, rgba(5,7,10,0.72) 74%, ${fadeTo} 100%)`,
           opacity: 0,
           animation: anim('j-fade', 900, bgDelay),
@@ -593,10 +604,15 @@ export function Journey(p: JourneyProps) {
         {!!p.overline && (
           <div style={{ fontFamily: fonts.bold, fontWeight: 800, fontSize: desktop ? 15 : 12, letterSpacing: desktop ? 1.6 : 1.2, color: 'rgba(255,255,255,0.72)', textTransform: 'uppercase' }}>{p.overline}</div>
         )}
-        <div role="heading" aria-level={2} data-step-title style={{ marginTop: desktop ? 10 : 6, fontFamily: fonts.display, fontWeight: 600, fontSize: desktop ? Math.min(68, W * 0.045) : Math.min(36, W * 0.092), lineHeight: 1.04, letterSpacing: -0.5, color: '#fff', textShadow: '0 2px 24px rgba(0,0,0,0.45)' }}>
+        <div role="heading" aria-level={2} data-step-title style={{ marginTop: desktop ? 10 : 6, fontFamily: fonts.display, fontWeight: 600, fontSize: desktop ? Math.min(68, W * 0.045, H * 0.085) : Math.min(36, W * 0.092), lineHeight: 1.04, letterSpacing: -0.5, color: '#fff', textShadow: '0 2px 24px rgba(0,0,0,0.45)' }}>
           {p.title}
         </div>
-        {!!p.sub && <div style={{ marginTop: desktop ? 14 : 10, fontFamily: fonts.sans, fontWeight: 600, fontSize: desktop ? 18 : 15, lineHeight: 1.45, color: 'rgba(255,255,255,0.86)' }}>{p.sub}</div>}
+        {/* Message de l'équipe : 2 lignes au plus sur un écran peu haut (3 sinon), le détail complet est plus bas. */}
+        {!!p.sub && (
+          <div style={{ marginTop: desktop ? 12 : 10, fontFamily: fonts.sans, fontWeight: 600, fontSize: desktop ? (H < 700 ? 16 : 18) : 15, lineHeight: 1.45, color: 'rgba(255,255,255,0.86)', ...(desktop ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: H < 700 ? 2 : 3, overflow: 'hidden' } : null) } as React.CSSProperties}>
+            {p.sub}
+          </div>
+        )}
       </div>
 
       {showRail && desktop && (
