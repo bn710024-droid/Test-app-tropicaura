@@ -110,6 +110,9 @@ const LAYOUT = {
 /** Décalage vertical d'un fond (fraction du fond) : sur « livrée », le carton de la photo passe sous la ligne d'étapes. */
 const PLATE_DY: Record<JVariant, Partial<Record<Plate, number>>> = { mobile: { livree: 0.075 }, desktop: {} };
 
+/** Hauteur (fraction du fond) qui reste en place quand le fond est agrandi : le haut de la boîte. */
+const PLATE_ANCHOR = 0.36;
+
 const plateOf = (stage: JStage, transport: JTransport): Plate =>
   stage === 'preparation' || stage === 'pret' || stage === 'vide'
     ? 'preparation'
@@ -517,7 +520,14 @@ export function Journey(p: JourneyProps) {
   // Partie du fond réellement à l'écran (pixels du fond).
   const view: View = { top: shift * PH - off + cropTop, bottom: shift * PH - off + cropTop + H };
   const fadeTo = p.fadeTo ?? '#05070A';
+  // Fondu du bas : le dernier pan de la scène devient transparent (le fond de la page continue dessous).
+  const blendFrom = Math.round(H * (variant === 'desktop' ? 0.8 : 0.84));
+  const blend = `linear-gradient(180deg, #000 0, #000 ${blendFrom}px, rgba(0,0,0,0.55) ${Math.round((blendFrom + H) / 2)}px, transparent ${H}px)`;
   const plate = plateOf(stage, transport);
+  // Fond descendu (livrée) : agrandi juste assez pour toucher le haut de l'écran, encoche comprise,
+  // autour du haut de la boîte, qui ne bouge pas.
+  const plateDy = (PLATE_DY[variant][plate] ?? 0) * PH;
+  const plateGap = Math.max(0, plateDy - view.top);
   const rank = rankOf(stage);
   const intro = p.play && stage === 'confirmee';
   const packing = p.play && stage === 'preparation';
@@ -542,11 +552,16 @@ export function Journey(p: JourneyProps) {
   }, [p.play, stage]);
 
   return (
-    <div className="j-root" style={{ position: 'relative', width: W, height: H, overflow: 'hidden', background: '#05070A', isolation: 'isolate' }}>
+    <div className="j-root" style={{ position: 'relative', width: W, height: H, overflow: 'hidden', isolation: 'isolate' }}>
+      {/* Fond (noir, image, voile) : son bas se fond en transparence dans le fond de la page, sans trait. */}
+      <div style={{ ...abs, inset: 0, pointerEvents: 'none', WebkitMaskImage: blend, maskImage: blend } as React.CSSProperties}>
+      <div style={{ ...abs, inset: 0, background: '#05070A' }} />
       {/* Cadre du fond : les objets sont placés en fraction du fond, haut masqué compris. */}
       <div style={{ ...abs, left: 0, top: -shift * PH + off - cropTop, width: W, height: PH }}>
-      <div style={{ ...abs, left: 0, right: 0, top: (PLATE_DY[variant][plate] ?? 0) * PH, bottom: -(PLATE_DY[variant][plate] ?? 0) * PH, opacity: 0, animation: anim('j-fade', intro ? 1400 : 700, bgDelay, 'ease-out') }}>
-        <div style={{ ...abs, inset: 0, animation: `${anim('j-zoom', 2600, bgDelay)}, j-drift 22000ms ease-in-out ${bgDelay + 2600}ms infinite alternate` }}>
+      <div style={{ ...abs, left: 0, right: 0, top: plateDy - plateGap, bottom: -plateDy - plateGap * (1 / PLATE_ANCHOR - 1), opacity: 0, animation: anim('j-fade', intro ? 1400 : 700, bgDelay, 'ease-out') }}>
+        {/* Zoom d'arrivée seulement : la dérive infinie du fond redessinait flou, fondu et fond à
+            chaque image (mesuré : 8 à 20 images/s au lieu de 60 sur Commandes). */}
+        <div style={{ ...abs, inset: 0, animation: anim('j-zoom', 2600, bgDelay) }}>
           <img
             src={images.plates[variant][plate]}
             alt=""
@@ -555,7 +570,11 @@ export function Journey(p: JourneyProps) {
           />
         </div>
       </div>
+      </div>
+      </div>
 
+      {/* Objets (boîte, véhicule, anneau) hors du fondu : toujours entiers. */}
+      <div style={{ ...abs, left: 0, top: -shift * PH + off - cropTop, width: W, height: PH }}>
       {(stage === 'preparation' || stage === 'pret') && <PackScene W={W} H={PH} variant={variant} images={images} products={p.products} play={packing} seed={seed} view={view} />}
       {stage === 'vide' && (
         <div style={{ ...abs, inset: 0, animation: anim('j-up', 800, 200) }}>
@@ -572,6 +591,8 @@ export function Journey(p: JourneyProps) {
           ...abs,
           inset: 0,
           pointerEvents: 'none',
+          WebkitMaskImage: blend,
+          maskImage: blend,
           background: desktop
             ? `linear-gradient(90deg, rgba(5,7,10,0.72) 0%, rgba(5,7,10,0.35) 38%, rgba(5,7,10,0) 62%), linear-gradient(180deg, rgba(5,7,10,0.5) 0%, rgba(5,7,10,0) 22%, rgba(5,7,10,0) 66%, rgba(5,7,10,0.6) 86%, ${fadeTo} 100%)`
             : `linear-gradient(180deg, rgba(5,7,10,0.66) 0%, rgba(5,7,10,0.36) 26%, rgba(5,7,10,0) 40%, rgba(5,7,10,0) 56%, rgba(5,7,10,0.72) 74%, ${fadeTo} 100%)`,

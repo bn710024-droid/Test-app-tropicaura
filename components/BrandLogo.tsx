@@ -29,10 +29,11 @@ export function BrandLogo({ width }: { width: number }) {
   }
   // Sans fichier de logo : le nom de la marque en capitales étroites, comme la barre du site.
   // Jamais de cadre vide « Logo » visible par les clients.
-  const size = Math.max(14, Math.min(26, width / 7));
+  // Taille calculée pour que le mot tienne entier dans l'emplacement (jamais « TROPICAU… »).
+  const size = Math.min(26, width / 7.4);
   return (
     <View style={[styles.slot, { width }]} accessible accessibilityRole="image" accessibilityLabel="Tropicaura">
-      <Text style={[styles.word, { fontSize: size }]} numberOfLines={1}>
+      <Text style={[styles.word, { fontSize: size, letterSpacing: size * 0.12 }]} numberOfLines={1}>
         TROPICAURA
       </Text>
     </View>
@@ -41,5 +42,5 @@ export function BrandLogo({ width }: { width: number }) {
 
 const styles = StyleSheet.create({
   slot: { height: LOGO_HEIGHT, justifyContent: 'center' },
-  word: { color: C.text, fontFamily: F.poster, letterSpacing: 2.4 },
+  word: { color: C.text, fontFamily: F.poster },
 });

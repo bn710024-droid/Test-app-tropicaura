@@ -1,3 +1,4 @@
+import { TEST_TOOLS } from '../lib/config';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -623,6 +624,7 @@ export function AuthScreen() {
 
           {!!errors.form && <ErrorText style={styles.formError}>{errors.form}</ErrorText>}
 
+          {TEST_TOOLS && (
           <View style={styles.notice}>
             <Ionicons name="phone-portrait-outline" size={17} color={C.textDim} />
             <Text style={styles.noticeText}>
@@ -630,6 +632,7 @@ export function AuthScreen() {
               uniquement, sans mot de passe ni code de vérification pour l’instant.
             </Text>
           </View>
+          )}
 
           <Pressable
             onPress={() => go(signup ? 'signin' : 'signup')}

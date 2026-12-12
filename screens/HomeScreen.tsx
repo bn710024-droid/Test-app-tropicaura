@@ -160,7 +160,7 @@ export function HomeScreen() {
   const searching = query.trim().length > 0;
 
   // En saisie, la recherche prend toute la largeur : l'emplacement du logo se replie.
-  const logoW = width < 350 ? 64 : 88;
+  const logoW = width < 350 ? 76 : width < 400 ? 100 : 112;
   const searchWide = searchFocused || searching;
   const roomy = width >= 390;
   const logoOpen = useSharedValue(1);
