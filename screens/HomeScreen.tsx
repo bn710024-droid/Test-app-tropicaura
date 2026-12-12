@@ -109,9 +109,16 @@ function SeasonCard({ product: p, onPress }: { product: Product; onPress: () => 
         <Text style={styles.seasonOrigin} numberOfLines={1}>
           {p.origin}
         </Text>
-        <Text style={styles.seasonPrice} numberOfLines={1}>
-          {priceText(p)} <Text style={styles.seasonUnit}>{unitTiny(p)}</Text>
-        </Text>
+        {/* Sans prix : « Prix à compléter » en entier, sans unité (jamais coupé en « complét… »). */}
+        {p.noPrice && (p.shownPrice ?? null) === null ? (
+          <Text style={[styles.seasonPrice, styles.seasonMissing]} numberOfLines={1}>
+            {priceText(p)}
+          </Text>
+        ) : (
+          <Text style={styles.seasonPrice} numberOfLines={1}>
+            {priceText(p)} <Text style={styles.seasonUnit}>{unitTiny(p)}</Text>
+          </Text>
+        )}
       </View>
     </PressableScale>
   );
@@ -594,6 +601,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   seasonUnit: { color: C.textFaint, fontFamily: F.medium, fontSize: 12 },
+  seasonMissing: { color: C.star, fontSize: 14 },
 
   column: { gap: GAP, paddingHorizontal: PAD, marginBottom: 2 },
 });
