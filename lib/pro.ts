@@ -91,6 +91,12 @@ export function proOffersFor(pro: ProSheetDoc, country: string | null | undefine
     .filter((x): x is NonNullable<typeof x> => !!x);
 }
 
+/** Offres d'une fiche pro sans aucun prix, dans la devise du groupe de pays (phase de test). */
+export function proOffersOnRequest(pro: ProSheetDoc, country: string | null | undefined, groups?: ProGroups) {
+  const group = proGroupOf((country ?? '').toUpperCase(), groups);
+  return pro.offers.map((o) => ({ mode: o.mode, unit: o.unit, min: o.min, step: o.step, max: o.max, currency: CURRENCY[group], EXW: null, FOB: null }));
+}
+
 /** Compte à rebours jusqu'au début de campagne (statut « Bientôt ») ; `null` : rien à afficher. */
 export function countdownOf(start: string | null, now = Date.now()) {
   if (!start) return null;

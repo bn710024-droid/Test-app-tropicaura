@@ -14,7 +14,8 @@ import type {
   Mode,
   WholesaleOffer,
 } from './schema';
-import { proOffersFor } from '../pro';
+import { proOffersFor, proOffersOnRequest } from '../pro';
+import { SHOW_ALL_PRODUCTS } from '../config';
 
 /**
  * Du catalogue (données) aux produits affichés (écrans). C'est le seul endroit qui connaît les
@@ -253,7 +254,7 @@ export function retailSpace(
     (p) =>
       p.available &&
       visibleIn(p.visibility, country) &&
-      (p.b2c === 'emballe' || (p.retail && p.retail.price !== null)),
+      (SHOW_ALL_PRODUCTS || p.b2c === 'emballe' || (p.retail && p.retail.price !== null)),
   );
   // Produit emballé : vendu uniquement par ses emballages, au prix de la zone du COMPTE du client
   // (F CFA, €, $). Seuls les emballages qui ont un prix dans cette zone, et que leur réglage de
@@ -271,7 +272,8 @@ export function retailSpace(
           unitLabel: `le ${f.noun[0]}${f.grams ? ` de ${contentsText(f.grams)}` : ''}`,
         }),
       );
-      if (packs.length === 0) return [];
+      // Aucun emballage chiffré ici : en phase de test, le produit reste visible, sans prix.
+      if (packs.length === 0) return SHOW_ALL_PRODUCTS ? [{ ...p, formats: undefined, price: 0, noPrice: true }] : [];
       const d = packs[0];
       // La carte du Marché garde la photo du produit nu ; prix = celui de l'emballage par défaut.
       return [
@@ -362,7 +364,10 @@ export function wholesaleSpace(
     // Catalogue des pros (fiche pro) : offres du groupe de pays du COMPTE, dans sa devise.
     if (p.pro) {
       const sheet = p.pro;
-      const seen = proOffersFor(sheet, accountCountry, doc.proGroups);
+      let seen = proOffersFor(sheet, accountCountry, doc.proGroups);
+      // Aucune offre pour ce groupe de pays : en phase de test, les mêmes offres sans prix
+      // (« Prix sur demande »), dans la devise du compte — jamais un prix d'un autre groupe.
+      if (seen.length === 0 && SHOW_ALL_PRODUCTS) seen = proOffersOnRequest(sheet, accountCountry, doc.proGroups);
       if (seen.length === 0) continue;
       const as: WholesaleOffer[] = seen.map((o) => ({
         mode: o.mode === 'standard' ? null : o.mode,

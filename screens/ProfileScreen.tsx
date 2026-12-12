@@ -364,13 +364,6 @@ export function ProfileScreen() {
               <Text style={styles.muted}>Supprimer ce compte de l’appareil</Text>
             </Pressable>
           )}
-          <Pressable
-            onPress={() => nav.navigate('Credits')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.center, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={styles.muted}>Crédits photo et licences</Text>
-          </Pressable>
         </View>
       </ScrollView>
       {!isPro && <AddressSheet visible={sheet} onClose={() => setSheet(false)} />}

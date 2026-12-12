@@ -1047,6 +1047,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Produit emballé : jamais de « produit initial » — on ajoute son emballage par défaut.
       const product = picked?.packed && picked.formats?.[0] ? live.current.byId[`${picked.id}:${picked.formats[0].id}`] : picked;
       if (!product) return null;
+      // Particuliers : un produit sans prix ne va jamais au panier (aucun montant inventé).
+      if (!product.pro && product.noPrice) return null;
       const lineKey = product.id;
       const qty = (live.current.data.cart[lineKey] ?? 0) > 0 ? product.step : minQty(product);
       addToCart(lineKey, qty);

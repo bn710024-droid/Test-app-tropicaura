@@ -36,6 +36,14 @@ export const TEST_TOOLS = !CONTROL_TOWER;
  */
 export const MVP_ALL_COUNTRIES = true;
 
+/**
+ * Phase de test : TOUT le catalogue est affiché, y compris les produits qui n'ont pas encore de
+ * prix (particuliers : « Prix à compléter », ajout au panier bloqué ; pros sans offre dans leur
+ * groupe de pays : « Prix sur demande »). Aucun prix n'est inventé. Même interrupteur dans la tour
+ * (`SHOW_ALL_PRODUCTS`, shared/resolve.js). Repasser à `false` : seuls les produits chiffrés.
+ */
+export const SHOW_ALL_PRODUCTS = true;
+
 /** Commandes professionnelles : quantités en kilos, par produit. */
 export const PRO_MIN_KG = 500;
 export const PRO_STEP_KG = 100;

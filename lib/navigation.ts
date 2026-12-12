@@ -8,7 +8,6 @@ export type RootStackParamList = {
   /** Professionnels : finalisation d'une demande, sans paiement. */
   Request: undefined;
   Success: { orderId?: string; requestId?: string };
-  Credits: undefined;
   /** Commandes livrées ou annulées (lignes compactes, « Recommander »). */
   History: undefined;
 };

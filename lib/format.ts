@@ -106,7 +106,9 @@ export const priceText = (p: Product) =>
     ? // Pros : un prix laissé vide dans la tour se lit « Prix sur demande ».
       p.pro && p.missing !== 'poids'
       ? 'Prix sur demande'
-      : 'Prix à confirmer'
+      : p.pro
+        ? 'Prix à confirmer'
+        : 'Prix à compléter'
     : money(p.shownPrice ?? p.price, p.currency);
 
 /** Libellé court pour les sélecteurs de quantité. */

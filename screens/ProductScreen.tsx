@@ -543,8 +543,8 @@ export function ProductScreen() {
       return;
     }
     // Format sans prix fixé : rien n'est ajouté, aucun montant n'est inventé.
-    if (!isPro && selFormat && selFormat.price === null) {
-      toast('Le prix de ce format n’est pas encore fixé : notre équipe vous le confirmera.', {
+    if (!isPro && ((selFormat && selFormat.price === null) || (!selFormat && buy.noPrice))) {
+      toast(selFormat ? 'Le prix de ce format n’est pas encore fixé : notre équipe vous le confirmera.' : 'Le prix de ce produit n’est pas encore fixé : il sera bientôt disponible.', {
         icon: 'information-circle-outline',
         tint: C.textDim,
       });

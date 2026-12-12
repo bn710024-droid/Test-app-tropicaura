@@ -71,7 +71,8 @@ export function FavoritesScreen() {
   const onAdd = useCallback(
     (id: string) => {
       // Plusieurs offres (avion, bateau) : le choix se fait sur la fiche du produit.
-      if ((byId[id]?.offers?.length ?? 0) > 1) {
+      // Particuliers, produit sans prix : la fiche l'explique ; rien n'est ajouté.
+      if ((byId[id]?.offers?.length ?? 0) > 1 || (!isPro && byId[id]?.noPrice)) {
         open(id);
         return;
       }

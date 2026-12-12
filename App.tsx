@@ -34,7 +34,6 @@ import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
 import { CheckoutScreen } from './screens/CheckoutScreen';
-import { CreditsScreen } from './screens/CreditsScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { MainScreen } from './screens/MainScreen';
 import { ProductScreen } from './screens/ProductScreen';
@@ -139,7 +138,6 @@ function stack(accountId: string) {
           component={SuccessScreen}
           options={{ animation: 'fade', gestureEnabled: false }}
         />
-        <Stack.Screen name="Credits" component={CreditsScreen} />
         <Stack.Screen name="History" component={HistoryScreen} />
       </Stack.Navigator>
     </NavigationContainer>
