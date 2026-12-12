@@ -34,12 +34,15 @@ import { FormatPicker } from '../components/FormatPicker';
 import { Glow } from '../components/Glow';
 import { HeartButton } from '../components/HeartButton';
 import { OfferPicker } from '../components/OfferPicker';
+import { WasPrice } from '../components/PromoBits';
+import { leftText, promoCovers, promoRule, promoTag, themeOf } from '../lib/promotions';
 import { PressableScale } from '../components/PressableScale';
 import { SeasonStrip } from '../components/SeasonStrip';
 import { Stepper } from '../components/Stepper';
 import { useFlight } from '../lib/flight';
 import { CATEGORY_LABEL, Product } from '../lib/data';
 import {
+  money,
   MONTHS,
   addedMessage,
   contentsText,
@@ -181,6 +184,8 @@ export function ProductScreen() {
     formats,
     setFormat,
     shelves,
+    promotions,
+    clientCurrency,
   } = useStore();
   const first = byId[params.id] ?? catalog[0];
   // L'anneau parcouru en glissant, en boucle, depuis le produit ouvert : tout le catalogue de
@@ -214,6 +219,10 @@ export function ProductScreen() {
   // emballage et ses propres règles de quantité.
   const selFormat = !isPro ? selectedFormat(p, formats) : null;
   const buy = selFormat ? byId[`${p.id}:${selFormat.id}`] ?? o : o;
+  // Offres en cours qui concernent CE produit : sa remise, les cadeaux et livraisons où il compte.
+  const offersHere = promotions.filter((x) =>
+    x.kind === 'remise' ? p.promo?.id === x.id : !p.noPrice && promoCovers(x, { id: p.id, category: p.category }) && (!p.promo || x.includePromos),
+  );
   const inCart = cart[buy.id] ?? 0;
   // Première mise au panier : la quantité minimale configurée. Ensuite : un palier de plus.
   // Changer de sélection repart du minimum : les règles ne sont pas les mêmes.
@@ -799,12 +808,28 @@ export function ProductScreen() {
                 </Text>
                 <View style={styles.priceRow}>
                   <Text style={styles.price}>{priceText(buy)}</Text>
+                  <WasPrice product={buy} style={styles.was} />
                   <Text style={styles.priceUnit}>
                     {buy.noPrice && (buy.shownPrice ?? null) === null ? '' : unitShort(buy)}
                     {buy.mode ? ` · ${buy.mode}` : ''}
                   </Text>
                   {!isPro && p.reviews > 0 && <Text style={styles.reviews}>{p.reviews} avis</Text>}
                 </View>
+                {/* Offres en cours sur ce produit : chacune ouvre sa page. */}
+                {offersHere.map((promo) => (
+                  <Pressable key={promo.id} onPress={() => nav.navigate('Promo', { id: promo.id })} accessibilityRole="button" accessibilityLabel={`Offre ${promo.name}`} style={({ pressed }) => [styles.offer, { borderColor: `${themeOf(promo.theme).accent}55` }, pressed && { opacity: 0.75 }]}>
+                    <View style={[styles.offerTag, { backgroundColor: themeOf(promo.theme).accent }]}>
+                      <Text style={styles.offerTagText}>{promoTag(promo)}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.offerName} numberOfLines={1}>{promo.name}</Text>
+                      <Text style={styles.offerRule} numberOfLines={2}>
+                        {promo.kind === 'remise' ? `Encore ${leftText(promo.endsAt)}` : promoRule(promo, clientCurrency, money)}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={17} color={C.textDim} />
+                  </Pressable>
+                ))}
                 {selFormat?.grams ? (
                   <Text style={styles.contents}>
                     Contenu : {contentsText(selFormat.grams)} par {selFormat.noun[0]} · contenu total{' '}
@@ -1079,6 +1104,12 @@ const styles = StyleSheet.create({
   variety: { marginTop: 4, color: C.textDim, fontFamily: F.semi, fontSize: 15, lineHeight: 21 },
   priceRow: { marginTop: 14, flexDirection: 'row', alignItems: 'baseline', gap: 7 },
   price: { color: C.text, fontFamily: F.heavy, fontSize: 24, fontVariant: ['tabular-nums'] },
+  was: { fontSize: 15, lineHeight: 20 },
+  offer: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 12, borderRadius: R.md, borderWidth: 1, backgroundColor: C.surface },
+  offerTag: { minWidth: 62, minHeight: 34, paddingHorizontal: 9, borderRadius: 12, alignItems: 'center', justifyContent: 'center', maxWidth: 96 },
+  offerTagText: { color: C.onLeaf, fontFamily: F.poster, fontSize: 17, lineHeight: 18, textAlign: 'center' },
+  offerName: { color: C.text, fontFamily: F.bold, fontSize: 14, lineHeight: 18 },
+  offerRule: { marginTop: 1, color: C.textDim, fontFamily: F.medium, fontSize: 12.5, lineHeight: 17 },
   priceUnit: { flex: 1, color: C.textDim, fontFamily: F.medium, fontSize: 14 },
   reviews: { color: C.textFaint, fontFamily: F.semi, fontSize: 13 },
 

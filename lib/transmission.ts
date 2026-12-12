@@ -98,6 +98,7 @@ export type OrderLineInfo = { unit: 'kg' | 'unit'; noun: [string, string] };
 export function buildOrderPayload(
   order: Order,
   account: Account | undefined,
+  priceCountry: string | null,
   infoOf: (lineId: string) => OrderLineInfo | undefined,
 ) {
   return {
@@ -120,6 +121,12 @@ export function buildOrderPayload(
       };
     }),
     transportCost: order.transportCost,
+    // Ce que les promotions ont donné : la tour refait le calcul et signale tout écart.
+    accountCountry: account?.country || null,
+    priceCountry,
+    transportOffered: order.transportOffered ?? 0,
+    gifts: (order.gifts ?? []).map((g) => g.promoId),
+    promotions: order.promotions ?? [],
     payment: order.payment,
     note: order.note,
     address: order.address,

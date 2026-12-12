@@ -32,6 +32,8 @@ import {
 import { countryName, isCountry, transportZone, type TransportFees } from './countries';
 import { PAYMENTS } from './data';
 import type { Campaign, Product } from './data';
+import { promoGains, type Promo, type PromoProgress } from './promotions';
+import { discounted, progressOf, relevantPromos, usePromoClock } from './promos';
 import { coordsIfAllowed, deviceCountry } from './locate';
 import {
   contentsText,
@@ -148,6 +150,8 @@ export type OrderLine = {
   price: number;
   /** Emballage choisi au moment de la commande (« Sachet », « Pot »). */
   format?: string;
+  /** Prix normal, si une promotion l'a baissé au moment de la commande. */
+  was?: number;
   /** Quantité en clair, figée à la commande : « 2 pots (10 kg) », « 500 g ». */
   qtyText?: string;
   // ── Demandes professionnelles : ce qui a été demandé, figé au moment de l'envoi.
@@ -187,6 +191,11 @@ export type Order = {
   /** Vrai : nous expédions. Faux : le client organise lui-même son transport. */
   transport: boolean;
   transportCost: number;
+  /** Transport offert par une promotion : ce qu'il aurait coûté (`transportCost` vaut alors 0). */
+  transportOffered?: number;
+  /** Cadeaux gagnés, et promotions appliquées (vérifiés par la tour à la réception). */
+  gifts?: { promoId: string; name: string; qty: number }[];
+  promotions?: string[];
   total: number;
   recipient: string;
   address: string;
@@ -568,6 +577,10 @@ type Store = Persisted & {
   delivery: { gp: { country: string; options: ('domicile' | 'aéroport')[] }[] };
   /** Annonces publiées par la base de contrôle (le filtrage par diffusion est à l'affichage). */
   campaigns: Campaign[];
+  /** Promotions en cours qui concernent ce client (pays, devise) ; toujours vide pour un pro. */
+  promotions: Promo[];
+  /** Avancement du panier vers un cadeau ou la livraison offerte. */
+  promoProgress: (o?: { destination?: string | null; currency?: string; lineIds?: string[] }) => PromoProgress[];
   /** Rayons de l'accueil : publiés par la tour (nom, ordre, image), sinon ceux de l'application. */
   shelves: Shelf[];
   /**
@@ -783,8 +796,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ),
     [cat.doc, accountType, activity, accountCountry, data.incoterm, clientCountry],
   );
-  const catalog = space.catalog;
-  const byId = space.byId;
+  // Promotions : prix remisés appliqués ici, une fois pour toutes ; le panier, les totaux et la
+  // commande les reprennent sans rien recalculer.
+  const livePromos = useMemo(() => (isPro ? [] : (cat.doc.promotions ?? [])), [isPro, cat.doc]);
+  const promoNow = usePromoClock(livePromos);
+  const promoCountry = accountCountry || null;
+  const { catalog, byId } = useMemo(() => discounted(space, livePromos, promoCountry, promoNow), [space, livePromos, promoCountry, promoNow]);
+  const promotions = useMemo(
+    () => relevantPromos(livePromos, catalog, promoCountry, clientCurrency).filter((p) => Date.parse(p.endsAt) > promoNow && !(Date.parse(p.startsAt ?? '') > promoNow)),
+    [livePromos, catalog, promoCountry, clientCurrency, promoNow],
+  );
   const baseById = useMemo(() => allProducts(cat.doc), [cat.doc]);
   // Photos envoyées depuis la tour (nouveaux produits) : chargées d'avance, pour que la carte, la
   // chute dans le panier et l'envol vers la fiche les montrent aussitôt, comme les photos embarquées.
@@ -815,8 +836,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Valeurs courantes, pour les actions qui ne doivent pas être recréées à chaque rendu.
-  const live = useRef({ auth, data, byId, account, isPro, transportFees });
-  live.current = { auth, data, byId, account, isPro, transportFees };
+  const live = useRef({ auth, data, byId, account, isPro, transportFees, livePromos });
+  live.current = { auth, data, byId, account, isPro, transportFees, livePromos };
 
   const setData = useCallback((fn: (d: Persisted) => Persisted) => {
     setBox((b) => (b ? { ...b, data: fn(b.data) } : b));
@@ -1096,6 +1117,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [data.cart, byId]);
 
+  const promoProgress = useCallback<Store['promoProgress']>(
+    ({ destination, currency = clientCurrency, lineIds } = {}) =>
+      progressOf(livePromos, lineIds ? totals.cartLines.filter((l) => lineIds.includes(l.id)) : totals.cartLines, byId, { country: promoCountry, destination, currency }),
+    [livePromos, totals, byId, promoCountry, clientCurrency],
+  );
+
   // ───── Panier en cours, envoyé à la tour (lib/cartSync.ts) pour que l'équipe puisse aider.
   const cartPayload = useMemo(() => {
     if (!account || !account.secret) return null;
@@ -1142,6 +1169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             price: p.noPrice ? 0 : p.price,
             name: p.name,
             ...(p.formatLabel ? { format: p.formatLabel } : null),
+            ...(p.was !== undefined ? { was: p.was } : null),
             qtyText:
               qtyLabel(p, qty) + (p.formatGrams ? ` (${contentsText(p.formatGrams * qty)})` : ''),
           };
@@ -1164,7 +1192,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const sendOrder = useCallback(
     (order: Order) => {
       const products = live.current.byId;
-      const payload = buildOrderPayload(order, live.current.account ?? undefined, (id) => {
+      const payload = buildOrderPayload(order, live.current.account ?? undefined, clientCountryRef.current, (id) => {
         const p = products[id];
         return p ? { unit: p.unit === 'kg' ? 'kg' : 'unit', noun: p.noun } : undefined;
       });
@@ -1204,7 +1232,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Pas d'adresse : la position et le numéro suffisent ; le pays est celui du compte.
       const country = adr?.country ?? fallbackCountry ?? live.current.account?.country ?? '';
       const zone = country ? transportZone(country, live.current.transportFees, currency) : null;
-      const transportCost = transport && zone && zone.fee !== null ? zone.fee : 0;
+      const fee = transport && zone && zone.fee !== null ? zone.fee : 0;
+      const gains = promoGains(progressOf(live.current.livePromos, lines, live.current.byId, { country: live.current.account?.country || null, destination: country, currency }));
+      // Livraison offerte : rien à payer ; la tour refait ce calcul à la réception.
+      const offered = gains.shipping ? fee : 0;
+      const transportCost = round2(fee - offered);
+      const used = [...new Set([...lines.map((l) => live.current.byId[l.id]?.promo?.id), ...gains.gifts.map((g) => g.promoId), offered > 0 ? gains.shipping?.id : undefined])].filter((x): x is string => !!x);
       const now = Date.now();
       const order: Order = {
         id: now.toString(36),
@@ -1215,6 +1248,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         currency,
         transport,
         transportCost,
+        ...(offered > 0 ? { transportOffered: offered } : null),
+        ...(gains.gifts.length > 0 ? { gifts: gains.gifts.map((g) => ({ promoId: g.promoId, name: g.label ? `${g.name} · ${g.label}` : g.name, qty: g.qty })) } : null),
+        ...(used.length > 0 ? { promotions: used } : null),
         total: round2(subtotal + transportCost),
         recipient: adr?.name ?? live.current.account?.name ?? '',
         address: adr ? formatAddress(adr) : '',
@@ -1512,6 +1548,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clientCountry,
       delivery: cat.doc.delivery,
       campaigns,
+      promotions,
+      promoProgress,
       shelves,
       payments,
       transportFees,
@@ -1562,6 +1600,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cat,
       clientCountry,
       campaigns,
+      promotions,
+      promoProgress,
       shelves,
       payments,
       transportFees,

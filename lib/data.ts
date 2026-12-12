@@ -59,6 +59,8 @@ export type ProductFormat = {
   grams: number | null;
   /** Prix global d'un emballage en euros ; nul tant qu'il n'est pas fixé. */
   price: number | null;
+  /** Prix normal, quand une promotion a baissé `price`. */
+  was?: number;
   /** Nom de l'unité au singulier et au pluriel : ['sachet', 'sachets']. */
   noun: [string, string];
   /** Description propre à cet emballage, affichée en haut de fiche quand il est choisi. */
@@ -100,6 +102,9 @@ export type Product = {
   category: CategoryId;
   origin: string;
   price: number;
+  /** Promotion en cours : `price` est le prix remisé, `was` le prix normal (affiché barré). */
+  was?: number;
+  promo?: import('./promotions').Promo;
   /** 'kg' : vendu au poids par paliers de `step` kg. 'unit' : vendu à l'unité. */
   unit: 'kg' | 'unit';
   unitLabel: string;

@@ -12,6 +12,7 @@ import { RoundButton } from '../components/Buttons';
 import { EmptyState } from '../components/EmptyState';
 import { Glow } from '../components/Glow';
 import { DesktopHero } from '../components/DesktopHero';
+import { WasPrice } from '../components/PromoBits';
 import { PageScene } from '../components/PageScene';
 import { SHELF_MEDALS } from '../lib/shelfMedals';
 import { HomeHero } from '../components/HomeHero';
@@ -123,7 +124,7 @@ function SeasonCard({ product: p, onPress }: { product: Product; onPress: () => 
           </Text>
         ) : (
           <Text style={styles.seasonPrice} numberOfLines={1}>
-            {priceText(p)} <Text style={styles.seasonUnit}>{unitTiny(p)}</Text>
+            {priceText(p)} <Text style={styles.seasonUnit}>{unitTiny(p)}</Text> <WasPrice product={p} />
           </Text>
         )}
       </View>
@@ -147,6 +148,8 @@ export function HomeScreen() {
     rules,
     usesModes,
     campaigns,
+    promotions,
+    clientCurrency,
     shelves,
     setTab,
   } = useStore();
@@ -187,9 +190,15 @@ export function HomeScreen() {
   // Seuls les rayons qui ont des produits dans cet espace sont proposés.
   const filters = useMemo(
     () =>
-      shelves.filter(
+      [
+        ...shelves.slice(0, 1),
+        // Rayon « En promo » : tant qu'un produit est remisé, jamais vide.
+        ...(catalog.some((p) => p.promo) ? [{ id: 'promos', label: 'En promo', pro: false }] : []),
+        ...shelves.slice(1),
+      ].filter(
         (f) =>
           f.id === 'tout' ||
+          f.id === 'promos' ||
           (f.id === 'saison'
             ? catalog.some((p) => isInSeason(p))
             : // Pas de familles de produits dans l'espace professionnel.
@@ -202,7 +211,8 @@ export function HomeScreen() {
     const q = normalize(query);
     return stall.filter((p) => {
       if (filter === 'saison' && !isInSeason(p)) return false;
-      if (filter !== 'tout' && filter !== 'saison' && p.category !== filter) return false;
+      if (filter === 'promos' && !p.promo) return false;
+      if (filter !== 'tout' && filter !== 'saison' && filter !== 'promos' && p.category !== filter) return false;
       if (!q) return true;
       return normalize(`${p.name} ${p.variety} ${p.origin}`).includes(q);
     });
@@ -214,6 +224,11 @@ export function HomeScreen() {
     return !!q && !catalog.some((p) => normalize(`${p.name} ${p.variety} ${p.origin}`).includes(q));
   }, [catalog, query]);
 
+  // Dernière promotion finie : son rayon n'existe plus, on revient à tout l'étal.
+  useEffect(() => {
+    if (filter === 'promos' && !catalog.some((p) => p.promo)) setFilter('tout');
+  }, [filter, catalog]);
+  const posters = useMemo(() => promotions.filter((p) => p.banner), [promotions]);
   const seasonal = useMemo(() => catalog.filter((p) => isInSeason(p) && !isAllYear(p)), [catalog]);
 
   // Annonces diffusées à la date courante : les éteintes ou périmées ne s'affichent pas.
@@ -259,7 +274,7 @@ export function HomeScreen() {
     [addStep, byId, open, isPro, toast, setTab, drop],
   );
 
-  const activeFilter = shelves.find((f) => f.id === filter) ?? shelves[0];
+  const activeFilter = filters.find((f) => f.id === filter) ?? shelves[0];
   const sectionTitle = searching
     ? 'Résultats'
     : filter === 'tout'
@@ -391,13 +406,16 @@ export function HomeScreen() {
 
           {/* Bandeau d'annonces : piloté par la base de contrôle (état + période de
               diffusion). Rien d'actif : aucun bandeau. */}
-          {!searching && liveCampaigns.length > 0 && (
+          {!searching && liveCampaigns.length + posters.length > 0 && (
             <KeepsOwnSwipes style={styles.hero}>
               <HomeHero
                 width={width - PAD * 2}
                 onOpen={open}
                 campaigns={liveCampaigns}
                 products={byId}
+                promos={posters}
+                currency={clientCurrency}
+                onPromo={(id) => nav.navigate('Promo', { id })}
               />
             </KeepsOwnSwipes>
           )}

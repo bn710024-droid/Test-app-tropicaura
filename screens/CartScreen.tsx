@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { PromoProgressRow, WasPrice } from '../components/PromoBits';
 import { PrimaryButton } from '../components/Buttons';
 import { EmptyState } from '../components/EmptyState';
 import { PAGE_SCROLL } from '../components/PageSwipe';
@@ -39,7 +40,8 @@ export function CartScreen() {
     if (openTab === 'cart') hideToast();
   }, [openTab, hideToast]);
   const nav = useNavigation<Nav>();
-  const { cartLines, totalsByCurrency, byId, setQty, setTab } = useStore();
+  const { cartLines, totalsByCurrency, byId, setQty, setTab, promoProgress, clientCurrency } = useStore();
+  const progress = cartLines.length > 0 ? promoProgress() : [];
   const toast = useToast();
   const { bottom, width } = useFrame();
   // Écran étroit : l'unité figure déjà sous le nom (« 0,60 € la pièce »), on ne la répète pas.
@@ -75,11 +77,6 @@ export function CartScreen() {
                 : undefined
             }
           />
-          {!!TEAM_ENDPOINT && (
-            <Text style={[styles.sumNote, { paddingHorizontal: PAD }]}>
-              Votre panier est visible par notre équipe, pour vous aider à finaliser votre commande.
-            </Text>
-          )}
         </View>
       }
       renderItem={({ item, index }) => {
@@ -122,7 +119,7 @@ export function CartScreen() {
                   </Text>
                   <Text style={styles.meta} numberOfLines={1}>
                     {p.formatLabel ? `${p.formatLabel} · ` : ''}
-                    {priceText(p)} {unitTiny(p)}
+                    {priceText(p)} {unitTiny(p)} <WasPrice product={p} />
                   </Text>
                 </View>
                 <BumpText value={lineTotalText(p, item.qty)} style={styles.lineTotal}>
@@ -153,6 +150,13 @@ export function CartScreen() {
       ListFooterComponent={
         cartLines.length > 0 ? (
           <View style={styles.footer}>
+            {progress.length > 0 && (
+              <View style={styles.offers}>
+                {progress.map((x) => (
+                  <PromoProgressRow key={x.promo.id} x={x} currency={clientCurrency} />
+                ))}
+              </View>
+            )}
             <View style={styles.summary}>
               {/* Un sous-total par devise : jamais de somme entre devises différentes. */}
               {totalsByCurrency.map((t) => (
@@ -167,6 +171,7 @@ export function CartScreen() {
               ))}
               <Text style={styles.sumNote}>
                 Avec ou sans transport : vous choisissez à l’étape suivante.
+                {TEAM_ENDPOINT ? ' Votre panier est visible par notre équipe, pour vous aider à finaliser votre commande.' : ''}
               </Text>
             </View>
             <PrimaryButton
@@ -225,6 +230,7 @@ const styles = StyleSheet.create({
   qtyNoun: { flexShrink: 1, color: C.textDim, fontFamily: F.semi, fontSize: 13 },
 
   footer: { paddingHorizontal: PAD, marginTop: 8 },
+  offers: { gap: 10, marginBottom: 12 },
   summary: {
     padding: 18,
     borderRadius: R.lg,

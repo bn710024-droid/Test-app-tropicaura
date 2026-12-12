@@ -1,3 +1,5 @@
+import type { Promo } from '../promotions';
+import { parsePromo } from '../promos';
 import { parsePro, parseProGroups, type ProGroups, type ProSheetDoc } from '../pro';
 
 /**
@@ -261,6 +263,8 @@ export type CatalogDocument = {
   products: CatalogProduct[];
   /** Annonces de l'accueil, publiées par l'équipe ; vide : aucun bandeau. */
   campaigns: CatalogCampaign[];
+  /** Promotions en cours des particuliers (remises, cadeaux, livraison offerte), publiées par la tour. */
+  promotions?: Promo[];
   /** Livraison GP : pays et modalités réellement convenus ; vide : rien de configuré. */
   delivery: DeliveryConfig;
   /** Rayons publiés (schema 2) ; absents : rayons de l'application (`lib/data.ts`). */
@@ -657,6 +661,7 @@ export function parseCatalog(raw: unknown): CatalogDocument | null {
     campaigns: (Array.isArray(d.campaigns) ? d.campaigns : [])
       .map(parseCampaign)
       .filter((c): c is CatalogCampaign => !!c),
+    promotions: (Array.isArray(d.promotions) ? d.promotions : []).map(parsePromo).filter((p): p is Promo => !!p),
     delivery: parseDelivery(d.delivery),
     ...(categories ? { categories } : null),
     ...(filters ? { filters } : null),

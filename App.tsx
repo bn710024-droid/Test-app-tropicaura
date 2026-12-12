@@ -34,6 +34,7 @@ import { Curtain } from './components/Curtain';
 import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
+import { PromoScreen } from './screens/PromoScreen';
 import { CheckoutScreen } from './screens/CheckoutScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { MainScreen } from './screens/MainScreen';
@@ -143,6 +144,7 @@ function stack(accountId: string, onNav: () => void) {
           // Ouverte depuis une carte, la fiche apparaît en fondu : sa photo arrive de la carte.
           options={({ route }) => ({ animation: route.params.fly ? 'fade' : 'slide_from_right' })}
         />
+        <Stack.Screen name="Promo" component={PromoScreen} />
         <Stack.Screen name="Checkout" component={CheckoutCurtain} options={CURTAIN_OPTIONS} />
         <Stack.Screen name="Request" component={RequestCurtain} options={CURTAIN_OPTIONS} />
         <Stack.Screen

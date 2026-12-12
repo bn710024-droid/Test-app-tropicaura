@@ -153,6 +153,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
                   </Text>
                 ) : (
                   <Text style={styles.price} numberOfLines={1}>
+                    {f.was !== undefined && <Text style={styles.was}>{money(f.was, f.currency)} </Text>}
                     {money(f.price, f.currency)}
                     <Text style={styles.per}>
                       {f.grams ? ` /\u00A0${contentsText(f.grams)}` : ` / ${f.noun[0]}`}
@@ -227,6 +228,7 @@ const styles = StyleSheet.create({
   texts: { flex: 1, minWidth: 0 },
   label: { color: C.text, fontFamily: F.bold, fontSize: 15, lineHeight: 20 },
   detail: { marginTop: 1, color: C.textDim, fontFamily: F.medium, fontSize: 12.5, lineHeight: 17 },
+  was: { color: C.textFaint, fontFamily: F.semi, fontSize: 12, textDecorationLine: 'line-through' },
   price: {
     marginTop: 6,
     color: C.text,

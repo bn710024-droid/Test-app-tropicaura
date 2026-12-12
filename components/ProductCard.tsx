@@ -11,6 +11,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Glow } from './Glow';
+import { PromoBadge, WasPrice } from './PromoBits';
 import { HeartButton } from './HeartButton';
 import { MODE_ICON } from './OfferPicker';
 import { useFlight } from '../lib/flight';
@@ -126,6 +127,7 @@ function ProductCardBase({
               </View>
               <View style={[styles.bottom, narrow && styles.bottomNarrow]}>
                 <View style={{ pointerEvents: 'none', flexShrink: 1 }}>
+                  <WasPrice product={p} />
                   <Text
                     style={[styles.price, missing && styles.priceMissing]}
                     numberOfLines={missing ? 2 : 1}
@@ -170,6 +172,7 @@ function ProductCardBase({
               contentFit="contain"
               accessible={false}
             />
+            <PromoBadge product={p} />
           </Animated.View>
         </Pressable>
 

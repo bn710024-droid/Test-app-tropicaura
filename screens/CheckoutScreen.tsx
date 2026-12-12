@@ -17,6 +17,7 @@ import { euro, formatAddress, money, round2 } from '../lib/format';
 import { isPhone } from '../lib/identity';
 import { LocateError, locateCoords } from '../lib/locate';
 import type { Nav } from '../lib/navigation';
+import { promoGains } from '../lib/promotions';
 import { OrderLocation, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
@@ -98,6 +99,7 @@ export function CheckoutScreen() {
     transportFees,
     clientCurrency,
     byId,
+    promoProgress,
   } = useStore();
   const { top, bottom } = useFrame();
   const [transport, setTransport] = useState(true);
@@ -154,7 +156,13 @@ export function CheckoutScreen() {
   // Aucun montant réglé dans cette devise : tarif à confirmer, paiement en attente de l'équipe.
   const feeUnknown = transport && !!country && fee === null;
   const destination = country ? countryName(country) : '';
-  const transportCost = transport ? (fee ?? 0) : 0;
+  // Cadeaux et livraison offerte, d'après ce qui est commandé et le pays de livraison.
+  const gains = promoGains(promoProgress({ destination: country || null, currency: singleCur ?? clientCurrency, lineIds: groupIds }));
+  const shipFree = transport && !!gains.shipping && !!fee;
+  const transportCost = transport && !shipFree ? (fee ?? 0) : 0;
+  const saved = round2(
+    cartLines.filter((l) => !groupIds || groupIds.includes(l.id)).reduce((s, l) => s + (byId[l.id]?.was !== undefined ? (byId[l.id].was! - byId[l.id].price) * l.qty : 0), 0),
+  );
   // Un forfait d'une autre devise que le panier n'est jamais additionné : total à confirmer.
   const mixed = singleCur === null || feeUnknown || (transportCost > 0 && feeCurrency !== singleCur);
   const goods = totalsByCurrency.find((t) => t.currency === singleCur)?.amount ?? (singleCur === 'EUR' ? subtotal : 0);
@@ -574,11 +582,20 @@ export function CheckoutScreen() {
                 <Text style={styles.sumLabel} numberOfLines={1}>
                   Transport{destination ? ` · ${destination}` : ''}
                 </Text>
-                <Text style={[styles.sumValue, fee == null && styles.sumMuted]}>
-                  {fee == null ? (country ? 'À confirmer' : 'Selon le pays') : money(fee, feeCurrency)}
+                {shipFree && <Text style={styles.sumWas}>{money(fee ?? 0, feeCurrency)}</Text>}
+                <Text style={[styles.sumValue, fee == null && styles.sumMuted, shipFree && styles.sumFree]}>
+                  {fee == null ? (country ? 'À confirmer' : 'Selon le pays') : shipFree ? 'Offert' : money(fee, feeCurrency)}
                 </Text>
               </Animated.View>
             )}
+            {gains.gifts.map((g) => (
+              <View key={g.promoId} style={styles.sumRow}>
+                <Text style={styles.sumLabel} numberOfLines={2}>
+                  Cadeau · {g.qty > 1 ? `${g.qty} × ` : ''}{g.name}{g.label ? ` (${g.label})` : ''}
+                </Text>
+                <Text style={[styles.sumValue, styles.sumFree]}>Offert</Text>
+              </View>
+            ))}
             <View style={styles.divider} />
             <View style={styles.sumRow}>
               <Text style={styles.totalLabel}>
@@ -588,6 +605,7 @@ export function CheckoutScreen() {
                 {totalText}
               </BumpText>
             </View>
+            {saved > 0 && !mixed && <Text style={[styles.sumNote, styles.sumFree]}>Vous économisez {money(saved + (shipFree ? (fee ?? 0) : 0), singleCur ?? undefined)} avec les offres en cours.</Text>}
             {mixed && (
               <Text style={styles.sumNote}>
                 Le transport{destination ? ` vers ${destination}` : ''} n’a pas encore de tarif dans cette devise : notre équipe vous
@@ -818,6 +836,8 @@ const styles = StyleSheet.create({
   sumLabel: { flexShrink: 1, color: C.textDim, fontFamily: F.semi, fontSize: 15 },
   sumValue: { color: C.text, fontFamily: F.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
   sumMuted: { color: C.textDim },
+  sumWas: { marginLeft: 'auto', marginRight: 8, color: C.textFaint, fontFamily: F.semi, fontSize: 14, textDecorationLine: 'line-through' },
+  sumFree: { color: C.leaf },
   divider: { height: 1, backgroundColor: C.line, marginVertical: 2 },
   totalLabel: { color: C.text, fontFamily: F.display, fontSize: 20 },
   totalValue: { color: C.text, fontFamily: F.heavy, fontSize: 24, fontVariant: ['tabular-nums'] },

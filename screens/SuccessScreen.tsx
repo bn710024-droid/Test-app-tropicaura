@@ -213,9 +213,10 @@ export function SuccessScreen() {
                   order.transport
                     ? [
                         `Transport${order.country ? ` · ${countryName(order.country)}` : ''}`,
-                        money(order.transportCost, order.currency),
+                        order.transportOffered ? 'Offert' : money(order.transportCost, order.currency),
                       ]
                     : ['Transport', 'Organisé par vos soins'],
+                  ...(order.gifts ?? []).map((g): [string, string] => [`Cadeau · ${g.qty > 1 ? `${g.qty} × ` : ''}${g.name}`, 'Offert']),
                   [order.transport ? 'Total' : 'Total sans transport', money(order.total, order.currency)],
                 ]
               : request

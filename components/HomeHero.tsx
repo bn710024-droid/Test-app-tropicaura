@@ -18,6 +18,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Glow } from './Glow';
 import { PressableScale } from './PressableScale';
+import { PromoSlide } from './PromoSlide';
+import { promoCovers, type Promo } from '../lib/promotions';
 import { CAMPAIGNS, PRODUCT_BY_ID, Campaign, Photo, Product } from '../lib/data';
 import { campaignActive, fromMonth, isInSeason, nextSeasonStart } from '../lib/format';
 import { ratioOf } from '../lib/ratios';
@@ -27,7 +29,7 @@ import { tick } from '../lib/haptics';
 const LEAF_SOFT = require('../assets/decor/leaf-soft.webp');
 const LEAF_BLUR = require('../assets/decor/leaf-blur.webp');
 
-const HEIGHT = 256;
+const HEIGHT = 270;
 const AUTO_MS = 6000;
 
 type Slide = {
@@ -44,6 +46,8 @@ type Slide = {
   back?: Product;
   /** Image de fond plein cadre de l'annonce, si elle est fournie. */
   photo?: Photo;
+  /** Affiche d'une promotion : elle passe avant les annonces. */
+  promo?: Promo;
 };
 
 /**
@@ -235,7 +239,7 @@ function SlideView({
           <Text style={styles.accent}>{accentPre}</Text>
           <Text style={styles.accentGold}>{accentWord}</Text>
         </Text>
-        <Text style={[styles.body, { maxWidth: Math.max(width * 0.47, 150) }]} numberOfLines={2}>
+        <Text style={[styles.body, { maxWidth: Math.max(width * 0.52, 160) }]} numberOfLines={3}>
           {slide.body}
         </Text>
         <PressableScale
@@ -298,19 +302,35 @@ function Dot({
   );
 }
 
-/** Bandeau d'accueil : annonce les campagnes de produits, à venir ou en cours. */
+const NO_PROMOS: Promo[] = [];
+
+/** Bandeau d'accueil : les promotions, puis les campagnes de produits, à venir ou en cours. */
 export function HomeHero({
   width,
   onOpen,
   campaigns,
   products,
+  promos = NO_PROMOS,
+  currency = 'EUR',
+  onPromo,
 }: {
   width: number;
   onOpen: (id: string) => void;
   campaigns?: Campaign[];
   products?: Record<string, Product>;
+  promos?: Promo[];
+  currency?: string;
+  onPromo?: (id: string) => void;
 }) {
-  const slides = useMemo(() => buildSlides(campaigns, products), [campaigns, products]);
+  const slides = useMemo(
+    () => [
+      ...promos.map((promo): Slide => ({ key: `promo-${promo.id}`, id: null, link: 'button', kicker: '', title: '', accent: '', body: '', cta: '', promo })),
+      ...buildSlides(campaigns, products),
+    ],
+    [campaigns, products, promos],
+  );
+  /** Produit vedette d'une remise : le premier produit remisé qui a un prix. */
+  const starOf = (promo: Promo) => Object.values(products ?? PRODUCT_BY_ID).find((p) => !p.noPrice && (promo.kind === 'remise' ? p.promo?.id === promo.id : promoCovers(promo, { id: p.id.split(':')[0], category: p.category })));
   const ref = useRef<ScrollView>(null);
   const scrollX = useSharedValue(0);
   const float = useSharedValue(0.5);
@@ -328,7 +348,7 @@ export function HomeHero({
     );
     // Défilement automatique, abandonné dès que l'on prend la main.
     const id = setInterval(() => {
-      if (touched.current) return;
+      if (touched.current || slides.length < 2) return;
       ref.current?.scrollTo({ x: ((page.current + 1) % slides.length) * width, animated: true });
     }, AUTO_MS);
     return () => clearInterval(id);
@@ -363,7 +383,21 @@ export function HomeHero({
             page.current = Math.round(x / width);
           }}
         >
-          {slides.map((s, i) => (
+          {slides.map((s, i) => s.promo ? (
+            <PromoSlide
+              key={s.key}
+              promo={s.promo}
+              product={starOf(s.promo)}
+              currency={currency}
+              width={width}
+              height={HEIGHT}
+              onPress={() => {
+                tick();
+                touched.current = true;
+                if (s.promo) onPromo?.(s.promo.id);
+              }}
+            />
+          ) : (
             <SlideView
               key={s.key}
               slide={s}
@@ -380,7 +414,7 @@ export function HomeHero({
           ))}
         </ScrollView>
         <View style={styles.dots}>
-          {slides.map((s, i) => (
+          {slides.length > 1 && slides.map((s, i) => (
             <Dot
               key={s.key}
               index={i}
@@ -425,7 +459,7 @@ const styles = StyleSheet.create({
     height: 132,
     transform: [{ rotate: '-128deg' }],
   },
-  copy: { position: 'absolute', left: 20, top: 22, right: 20 },
+  copy: { position: 'absolute', left: 20, top: 17, right: 20 },
   kicker: {
     color: C.leaf,
     fontFamily: F.heavy,
@@ -450,12 +484,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
     color: C.textDim,
     fontFamily: F.medium,
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 17.5,
   },
   cta: {
     alignSelf: 'flex-start',
-    marginTop: 14,
+    marginTop: 11,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
