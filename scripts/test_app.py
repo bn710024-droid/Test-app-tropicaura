@@ -1,6 +1,16 @@
 import re, sys, threading, http.server, socketserver, pathlib
 from playwright.sync_api import sync_playwright
 
+def search(page, text):
+    """La recherche est repliée en bouton rond : on l'ouvre, puis on écrit."""
+    button = page.get_by_role('button', name='Ouvrir la recherche')
+    field = page.get_by_label('Rechercher un fruit ou un légume')
+    button.or_(field).first.wait_for()
+    if button.count():
+        button.first.click()
+    page.get_by_label('Rechercher un fruit ou un légume').fill(text)
+
+
 DIST = pathlib.Path(__file__).resolve().parent.parent / 'dist'
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -84,10 +94,10 @@ with sync_playwright() as pw:
     page.get_by_text('2 produits').wait_for(timeout=10000)
     check('Transformés filters to 2 products', page.get_by_text('Poudre de Baobab').count() >= 1)
 
-    page.get_by_label('Rechercher un fruit ou un légume').fill('baobab')
+    search(page, 'baobab')
     page.get_by_text('Résultats').wait_for(timeout=10000)
     check('search finds baobab', page.get_by_text('Poudre de Baobab').count() >= 1)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('')
+    search(page, '')
     page.get_by_role('button', name='Rayon Tout').click()
     page.wait_for_timeout(400)
 
@@ -132,7 +142,7 @@ with sync_playwright() as pw:
     # Carousel loop
     page.get_by_role('tab', name=re.compile('Marché')).click()
     page.wait_for_timeout(600)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('pomme')
+    search(page, 'pomme')
     page.wait_for_timeout(500)
     page.get_by_role('button', name=re.compile('^Pomme Gala')).first.click()
     page.get_by_text('Dans le même rayon').wait_for(timeout=15000)
@@ -153,7 +163,7 @@ with sync_playwright() as pw:
     # Minimums configurés différents du palier : oignon 4 kg, courgette 1 kg
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(600)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('oignon')
+    search(page, 'oignon')
     page.wait_for_timeout(500)
     page.get_by_role('button', name=re.compile('^Oignon rouge')).first.click()
     page.get_by_text('Dans le même rayon').wait_for(timeout=15000)
@@ -161,7 +171,7 @@ with sync_playwright() as pw:
           and page.get_by_text('11,60 €', exact=True).count() >= 1)
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(600)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('courgette')
+    search(page, 'courgette')
     page.wait_for_timeout(500)
     page.get_by_role('button', name=re.compile('^Courgette')).first.click()
     page.get_by_text('Dans le même rayon').wait_for(timeout=15000)
@@ -171,7 +181,7 @@ with sync_playwright() as pw:
     # Baobab : rien de coché à l'ouverture, choix du pot -> visuel + remontée, retour au produit initial
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(600)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('baobab')
+    search(page, 'baobab')
     page.wait_for_timeout(500)
     page.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     page.get_by_text('Choisissez votre format').wait_for(timeout=15000)
@@ -210,7 +220,7 @@ with sync_playwright() as pw:
     # Ananas séché : l'emballage désactivé (Pot) n'est pas proposé
     page.get_by_role('tab', name=re.compile('Marché')).click()
     page.wait_for_timeout(700)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('ananas séché')
+    search(page, 'ananas séché')
     page.wait_for_timeout(500)
     page.get_by_role('button', name=re.compile('^Ananas séché')).first.click()
     page.get_by_text('Choisissez votre format').wait_for(timeout=15000)
@@ -220,7 +230,7 @@ with sync_playwright() as pw:
     # Bissap : section formats avec Sachet + Pot (pot sans prix fixé)
     page.get_by_role('button', name='Retour').first.click()
     page.wait_for_timeout(600)
-    page.get_by_label('Rechercher un fruit ou un légume').fill('bissap')
+    search(page, 'bissap')
     page.wait_for_timeout(500)
     page.get_by_role('button', name=re.compile('^Poudre de Bissap')).first.click()
     page.get_by_text('Choisissez votre format').wait_for(timeout=15000)
@@ -264,7 +274,7 @@ with sync_playwright() as pw:
     page2.get_by_role('button', name=re.compile('^Entrer dans l')).click()
     page2.get_by_text('Catalogue professionnel').wait_for(timeout=30000)
     check('pro home loads', True)
-    page2.get_by_label('Rechercher un fruit ou un légume').fill('ananas séché')
+    search(page2, 'ananas séché')
     page2.wait_for_timeout(500)
     page2.get_by_role('button', name=re.compile('^Ananas séché')).first.click()
     page2.get_by_text('Offre professionnelle').wait_for(timeout=15000)
@@ -275,7 +285,7 @@ with sync_playwright() as pw:
     page2.screenshot(path='/tmp/shot-pro-bateau.png')
     page2.get_by_role('button', name='Retour').first.click()
     page2.wait_for_timeout(600)
-    page2.get_by_label('Rechercher un fruit ou un légume').fill('mangue séchée')
+    search(page2, 'mangue séchée')
     page2.wait_for_timeout(500)
     page2.get_by_role('button', name=re.compile('^Mangue séchée')).first.click()
     page2.get_by_text('Offre professionnelle').wait_for(timeout=15000)
@@ -284,7 +294,7 @@ with sync_playwright() as pw:
     page2.screenshot(path='/tmp/shot-pro-avion.png')
     page2.get_by_role('button', name='Retour').first.click()
     page2.wait_for_timeout(600)
-    page2.get_by_label('Rechercher un fruit ou un légume').fill('baobab')
+    search(page2, 'baobab')
     page2.wait_for_timeout(500)
     page2.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     page2.get_by_text('Offre professionnelle').wait_for(timeout=15000)
@@ -315,17 +325,17 @@ with sync_playwright() as pw:
 
     # Phase de test (MVP_ALL_COUNTRIES) : tout est visible partout, même la mangue réglée pour le
     # Sénégal seul, vue ici depuis un appareil américain.
-    page3.get_by_label('Rechercher un fruit ou un légume').fill('mangue')
+    search(page3, 'mangue')
     page3.wait_for_timeout(600)
     check('MVP: mangue réglée Sénégal visible aux US',
           page3.get_by_role('button', name=re.compile('^Mangue Kent')).count() >= 1
           and page3.get_by_role('button', name=re.compile('^Mangue séchée')).count() >= 1)
-    page3.get_by_label('Rechercher un fruit ou un légume').fill('piment')
+    search(page3, 'piment')
     page3.wait_for_timeout(600)
     check('visibility: monde_sauf FR piment visible in US',
           page3.get_by_role('button', name=re.compile('^Piment')).count() == 1)
     # Phase de test : l'emballage réglé pour le Sénégal est proposé aussi aux US
-    page3.get_by_label('Rechercher un fruit ou un légume').fill('mangue séchée')
+    search(page3, 'mangue séchée')
     page3.wait_for_timeout(500)
     page3.get_by_role('button', name=re.compile('^Mangue séchée')).first.click()
     page3.get_by_text('Choisissez votre format').wait_for(timeout=15000)
@@ -333,7 +343,7 @@ with sync_playwright() as pw:
     check('US: sachet au prix origine (EUR)', page3.get_by_text('3,20 €', exact=True).count() >= 1)
     page3.get_by_role('button', name='Retour').first.click()
     page3.wait_for_timeout(600)
-    page3.get_by_label('Rechercher un fruit ou un légume').fill('baobab')
+    search(page3, 'baobab')
     page3.wait_for_timeout(500)
     page3.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     page3.get_by_text('Choisissez votre format').wait_for(timeout=15000)
@@ -343,7 +353,7 @@ with sync_playwright() as pw:
     page3.wait_for_timeout(600)
 
     # Commande au Sénégal : livreurs moto + position partagée (accord explicite)
-    page3.get_by_label('Rechercher un fruit ou un légume').fill('pomme')
+    search(page3, 'pomme')
     page3.wait_for_timeout(500)
     page3.get_by_role('button', name=re.compile('^Pomme Gala')).first.click()
     page3.get_by_text('Dans le même rayon').wait_for(timeout=15000)
@@ -401,7 +411,7 @@ with sync_playwright() as pw:
         pg.get_by_role('button', name='Continuer').click()
         pg.get_by_role('button', name=re.compile('^Entrer dans l')).click()
         pg.get_by_text('Tout l’étal').wait_for(timeout=30000)
-        pg.get_by_label('Rechercher un fruit ou un légume').fill('pomme'); pg.wait_for_timeout(500)
+        search(pg, 'pomme'); pg.wait_for_timeout(500)
         pg.get_by_role('button', name=re.compile('^Pomme Gala')).first.click()
         pg.get_by_text('Dans le même rayon').wait_for(timeout=15000)
         pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click(); pg.wait_for_timeout(500)
@@ -451,10 +461,10 @@ with sync_playwright() as pw:
     pg.get_by_role('button', name='Continuer').click()
     pg.get_by_role('button', name=re.compile('^Entrer dans l')).click()
     pg.get_by_text('Tout l’étal').wait_for(timeout=30000)
-    pg.get_by_label('Rechercher un fruit ou un légume').fill('pomme'); pg.wait_for_timeout(700)
+    search(pg, 'pomme'); pg.wait_for_timeout(700)
     pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).first.click(); pg.wait_for_timeout(1300)
     # Le sachet de baobab, au prix du Sénégal (F CFA), depuis sa fiche.
-    pg.get_by_label('Rechercher un fruit ou un légume').fill('baobab'); pg.wait_for_timeout(700)
+    search(pg, 'baobab'); pg.wait_for_timeout(700)
     pg.get_by_role('button', name=re.compile('^Poudre de Baobab')).first.click()
     pg.get_by_text('Choisissez votre format').wait_for(timeout=15000)
     pg.get_by_role('radio', name=re.compile('^Sachet')).first.click(); pg.wait_for_timeout(400)

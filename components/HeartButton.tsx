@@ -9,6 +9,7 @@ import Animated, {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C } from '../lib/theme';
 import { tick } from '../lib/haptics';
+import { play } from '../lib/sounds';
 import { spring } from '../lib/spring';
 
 type Props = {
@@ -30,7 +31,8 @@ export function HeartButton({ active, onToggle, name, size = 22, variant = 'bare
     <Pressable
       scaleTo={0.84}
       onPress={() => {
-        tick();
+        if (active) tick();
+        else play('love');
         scale.value = withSequence(
           withTiming(0.72, { duration: 80 }),
           spring(1, { damping: 7, stiffness: 320 }),

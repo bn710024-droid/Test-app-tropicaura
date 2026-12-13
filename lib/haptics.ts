@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { play } from './sounds';
 
 export function tick() {
   if (Platform.OS === 'web') return;
@@ -18,6 +19,7 @@ export function success() {
 
 /** Saisie refusée (champ manquant, erreur) : une vibration d'avertissement. */
 export function warn() {
+  play('warn');
   if (Platform.OS === 'web') return;
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
 }

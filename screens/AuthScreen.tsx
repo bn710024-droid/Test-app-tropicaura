@@ -18,6 +18,7 @@ import { GhostButton, PrimaryButton, RoundButton } from '../components/Buttons';
 import { Field } from '../components/Field';
 import { TextInput } from '../components/Input';
 import { WelcomeStory } from '../components/WelcomeStory';
+import { play } from '../lib/sounds';
 import { COUNTRIES, countryName } from '../lib/countries';
 import { normalize } from '../lib/format';
 import { isEmail, isPhone } from '../lib/identity';
@@ -203,6 +204,7 @@ export function AuthScreen() {
     });
     if (!result.ok) return setErrors({ form: result.error });
     success();
+    play('welcome');
   };
 
   const shareWhatsapp = () => {
@@ -222,7 +224,10 @@ export function AuthScreen() {
     const result = await signIn(identifier);
     setBusy(false);
     if (!result.ok) setErrors({ form: result.error });
-    else success();
+    else {
+      success();
+      play('welcome');
+    }
   };
 
   if (mode === 'welcome') {

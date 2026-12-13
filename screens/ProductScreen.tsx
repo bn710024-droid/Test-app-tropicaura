@@ -35,7 +35,7 @@ import { Glow } from '../components/Glow';
 import { HeartButton } from '../components/HeartButton';
 import { OfferPicker } from '../components/OfferPicker';
 import { WasPrice } from '../components/PromoBits';
-import { leftText, promoCovers, promoRule, promoTag, themeOf } from '../lib/promotions';
+import { remaining, promoCovers, promoRule, promoTag, themeOf } from '../lib/promotions';
 import { PressableScale } from '../components/PressableScale';
 import { SeasonStrip } from '../components/SeasonStrip';
 import { Stepper } from '../components/Stepper';
@@ -815,19 +815,19 @@ export function ProductScreen() {
                   </Text>
                   {!isPro && p.reviews > 0 && <Text style={styles.reviews}>{p.reviews} avis</Text>}
                 </View>
-                {/* Offres en cours sur ce produit : chacune ouvre sa page. */}
+                {/* Offres en cours sur ce produit : chacune ouvre sa page, sauf la remise propre à ce produit (on y est déjà). */}
                 {offersHere.map((promo) => (
-                  <Pressable key={promo.id} onPress={() => nav.navigate('Promo', { id: promo.id })} accessibilityRole="button" accessibilityLabel={`Offre ${promo.name}`} style={({ pressed }) => [styles.offer, { borderColor: `${themeOf(promo.theme).accent}55` }, pressed && { opacity: 0.75 }]}>
+                  <Pressable key={promo.id} disabled={!!promo.own} onPress={() => nav.navigate('Promo', { id: promo.id })} accessibilityRole={promo.own ? 'text' : 'button'} accessibilityLabel={`Offre ${promo.name}`} style={({ pressed }) => [styles.offer, { borderColor: `${themeOf(promo.theme).accent}55` }, pressed && { opacity: 0.75 }]}>
                     <View style={[styles.offerTag, { backgroundColor: themeOf(promo.theme).accent }]}>
                       <Text style={styles.offerTagText}>{promoTag(promo)}</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.offerName} numberOfLines={1}>{promo.name}</Text>
+                      <Text style={styles.offerName} numberOfLines={1}>{promo.own ? 'Prix en promotion' : promo.name}</Text>
                       <Text style={styles.offerRule} numberOfLines={2}>
-                        {promo.kind === 'remise' ? `Encore ${leftText(promo.endsAt)}` : promoRule(promo, clientCurrency, money)}
+                        {promo.kind === 'remise' ? (remaining(promo) ?? 'En ce moment') : promoRule(promo, clientCurrency, money)}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={17} color={C.textDim} />
+                    {!promo.own && <Ionicons name="chevron-forward" size={17} color={C.textDim} />}
                   </Pressable>
                 ))}
                 {selFormat?.grams ? (

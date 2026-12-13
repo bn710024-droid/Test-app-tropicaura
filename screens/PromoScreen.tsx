@@ -8,7 +8,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PageScene } from '../components/PageScene';
 import { ProductCard } from '../components/ProductCard';
 import { Countdown, PromoProgressRow, kickerOf } from '../components/PromoBits';
-import type { Photo } from '../lib/data';
+import { promoPhoto } from '../lib/heroSlides';
 import { addedMessage, inCartLabel, money } from '../lib/format';
 import type { Nav, RootStackParamList } from '../lib/navigation';
 import { promoRule, themeOf } from '../lib/promotions';
@@ -67,7 +67,7 @@ export function PromoScreen() {
         contentContainerStyle={{ paddingBottom: bottom + 110 }}
         ListHeaderComponent={
           <View>
-            <PageScene id="marche" photo={promo.imageUrl ? ({ uri: promo.imageUrl } as Photo) : undefined} height={top + SCENE_H} />
+            <PageScene id="marche" photo={promoPhoto(promo).source} focus={promoPhoto(promo).focus} height={top + SCENE_H} />
             <View style={[styles.head, { paddingTop: top + 92 }]}>
               <Text style={[styles.kicker, { color: t.accent }]}>{kickerOf(promo)}</Text>
               <Text style={styles.title} accessibilityRole="header">

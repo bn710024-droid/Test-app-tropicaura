@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogSpace } from './config';
+import { turnOff } from './push';
 import { AppState } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -803,7 +804,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const promoCountry = accountCountry || null;
   const { catalog, byId } = useMemo(() => discounted(space, livePromos, promoCountry, promoNow), [space, livePromos, promoCountry, promoNow]);
   const promotions = useMemo(
-    () => relevantPromos(livePromos, catalog, promoCountry, clientCurrency).filter((p) => Date.parse(p.endsAt) > promoNow && !(Date.parse(p.startsAt ?? '') > promoNow)),
+    () => relevantPromos(livePromos, catalog, promoCountry, clientCurrency).filter((p) => (p.endsAt === null || Date.parse(p.endsAt) > promoNow) && !(Date.parse(p.startsAt ?? '') > promoNow)),
     [livePromos, catalog, promoCountry, clientCurrency, promoNow],
   );
   const baseById = useMemo(() => allProducts(cat.doc), [cat.doc]);
@@ -965,6 +966,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(() => {
+    turnOff().catch(() => {});
     setAuth((a) => ({ ...a, sessionId: null }));
     setBox(null);
   }, []);
@@ -972,6 +974,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = useCallback(() => {
     const id = live.current.account?.id;
     if (!id) return;
+    turnOff().catch(() => {});
     AsyncStorage.removeItem(dataKey(id)).catch(() => {});
     setAuth((a) => ({ accounts: a.accounts.filter((x) => x.id !== id), sessionId: null }));
     setBox(null);

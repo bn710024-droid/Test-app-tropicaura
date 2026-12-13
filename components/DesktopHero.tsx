@@ -17,7 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PrimaryButton } from './Buttons';
 import { Glow } from './Glow';
-import { buildSlides } from './HomeHero';
+import { buildSlides } from '../lib/heroSlides';
 import type { Product } from '../lib/data';
 import { Pressable } from './Tap';
 import { ratioOf } from '../lib/ratios';

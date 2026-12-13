@@ -15,6 +15,7 @@ import { useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, warn } from '../lib/haptics';
+import { play } from '../lib/sounds';
 import { TEAM_ENDPOINT } from '../lib/config';
 
 const NOTE_MAX = 300;
@@ -91,6 +92,7 @@ export function RequestScreen() {
         note: note.trim(),
       });
       success();
+      play('success');
       nav.replace('Success', { requestId: request.id });
     }, 450);
   };

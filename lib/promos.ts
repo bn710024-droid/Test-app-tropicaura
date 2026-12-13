@@ -12,7 +12,9 @@ import { money } from './format';
 /** Lecture tolérante d'une promotion publiée par la tour ; illisible, elle est ignorée. */
 export function parsePromo(raw: unknown): Promo | null {
   const p = raw as Promo | null;
-  if (!p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.name !== 'string' || typeof p.endsAt !== 'string') return null;
+  if (!p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.name !== 'string') return null;
+  // `null` : remise d'un produit sans date de fin. Toute autre valeur doit être une date.
+  if (p.endsAt !== null && typeof p.endsAt !== 'string') return null;
   if (p.kind === 'remise' ? !(p.percent >= 1 && p.percent <= 90) : p.kind !== 'cadeau' && p.kind !== 'livraison') return null;
   if (p.kind === 'cadeau' && typeof p.gift?.name !== 'string') return null;
   return p;

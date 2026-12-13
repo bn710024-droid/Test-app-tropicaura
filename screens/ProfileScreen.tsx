@@ -16,6 +16,7 @@ import { initials, isEmail, isPhone } from '../lib/identity';
 import type { Nav } from '../lib/navigation';
 import { TEAM_ENDPOINT, TEST_TOOLS } from '../lib/config';
 import { ACTIVITY_LABEL, useStore } from '../lib/store';
+import { NotificationsCard } from '../components/NotificationsCard';
 import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
@@ -312,6 +313,8 @@ export function ProfileScreen() {
             )}
           </View>
         )}
+
+        <NotificationsCard style={styles.card} />
 
         <View style={styles.card}>
           <Text style={[styles.cardTitle, { marginBottom: 10 }]} accessibilityRole="header">

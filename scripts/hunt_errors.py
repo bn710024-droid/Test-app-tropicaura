@@ -8,6 +8,16 @@ Une capture par écran dans scripts/shots/hunt-*.png pour la revue visuelle.
 import re, sys, json, pathlib
 from playwright.sync_api import sync_playwright
 
+def search(page, text):
+    """La recherche est repliée en bouton rond : on l'ouvre, puis on écrit."""
+    button = page.get_by_role('button', name='Ouvrir la recherche')
+    field = page.get_by_label('Rechercher un fruit ou un légume')
+    button.or_(field).first.wait_for()
+    if button.count():
+        button.first.click()
+    page.get_by_label('Rechercher un fruit ou un légume').fill(text)
+
+
 APP = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8082'
 TOWER = sys.argv[2] if len(sys.argv) > 2 else 'http://localhost:3000'
 SHOTS = pathlib.Path(__file__).resolve().parent / 'shots'
@@ -73,8 +83,8 @@ def retail_tour(page, state, size):
     step(page, state, f'{size}-accueil', lambda: signup(page, 'Particulier'))
     for shelf in ['Séchés', 'Agrumes', 'De saison', 'Tout']:
         step(page, state, f'{size}-rayon-{shelf}', lambda s=shelf: page.get_by_role('button', name=f'Rayon {s}').first.click())
-    step(page, state, f'{size}-recherche-vide', lambda: page.get_by_label('Rechercher un fruit ou un légume').fill('durian'))
-    step(page, state, f'{size}-recherche', lambda: page.get_by_label('Rechercher un fruit ou un légume').fill('mangue'))
+    step(page, state, f'{size}-recherche-vide', lambda: search(page, 'durian'))
+    step(page, state, f'{size}-recherche', lambda: search(page, 'mangue'))
     step(page, state, f'{size}-fiche', lambda: page.get_by_role('button', name=re.compile('^Mangue séchée')).first.click())
     step(page, state, f'{size}-fiche-emballage', lambda: page.get_by_role('radio', name=re.compile('^Pot')).first.click())
     step(page, state, f'{size}-ajout', lambda: page.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click())
@@ -99,7 +109,7 @@ with sync_playwright() as pw:
     page = ctx.new_page()
     state = watch(page, 'app pro')
     step(page, state, 'pro-accueil', lambda: signup(page, 'Professionnel', name='Chasse Pro'))
-    step(page, state, 'pro-fiche', lambda: (page.get_by_label('Rechercher un fruit ou un légume').fill('ananas'),
+    step(page, state, 'pro-fiche', lambda: (search(page, 'ananas'),
                                              page.wait_for_timeout(400),
                                              page.get_by_role('button', name=re.compile('^Ananas séché')).first.click()))
     step(page, state, 'pro-ajout', lambda: page.get_by_role('button', name=re.compile('^Ajouter .* à la demande')).click())

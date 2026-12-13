@@ -22,10 +22,10 @@ const FADE = 'linear-gradient(180deg, #000 0%, #000 52%, rgba(0,0,0,0.5) 76%, tr
 const MASK = (Platform.OS === 'web' ? { maskImage: FADE, WebkitMaskImage: FADE } : null) as ViewStyle | null;
 
 /** Décor d'un écran, derrière son titre ; il défile avec la page. */
-export function PageScene({ id, height, photo }: { id: SceneId; height: number; /** Image de l'équipe à la place du décor (promotion). */ photo?: Photo }) {
+export function PageScene({ id, height, photo, focus = 50 }: { id: SceneId; height: number; /** Image de l'équipe à la place du décor (promotion). */ photo?: Photo; /** Où est le sujet de cette image, de gauche (0) à droite (100). */ focus?: number }) {
   return (
     <View style={[styles.root, { height }, MASK]} aria-hidden>
-      <Image source={photo ?? SCENES[id]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="center" accessible={false} transition={300} />
+      <Image source={photo ?? SCENES[id]} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: `${focus}%`, top: '50%' }} accessible={false} transition={300} />
       {/* Haut : la couleur de la zone de l'heure sur iPhone, sans bande. */}
       <LinearGradient colors={VEIL} locations={[0, 0.24, 0.46, 1]} style={StyleSheet.absoluteFill} />
       {Platform.OS !== 'web' && <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />}

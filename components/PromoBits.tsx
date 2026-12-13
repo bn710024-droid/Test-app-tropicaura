@@ -33,12 +33,13 @@ export function WasPrice({ product: p, style }: { product: Product; style?: Text
 }
 
 /** Compte à rebours, relu chaque demi-minute. */
-export function Countdown({ endsAt, color = C.text }: { endsAt: string; color?: string }) {
+export function Countdown({ endsAt, color = C.text }: { endsAt: string | null; color?: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
+  if (!endsAt) return null;
   return (
     <View style={styles.clock}>
       <Ionicons name="time-outline" size={14} color={color} />

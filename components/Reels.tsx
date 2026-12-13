@@ -38,6 +38,7 @@ import { TEAM_ENDPOINT, WATCHED_AFTER_SEC } from '../lib/config';
 import { formatDay } from '../lib/format';
 import { initials } from '../lib/identity';
 import { VideoComment, useStore } from '../lib/store';
+import { play } from '../lib/sounds';
 import { C, F, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
@@ -309,6 +310,7 @@ const ReelItem = memo(function ReelItem({
 
   const like = () => {
     tick();
+    if (!liked) play('love');
     setLikeBump((n) => n + 1);
     if (!liked) {
       burst.value = 0;

@@ -22,6 +22,7 @@ import { OrderLocation, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick, warn } from '../lib/haptics';
+import { play } from '../lib/sounds';
 
 const NOTE_MAX = 140;
 const MOPED_DARK = require('../assets/icons/moped-outline-fonce.png');
@@ -250,6 +251,7 @@ export function CheckoutScreen() {
         lineIds: groupIds,
       });
       success();
+      play('success');
       nav.replace('Success', { orderId: order.id });
     }, 600);
   };

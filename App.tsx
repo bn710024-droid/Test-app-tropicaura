@@ -31,6 +31,8 @@ import { DESKTOP_MIN, useFrame } from './lib/useFrame';
 import { FlightProvider } from './lib/flight';
 import { CartDropProvider } from './lib/cartDrop';
 import { Curtain } from './components/Curtain';
+import { LiveSignals } from './components/LiveSignals';
+import { onOpenAsked } from './lib/push';
 import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
@@ -59,7 +61,7 @@ const theme: Theme = {
 
 /** Sans compte ouvert, l'application s'arrête à l'inscription ; ensuite, elle s'ouvre en entier. */
 function Root() {
-  const { hydrated, account, setTab } = useStore();
+  const { hydrated, account, setTab, byId } = useStore();
   const { desktop } = useFrame();
   const tab = useTab();
   // Écrans ouverts par-dessus les onglets (fiche, commande, historique…).
@@ -70,6 +72,23 @@ function Root() {
     if (navigation.isReady() && navigation.canGoBack()) navigation.goBack();
     else setTab('home');
   });
+  // Notification touchée : elle ouvre la commande, l'offre ou le produit dont elle parle.
+  const accountId = account?.id;
+  const [asked, setAsked] = useState<string | null>(null);
+  useEffect(() => onOpenAsked(setAsked), []);
+  useEffect(() => {
+    if (!asked || !accountId || !hydrated) return;
+    const id = setTimeout(() => {
+      setAsked(null);
+      if (!navigation.isReady()) return;
+      const [kind, value] = asked.split(/:(.+)/);
+      if (navigation.canGoBack()) navigation.dispatch(StackActions.popToTop());
+      setTab(kind === 'commandes' ? 'orders' : 'home');
+      if (kind === 'promo' && value) navigation.navigate('Promo', { id: value });
+      if (kind === 'produit' && value && byId[value]) navigation.navigate('Product', { id: value });
+    }, 700);
+    return () => clearTimeout(id);
+  }, [asked, accountId, hydrated, setTab, byId]);
   if (!hydrated) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   // Ordinateur : la barre du haut reste en place ; choisir une destination referme la page
@@ -91,6 +110,7 @@ function Root() {
   return (
     <>
       {desktop && <DesktopBar onNavigate={go} />}
+      <LiveSignals />
       <View style={{ flex: 1 }}>{stack(account.id, onNav)}</View>
     </>
   );

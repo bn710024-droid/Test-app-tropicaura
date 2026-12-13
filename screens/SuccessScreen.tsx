@@ -16,6 +16,7 @@ import { GhostButton, PrimaryButton } from '../components/Buttons';
 import { Glow } from '../components/Glow';
 import { CelebrationItem, OrderCelebration } from '../components/OrderCelebration';
 import { countryName } from '../lib/countries';
+import { NotifyAfterOrder } from '../components/NotificationsCard';
 import { euro, money, requestLineText } from '../lib/format';
 import type { Nav, RootStackParamList } from '../lib/navigation';
 import { TabId, confirmationMessage, useStore } from '../lib/store';
@@ -251,6 +252,8 @@ export function SuccessScreen() {
             )}
           </Animated.View>
         )}
+
+        {(order || request) && <NotifyAfterOrder />}
 
         {/* Aperçu du message : seulement sans tour (démonstration), où rien n'est envoyé. */}
         {order && !TEAM_ENDPOINT && (

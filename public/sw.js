@@ -174,3 +174,39 @@ self.addEventListener('fetch', (event) => {
   if (!isStatic(url)) return;
   event.respondWith(cacheFirst(request));
 });
+
+// ───────────── Notifications (api/_push.js de la tour) : suivi de commande, offres.
+self.addEventListener('push', (event) => {
+  let m = {};
+  try {
+    m = event.data.json();
+  } catch {
+    // Message illisible : on affiche tout de même quelque chose, le navigateur l'exige.
+  }
+  event.waitUntil(
+    self.registration.showNotification(m.title || 'Tropicaura', {
+      body: m.body || '',
+      icon: '/icone-192.png',
+      badge: '/badge-96.png',
+      tag: m.tag || undefined,
+      renotify: !!m.tag,
+      lang: 'fr',
+      data: { open: typeof m.open === 'string' ? m.open : 'marche' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = event.notification.data?.open || 'marche';
+  event.waitUntil(
+    (async () => {
+      const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
+      if (open) {
+        open.postMessage({ type: 'ouvrir', target });
+        return open.focus();
+      }
+      return self.clients.openWindow(`/?ouvrir=${encodeURIComponent(target)}`);
+    })(),
+  );
+});

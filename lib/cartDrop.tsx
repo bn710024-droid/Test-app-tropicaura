@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import type { Photo } from './data';
+import { playCascade } from './sounds';
 import { C, F } from './theme';
 
 /**
@@ -356,6 +357,8 @@ export function CartDropProvider({ children }: { children: React.ReactNode }) {
               flyers,
               total,
             });
+            // Une note par produit, à l'instant où il tombe dans le panier (un seul : le son d'ajout suffit).
+            if (n > 1) playCascade(flyers.map((f) => f.delay + f.dur));
             clock.value = 0;
             // Téléphone natif : une horloge commune anime tous les vols (le navigateur a les siens).
             if (!WEB) clock.value = withTiming(total, { duration: total, easing: Easing.linear });

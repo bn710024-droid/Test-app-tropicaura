@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Platform, StyleSheet, Text, View, type TextInput as RNTextInput } from 'react-native';
 import { useCartDrop, useLandedValue } from '../lib/cartDrop';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
@@ -15,7 +15,7 @@ import { DesktopHero } from '../components/DesktopHero';
 import { WasPrice } from '../components/PromoBits';
 import { PageScene } from '../components/PageScene';
 import { SHELF_MEDALS } from '../lib/shelfMedals';
-import { HomeHero } from '../components/HomeHero';
+import { HomeHero, heroHeight } from '../components/HomeHero';
 import { INCOTERM_SHORT, IncotermToggle } from '../components/IncotermToggle';
 import { KeepsOwnSwipes, PAGE_SCROLL } from '../components/PageSwipe';
 import { PressableScale } from '../components/PressableScale';
@@ -157,10 +157,14 @@ export function HomeScreen() {
   const { drop } = useCartDrop();
   // Compteur du panier : change quand le produit tombe dedans, pas avant (lib/cartDrop.tsx).
   const shownCart = useLandedValue(cartCount);
-  const { width, top, bottom, desktop, page } = useFrame();
+  const { width, height, top, bottom, desktop, page } = useFrame();
   const [filter, setFilter] = useState<FilterId>('tout');
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  // Recherche repliée en bouton rond : la photo du haut reste dégagée.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpenedAt = useRef(0);
+  const searchInput = useRef<RNTextInput>(null);
 
   const month = currentMonth();
   // Téléphone : deux colonnes. Ordinateur : autant de colonnes que la page en accueille.
@@ -170,8 +174,8 @@ export function HomeScreen() {
   const searching = query.trim().length > 0;
 
   // En saisie, la recherche prend toute la largeur : l'emplacement du logo se replie.
-  const logoW = width < 350 ? 76 : width < 400 ? 100 : 112;
-  const searchWide = searchFocused || searching;
+  const logoW = width < 350 ? 150 : 178;
+  const searchWide = searchOpen || searchFocused || searching;
   const roomy = width >= 390;
   const logoOpen = useSharedValue(1);
   useEffect(() => {
@@ -238,6 +242,9 @@ export function HomeScreen() {
     [campaigns, byId],
   );
 
+  const hasHero = !desktop && liveCampaigns.length + posters.length > 0;
+  const heroH = heroHeight(height, top);
+
   const open = useCallback(
     (id: string, fly?: boolean) => nav.navigate('Product', fly ? { id, fly: true } : { id }),
     [nav],
@@ -289,6 +296,7 @@ export function HomeScreen() {
     <KeepsOwnSwipes style={[styles.search, searchFocused && styles.searchFocused]}>
       <Ionicons name="search" size={19} color={C.textFaint} />
       <TextInput
+        ref={searchInput}
         focusRing={false}
         value={query}
         onChangeText={setQuery}
@@ -303,7 +311,16 @@ export function HomeScreen() {
         style={styles.searchInput}
         returnKeyType="search"
         onFocus={() => setSearchFocused(true)}
-        onBlur={() => setSearchFocused(false)}
+        autoFocus={!desktop}
+        onBlur={() => {
+          // Ouverte juste après un changement d'onglet : la fin de l'animation reprend le curseur, on le rend.
+          if (Date.now() - searchOpenedAt.current < 900) {
+            searchInput.current?.focus();
+            return;
+          }
+          setSearchFocused(false);
+          setSearchOpen(false);
+        }}
         autoCorrect={false}
         autoCapitalize="none"
         accessibilityLabel="Rechercher un fruit ou un légume"
@@ -381,44 +398,62 @@ export function HomeScreen() {
         )
       ) : (
         <>
-          {!searching && <PageScene id="marche" height={top + SCENE_H} />}
-          <View style={[styles.topBar, { paddingTop: top + 8 }]}>
+          {/* Annonces et promotions en grand, tout en haut ; sans elles, le décor du Marché. */}
+          {!searching &&
+            (hasHero ? (
+              <KeepsOwnSwipes>
+                <HomeHero
+                  width={width}
+                  height={heroH}
+                  onOpen={open}
+                  campaigns={liveCampaigns}
+                  products={byId}
+                  promos={posters}
+                  currency={clientCurrency}
+                  onPromo={(id) => nav.navigate('Promo', { id })}
+                />
+              </KeepsOwnSwipes>
+            ) : (
+              <PageScene id="marche" height={top + SCENE_H} />
+            ))}
+          <View style={[styles.topBar, { paddingTop: top + 8 }, hasHero && !searching && styles.topBarOver]}>
             <Animated.View style={[styles.logoWrap, logoStyle]}>
               <BrandLogo width={logoW} />
             </Animated.View>
-            {searchField}
+            {searchWide ? (
+              searchField
+            ) : (
+              <>
+                <View style={{ flex: 1 }} />
+                <RoundButton
+                  icon="search"
+                  label="Ouvrir la recherche"
+                  onPress={() => {
+                    tick();
+                    searchOpenedAt.current = Date.now();
+                    setSearchOpen(true);
+                  }}
+                  size={48}
+                  style={styles.glass}
+                />
+              </>
+            )}
             <RoundButton
               icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
               label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
               badge={shownCart}
               onPress={() => setTab('cart')}
               size={48}
+              style={styles.glass}
             />
           </View>
 
-          {/* Filtres tout en haut, aux côtés de la recherche et du panier. */}
-          {!searching && (
+          {!searching && !hasHero && (
             <Text style={styles.poster} accessibilityRole="header">
               LE MARCHÉ
             </Text>
           )}
           {filtersList}
-
-          {/* Bandeau d'annonces : piloté par la base de contrôle (état + période de
-              diffusion). Rien d'actif : aucun bandeau. */}
-          {!searching && liveCampaigns.length + posters.length > 0 && (
-            <KeepsOwnSwipes style={styles.hero}>
-              <HomeHero
-                width={width - PAD * 2}
-                onOpen={open}
-                campaigns={liveCampaigns}
-                products={byId}
-                promos={posters}
-                currency={clientCurrency}
-                onPromo={(id) => nav.navigate('Promo', { id })}
-              />
-            </KeepsOwnSwipes>
-          )}
         </>
       )}
 
@@ -529,6 +564,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: PAD,
   },
+  // Posée sur l'affiche, qui commence tout en haut de l'écran.
+  topBarOver: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 2 },
+  glass: { marginLeft: 10, backgroundColor: 'rgba(17,21,14,0.62)', borderColor: 'rgba(245,242,233,0.14)' },
   logoWrap: { height: 48, overflow: 'hidden' },
 
   hero: { paddingHorizontal: PAD, marginTop: 18 },
@@ -550,7 +588,6 @@ const styles = StyleSheet.create({
   search: {
     flex: 1,
     minWidth: 0,
-    marginRight: 10,
     height: 48,
     flexDirection: 'row',
     alignItems: 'center',
