@@ -1,3 +1,5 @@
+import type { Box } from '../box';
+import { parseBox } from '../boxes';
 import type { Promo } from '../promotions';
 import { parsePromo } from '../promos';
 import { parsePro, parseProGroups, type ProGroups, type ProSheetDoc } from '../pro';
@@ -219,7 +221,7 @@ export type CatalogProduct = {
  * `link` : ce que fait un toucher sur une annonce illustrée — `button` (bouton sous le texte),
  * `tap` (toute l'image ouvre la fiche, sans bouton), `none` (image seule, aucun produit).
  */
-export type CampaignLink = 'button' | 'tap' | 'none';
+export type CampaignLink = 'button' | 'tap' | 'none' | 'box';
 export type CatalogCampaign = {
   id: string | null;
   key?: string;
@@ -230,6 +232,8 @@ export type CatalogCampaign = {
   title?: string;
   cta?: string;
   photo?: Photo;
+  /** `link: 'box'` : la box que l'annonce vend (lib/box.js). */
+  box?: Box;
   enabled: boolean;
   /** Début et fin de diffusion, au format ISO ; absents : pas de borne. */
   startsAt?: string;
@@ -548,7 +552,8 @@ function parseCampaign(raw: unknown): CatalogCampaign | null {
   const o = raw as Record<string, unknown>;
   const id = text(o.id) || null;
   const link: CampaignLink | undefined =
-    o.link === 'button' || o.link === 'tap' || o.link === 'none' ? o.link : undefined;
+    o.link === 'button' || o.link === 'tap' || o.link === 'none' || o.link === 'box' ? o.link : undefined;
+  const box = link === 'box' ? parseBox(o.box) : null;
   const photo = (o.photo && typeof o.photo === 'object' ? o.photo : null) as Record<
     string,
     unknown
@@ -561,7 +566,7 @@ function parseCampaign(raw: unknown): CatalogCampaign | null {
         ? { asset: photo.asset }
         : null;
   // Sans produit, seule une image sans lien a un sens.
-  if (!id && !(parsedPhoto && link === 'none')) return null;
+  if (!id && !(parsedPhoto && (link === 'none' || box))) return null;
   const key = text(o.key);
   const kicker = text(o.kicker);
   const title = text(o.title);
@@ -578,6 +583,7 @@ function parseCampaign(raw: unknown): CatalogCampaign | null {
     ...(title ? { title } : null),
     ...(cta ? { cta } : null),
     ...(parsedPhoto ? { photo: parsedPhoto } : null),
+    ...(box ? { box } : null),
     // Une annonce publiée est diffusée sauf si l'équipe l'a éteinte.
     enabled: o.enabled !== false,
     ...(startsAt ? { startsAt } : null),

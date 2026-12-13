@@ -220,6 +220,7 @@ export function docCampaigns(doc: CatalogDocument): Campaign[] {
       ...(c.title ? { title: c.title } : null),
       ...(c.cta ? { cta: c.cta } : null),
       ...(photo ? { photo } : null),
+      ...(c.box ? { box: c.box } : null),
       enabled: c.enabled,
       ...(c.startsAt ? { startsAt: c.startsAt } : null),
       ...(c.endsAt ? { endsAt: c.endsAt } : null),

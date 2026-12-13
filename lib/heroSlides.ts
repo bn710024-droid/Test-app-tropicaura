@@ -22,6 +22,7 @@ export type HeroSlide = {
   /** Ce qu'ouvre un toucher ; absent : rien. */
   promoId?: string;
   productId?: string;
+  boxId?: string;
 };
 
 const RUBAN: PosterPhoto = { source: require('../assets/affiches/ruban.webp'), focus: 85 };
@@ -53,7 +54,8 @@ export const promoSlide = (p: Promo, currency: string): HeroSlide => ({
 /** Annonce de l'équipe. Sans titre ni bouton, la photo se suffit à elle-même. `null` : rien à montrer. */
 export function campaignSlide(c: Campaign, products: Record<string, Product>, index: number): HeroSlide | null {
   const product = c.id ? products[c.id] : undefined;
-  if (c.id ? !product : !c.photo) return null;
+  // Box sans prix dans la devise du client : elle n'est pas dans `products`, l'annonce se tait.
+  if (c.link === 'box' ? !products[c.key ?? ''] : c.id ? !product : !c.photo) return null;
   const link = c.photo ? (c.link ?? 'button') : 'button';
   const title = c.title || (link === 'button' ? [product?.name, c.accent].filter(Boolean).join(' ') : '');
   return {
@@ -62,11 +64,12 @@ export function campaignSlide(c: Campaign, products: Record<string, Product>, in
     kicker: title ? (c.kicker ?? '') : '',
     title,
     body: c.body,
-    cta: link === 'button' && product ? c.cta || 'Découvrir' : null,
+    cta: (link === 'button' && product) || link === 'box' ? c.cta || 'Découvrir' : null,
     accent: C.leaf,
     tag: null,
     endsAt: null,
     ...(link !== 'none' && product ? { productId: product.id } : null),
+    ...(link === 'box' ? { boxId: c.key } : null),
   };
 }
 

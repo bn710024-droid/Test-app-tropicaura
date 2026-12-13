@@ -4,6 +4,8 @@ import { Order, ProRequest, orderView, requestView, useStore } from '../store';
 import type { Follow } from '../transmission';
 import type { Ware } from './geometry';
 import { A } from './assets';
+
+const BOX = require('../../assets/suivi/v2/boite-fermee.webp');
 import { isFreshFruit, isLive, transportOf, type Step, type Transport } from './model';
 
 /**
@@ -55,6 +57,8 @@ export function useOrderItems(): OrderItem[] {
     const photo = (lineId: string, i: number) => {
       const [pid, fid] = lineId.split(':');
       const p = product(pid);
+      // Box d'une annonce : un colis, même quand l'annonce est finie.
+      if (p?.box || /^a-[0-9a-f]{8,}$/.test(pid)) return BOX;
       const f = fid ? p?.formats?.find((x) => x.id === fid) : undefined;
       return f?.preview ?? p?.image ?? A.mangoes[i % 6];
     };

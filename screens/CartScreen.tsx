@@ -83,7 +83,7 @@ export function CartScreen() {
         // Chaque ligne porte déjà son prix et ses règles : produit initial, ou produit
         // + emballage (id « produit:emballage ») — les deux ne sont jamais mélangés.
         const p = byId[item.id];
-        const baseId = p.id.split(':')[0];
+        const openLine = () => (p.box ? nav.navigate('Box', { id: p.id }) : nav.navigate('Product', { id: p.id.split(':')[0] }));
         const atMin = item.qty <= minQty(p);
         return (
           <Animated.View
@@ -93,7 +93,7 @@ export function CartScreen() {
             style={styles.line}
           >
             <Pressable
-              onPress={() => nav.navigate('Product', { id: baseId })}
+              onPress={openLine}
               accessibilityRole="button"
               accessibilityLabel={`Voir la fiche ${p.name}`}
               style={({ pressed }) => [styles.art, pressed && { opacity: 0.75 }]}
@@ -101,14 +101,14 @@ export function CartScreen() {
               <Glow color={p.tint} width={84} opacity={0.6} />
               <Image
                 source={p.image}
-                style={styles.image}
-                contentFit="contain"
+                style={[styles.image, !!p.box && styles.photo]}
+                contentFit={p.box ? 'cover' : 'contain'}
                 accessible={false}
               />
             </Pressable>
             <View style={styles.info}>
               <Pressable
-                onPress={() => nav.navigate('Product', { id: baseId })}
+                onPress={openLine}
                 accessibilityRole="button"
                 accessibilityLabel={`${p.name}${p.formatLabel ? `, emballage ${p.formatLabel}` : ''}, ${lineTotalText(p, item.qty)}. Voir la fiche`}
                 style={({ pressed }) => [styles.infoTop, pressed && { opacity: 0.7 }]}
@@ -215,6 +215,7 @@ const styles = StyleSheet.create({
   },
   art: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   image: { width: 70, height: 70 },
+  photo: { borderRadius: 14 },
   info: { flex: 1, justifyContent: 'space-between', paddingVertical: 2, paddingRight: 4 },
   infoTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   infoBottom: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },

@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BumpText, ErrorText } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
@@ -16,7 +16,7 @@ import { TEAM_ENDPOINT } from '../lib/config';
 import { euro, formatAddress, money, round2 } from '../lib/format';
 import { isPhone } from '../lib/identity';
 import { LocateError, locateCoords } from '../lib/locate';
-import type { Nav } from '../lib/navigation';
+import type { Nav, RootStackParamList } from '../lib/navigation';
 import { promoGains } from '../lib/promotions';
 import { OrderLocation, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
@@ -86,11 +86,11 @@ function Option({
 
 export function CheckoutScreen() {
   const nav = useNavigation<Nav>();
+  const only = useRoute<RouteProp<RootStackParamList, 'Checkout'>>().params?.only;
   const {
     account,
-    cartLines,
-    subtotal,
-    totalsByCurrency,
+    cartLines: allLines,
+    totalsByCurrency: allTotals,
     address,
     contact,
     placeOrder,
@@ -102,6 +102,13 @@ export function CheckoutScreen() {
     byId,
     promoProgress,
   } = useStore();
+  // « Commander » depuis une box : elle seule, dans sa devise ; le reste du panier attend.
+  const single = only ? byId[only] : undefined;
+  const cartLines = useMemo(() => (only ? allLines.filter((l) => l.id === only) : allLines), [only, allLines]);
+  const totalsByCurrency = useMemo(
+    () => (single ? cartLines.map((l) => ({ currency: single.currency ?? 'EUR', amount: round2(single.price * l.qty) })) : allTotals),
+    [single, cartLines, allTotals],
+  );
   const { top, bottom } = useFrame();
   const [transport, setTransport] = useState(true);
   // Pour soi par défaut ; « C'est pour un proche ? » est un simple lien.
@@ -145,7 +152,7 @@ export function CheckoutScreen() {
   const multi = currencies.length > 1;
   const chosenCur = multi ? (payCur && currencies.includes(payCur) ? payCur : currencies.includes(clientCurrency) ? clientCurrency : currencies[0]) : null;
   const lineCur = (id: string) => byId[id]?.currency ?? 'EUR';
-  const groupIds = chosenCur ? cartLines.filter((l) => lineCur(l.id) === chosenCur).map((l) => l.id) : undefined;
+  const groupIds = only ? cartLines.map((l) => l.id) : chosenCur ? cartLines.filter((l) => lineCur(l.id) === chosenCur).map((l) => l.id) : undefined;
   const singleCur = chosenCur ?? (currencies.length === 1 ? currencies[0] : clientCurrency);
   // Pays de livraison : celui d'une adresse enregistrée, sinon celui du compte (inscription).
   const country = address?.country ?? account?.country ?? '';
@@ -166,7 +173,7 @@ export function CheckoutScreen() {
   );
   // Un forfait d'une autre devise que le panier n'est jamais additionné : total à confirmer.
   const mixed = singleCur === null || feeUnknown || (transportCost > 0 && feeCurrency !== singleCur);
-  const goods = totalsByCurrency.find((t) => t.currency === singleCur)?.amount ?? (singleCur === 'EUR' ? subtotal : 0);
+  const goods = totalsByCurrency.find((t) => t.currency === singleCur)?.amount ?? 0;
   const payable = mixed ? 0 : round2(goods + transportCost);
   const totalText = mixed ? 'À confirmer' : money(payable, singleCur ?? undefined);
   // Sénégal : livraison à domicile par nos livreurs (moto), coordonnée par notre équipe.
@@ -572,7 +579,7 @@ export function CheckoutScreen() {
                 <Text style={styles.sumLabel}>
                   Produits · {cartLines.length} article{cartLines.length > 1 ? 's' : ''}
                 </Text>
-                <Text style={styles.sumValue}>{euro(subtotal)}</Text>
+                <Text style={styles.sumValue}>{money(goods, singleCur ?? undefined)}</Text>
               </View>
             )}
             {transport && (

@@ -9,6 +9,8 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogSpace } from './config';
+import { boxesOf } from './boxes';
+import { campaignActive } from './format';
 import { turnOff } from './push';
 import { AppState } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -802,7 +804,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const livePromos = useMemo(() => (isPro ? [] : (cat.doc.promotions ?? [])), [isPro, cat.doc]);
   const promoNow = usePromoClock(livePromos);
   const promoCountry = accountCountry || null;
-  const { catalog, byId } = useMemo(() => discounted(space, livePromos, promoCountry, promoNow), [space, livePromos, promoCountry, promoNow]);
+  const priced = useMemo(() => discounted(space, livePromos, promoCountry, promoNow), [space, livePromos, promoCountry, promoNow]);
+  const campaigns = useMemo(() => docCampaigns(cat.doc), [cat.doc]);
+  const { catalog } = priced;
+  // Box des annonces en cours : commandables, mais jamais parmi les produits du marché.
+  const byId = useMemo(() => (isPro ? priced.byId : { ...priced.byId, ...boxesOf(campaigns.filter((c) => campaignActive(c)), clientCurrency) }), [isPro, priced, campaigns, clientCurrency]);
   const promotions = useMemo(
     () => relevantPromos(livePromos, catalog, promoCountry, clientCurrency).filter((p) => (p.endsAt === null || Date.parse(p.endsAt) > promoNow) && !(Date.parse(p.startsAt ?? '') > promoNow)),
     [livePromos, catalog, promoCountry, clientCurrency, promoNow],
@@ -827,7 +833,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }, PREFETCH_DELAY_MS);
     return () => clearTimeout(id);
   }, [baseById]);
-  const campaigns = useMemo(() => docCampaigns(cat.doc), [cat.doc]);
   const shelves = useMemo(() => shelvesOf(cat.doc), [cat.doc]);
   const payments = useMemo(() => cat.doc.payments ?? PAYMENTS, [cat.doc]);
   const transportFees = useMemo(() => cat.doc.transport ?? null, [cat.doc]);

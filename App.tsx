@@ -36,6 +36,7 @@ import { onOpenAsked } from './lib/push';
 import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
+import { BoxScreen } from './screens/BoxScreen';
 import { PromoScreen } from './screens/PromoScreen';
 import { CheckoutScreen } from './screens/CheckoutScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
@@ -85,6 +86,7 @@ function Root() {
       if (navigation.canGoBack()) navigation.dispatch(StackActions.popToTop());
       setTab(kind === 'commandes' ? 'orders' : 'home');
       if (kind === 'promo' && value) navigation.navigate('Promo', { id: value });
+      if (kind === 'box' && value) navigation.navigate('Box', { id: value });
       if (kind === 'produit' && value && byId[value]) navigation.navigate('Product', { id: value });
     }, 700);
     return () => clearTimeout(id);
@@ -165,6 +167,7 @@ function stack(accountId: string, onNav: () => void) {
           options={({ route }) => ({ animation: route.params.fly ? 'fade' : 'slide_from_right' })}
         />
         <Stack.Screen name="Promo" component={PromoScreen} />
+        <Stack.Screen name="Box" component={BoxScreen} />
         <Stack.Screen name="Checkout" component={CheckoutCurtain} options={CURTAIN_OPTIONS} />
         <Stack.Screen name="Request" component={RequestCurtain} options={CURTAIN_OPTIONS} />
         <Stack.Screen

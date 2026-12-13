@@ -114,7 +114,7 @@ function Segment({ index, total, width, scrollX, onPress }: { index: number; tot
 const NO_PROMOS: Promo[] = [];
 
 /** Haut du Marché : les promotions, puis les annonces, en grand et bord à bord. `null` s'il n'y en a pas. */
-export function HomeHero({ width, height, onOpen, campaigns, products, promos = NO_PROMOS, currency = 'EUR', onPromo }: {
+export function HomeHero({ width, height, onOpen, campaigns, products, promos = NO_PROMOS, currency = 'EUR', onPromo, onBox }: {
   width: number;
   height: number;
   onOpen: (id: string) => void;
@@ -123,6 +123,7 @@ export function HomeHero({ width, height, onOpen, campaigns, products, promos = 
   promos?: Promo[];
   currency?: string;
   onPromo?: (id: string) => void;
+  onBox: (id: string) => void;
 }) {
   const slides = useMemo(
     () => [...promos.map((p) => promoSlide(p, currency)), ...campaigns.map((c, i) => campaignSlide(c, products, i)).filter((s): s is HeroSlide => !!s)],
@@ -152,11 +153,12 @@ export function HomeHero({ width, height, onOpen, campaigns, products, promos = 
 
   if (count === 0) return null;
   const press = (s: HeroSlide) => {
-    if (!s.promoId && !s.productId) return undefined;
+    if (!s.promoId && !s.productId && !s.boxId) return undefined;
     return () => {
       tick();
       touched.current = true;
       if (s.promoId) onPromo?.(s.promoId);
+      else if (s.boxId) onBox(s.boxId);
       else if (s.productId) onOpen(s.productId);
     };
   };

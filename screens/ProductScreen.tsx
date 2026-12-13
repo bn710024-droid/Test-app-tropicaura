@@ -40,6 +40,7 @@ import { PressableScale } from '../components/PressableScale';
 import { SeasonStrip } from '../components/SeasonStrip';
 import { Stepper } from '../components/Stepper';
 import { useFlight } from '../lib/flight';
+import { boxAmount } from '../lib/box';
 import { CATEGORY_LABEL, Product } from '../lib/data';
 import {
   money,
@@ -190,7 +191,10 @@ export function ProductScreen() {
   const first = byId[params.id] ?? catalog[0];
   // L'anneau parcouru en glissant, en boucle, depuis le produit ouvert : tout le catalogue de
   // l'espace, sans restriction de rayon ni de famille.
-  const ring = catalog;
+  // Ouverte depuis une box : seulement ses produits, et rien à acheter ici.
+  const box = params.box ? byId[params.box]?.box : undefined;
+  const readOnly = !!params.box;
+  const ring = useMemo(() => (box ? box.items.map((i) => byId[i.productId]).filter((x): x is Product => !!x) : catalog), [box, byId, catalog]);
   const count = ring.length;
   const [index, setIndex] = useState(() =>
     Math.max(
@@ -223,6 +227,7 @@ export function ProductScreen() {
   const offersHere = promotions.filter((x) =>
     x.kind === 'remise' ? p.promo?.id === x.id : !p.noPrice && promoCovers(x, { id: p.id, category: p.category }) && (!p.promo || x.includePromos),
   );
+  const inBox = box?.items.find((i) => i.productId === p.id);
   const inCart = cart[buy.id] ?? 0;
   // Première mise au panier : la quantité minimale configurée. Ensuite : un palier de plus.
   // Changer de sélection repart du minimum : les règles ne sont pas les mêmes.
@@ -348,11 +353,11 @@ export function ProductScreen() {
   const viewRing = useMemo(
     () =>
       ring.map((x) => {
-        const f = selectedFormat(x, formats);
+        const f = readOnly ? undefined : selectedFormat(x, formats);
         const img = f?.preview ?? x.image;
         return img === x.image ? x : { ...x, image: img };
       }),
-    [ring, formats],
+    [ring, formats, readOnly],
   );
 
   // Le même geste est posé sur deux zones : le visuel et le bloc d'informations.
@@ -642,7 +647,7 @@ export function ProductScreen() {
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         // Pros : la fin de la fiche (prix, bouton programme) reste au-dessus du dégradé du quai.
-        contentContainerStyle={{ paddingBottom: 150 + bottom + 44 + (isPro ? 56 : 0) }}
+        contentContainerStyle={{ paddingBottom: readOnly ? bottom + 40 : 150 + bottom + 44 + (isPro ? 56 : 0) }}
       >
         <GestureDetector gesture={panStage} touchAction="pan-y">
           <View style={[styles.stage, { height: stageH + top + 96 }]}>
@@ -723,6 +728,7 @@ export function ProductScreen() {
                   />
                 );
               })}
+            {!readOnly && (
             <HeartButton
               active={fav}
               name={p.name}
@@ -734,6 +740,7 @@ export function ProductScreen() {
               }}
               style={{ position: 'absolute', right: 19, top: top + 66 }}
             />
+            )}
           </View>
         </GestureDetector>
 
@@ -806,7 +813,14 @@ export function ProductScreen() {
                     ? [selFormat.label + (selFormat.grams ? ` · contient ${contentsText(selFormat.grams)}` : ''), p.origin].filter(Boolean).join(' · ')
                     : [p.variety, p.origin].filter(Boolean).join(' · ')}
                 </Text>
-                <View style={styles.priceRow}>
+                {inBox && (
+                  <View style={styles.inBox}>
+                    <Ionicons name="gift-outline" size={19} color={C.leaf} />
+                    <Text style={styles.inBoxText}>Dans la box</Text>
+                    <Text style={styles.inBoxAmount}>{boxAmount(inBox)}</Text>
+                  </View>
+                )}
+                {!readOnly && <View style={styles.priceRow}>
                   <Text style={styles.price}>{priceText(buy)}</Text>
                   <WasPrice product={buy} style={styles.was} />
                   <Text style={styles.priceUnit}>
@@ -814,9 +828,9 @@ export function ProductScreen() {
                     {buy.mode ? ` · ${buy.mode}` : ''}
                   </Text>
                   {!isPro && p.reviews > 0 && <Text style={styles.reviews}>{p.reviews} avis</Text>}
-                </View>
+                </View>}
                 {/* Offres en cours sur ce produit : chacune ouvre sa page, sauf la remise propre à ce produit (on y est déjà). */}
-                {offersHere.map((promo) => (
+                {!readOnly && offersHere.map((promo) => (
                   <Pressable key={promo.id} disabled={!!promo.own} onPress={() => nav.navigate('Promo', { id: promo.id })} accessibilityRole={promo.own ? 'text' : 'button'} accessibilityLabel={`Offre ${promo.name}`} style={({ pressed }) => [styles.offer, { borderColor: `${themeOf(promo.theme).accent}55` }, pressed && { opacity: 0.75 }]}>
                     <View style={[styles.offerTag, { backgroundColor: themeOf(promo.theme).accent }]}>
                       <Text style={styles.offerTagText}>{promoTag(promo)}</Text>
@@ -830,7 +844,7 @@ export function ProductScreen() {
                     {!promo.own && <Ionicons name="chevron-forward" size={17} color={C.textDim} />}
                   </Pressable>
                 ))}
-                {selFormat?.grams ? (
+                {!readOnly && selFormat?.grams ? (
                   <Text style={styles.contents}>
                     Contenu : {contentsText(selFormat.grams)} par {selFormat.noun[0]} · contenu total{' '}
                     {contentsText(selFormat.grams * qty)}
@@ -857,7 +871,7 @@ export function ProductScreen() {
               <Animated.View entering={FadeInDown.delay(240).duration(460)}>
                 {/* Description propre à l'emballage choisi, la description générale reste
                     affichée en complément. */}
-                {selFormat?.description && (
+                {!readOnly && selFormat?.description && (
                   <Text style={[styles.description, styles.formatDescription]}>
                     {selFormat.description}
                   </Text>
@@ -872,7 +886,7 @@ export function ProductScreen() {
               {/* Choix de l'emballage : seulement si le produit en a d'actifs. Produit frais :
                   aucun n'est coché, « Produit initial » revient au produit nu. Produit emballé :
                   ouvert sur son emballage par défaut. */}
-              {!isPro && (p.formats?.length ?? 0) > 0 && (
+              {!isPro && !readOnly && (p.formats?.length ?? 0) > 0 && (
                 <View
                   ref={formatsRef}
                   style={styles.formats}
@@ -918,7 +932,7 @@ export function ProductScreen() {
             </View>
           </GestureDetector>
 
-          {similar.length > 0 && (
+          {!readOnly && similar.length > 0 && (
             <View ref={similarRef}>
               <Text style={[styles.cardTitle, styles.similarTitle]} accessibilityRole="header">
                 {isPro ? 'Autres produits' : 'Dans le même rayon'}
@@ -955,6 +969,9 @@ export function ProductScreen() {
           {p.name}
         </Animated.Text>
         {/* Bouton panier : c'est là que tombe le produit ajouté (lib/cartDrop.tsx), il rebondit à l'arrivée. */}
+        {readOnly ? (
+          <View style={{ width: 46 }} />
+        ) : (
         <Animated.View ref={cartTarget} collapsable={false} style={cartBumpStyle}>
           <RoundButton
             icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
@@ -963,6 +980,7 @@ export function ProductScreen() {
             onPress={goToCart}
           />
         </Animated.View>
+        )}
       </View>
 
       {isPro && p.proSheet && (
@@ -975,8 +993,8 @@ export function ProductScreen() {
         />
       )}
 
-      {/* Quai d'achat */}
-      <View style={[styles.dock, { paddingBottom: bottom + 6 }]}>
+      {/* Quai d'achat (absent d'une fiche ouverte depuis une box) */}
+      {!readOnly && <View style={[styles.dock, { paddingBottom: bottom + 6 }]}>
         {/* Fond plein sous les boutons (rien ne transparaît), fondu court au-dessus : le titre reste lisible. */}
         <View style={styles.dockSolid} />
         <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.dockFade} />
@@ -1030,7 +1048,7 @@ export function ProductScreen() {
             </View>
           </PressableScale>
         </View>
-      </View>
+      </View>}
     </View>
   );
 }
@@ -1103,6 +1121,9 @@ const styles = StyleSheet.create({
   ratingValue: { color: C.text, fontFamily: F.heavy, fontSize: 18 },
   variety: { marginTop: 4, color: C.textDim, fontFamily: F.semi, fontSize: 15, lineHeight: 21 },
   priceRow: { marginTop: 14, flexDirection: 'row', alignItems: 'baseline', gap: 7 },
+  inBox: { marginTop: 16, minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: R.md, borderWidth: 1, borderColor: 'rgba(168,213,79,0.4)', backgroundColor: C.surface },
+  inBoxText: { flex: 1, color: C.textDim, fontFamily: F.bold, fontSize: 15 },
+  inBoxAmount: { color: C.text, fontFamily: F.heavy, fontSize: 19, fontVariant: ['tabular-nums'] },
   price: { color: C.text, fontFamily: F.heavy, fontSize: 24, fontVariant: ['tabular-nums'] },
   was: { fontSize: 15, lineHeight: 20 },
   offer: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 12, borderRadius: R.md, borderWidth: 1, backgroundColor: C.surface },

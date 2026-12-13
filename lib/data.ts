@@ -155,6 +155,10 @@ export type Product = {
   formatGrams?: number | null;
   /** Devise du prix de cette ligne (ISO 4217) ; défaut : EUR. */
   currency?: string;
+  /** Box d'une annonce (lib/boxes.ts) : son contenu, sa phrase, la fin de l'annonce. */
+  box?: import('./box').Box;
+  boxText?: string;
+  boxEnds?: string | null;
   /** Espace Pros : la fiche pro (statut, compte à rebours, calibres, logistique, médias…). */
   proSheet?: import('./pro').ProSheetDoc;
   /**
@@ -1274,7 +1278,9 @@ export type Campaign = {
   /** Identifiant de l'annonce dans la tour. */
   key?: string;
   /** Annonce illustrée : bouton (`button`), toucher l'image (`tap`) ou image seule (`none`). */
-  link?: 'button' | 'tap' | 'none';
+  link?: 'button' | 'tap' | 'none' | 'box';
+  /** Box vendue par l'annonce (`link: 'box'`). */
+  box?: import('./box').Box;
   accent: string;
   body: string;
   /** Image de fond plein cadre du bandeau. */
