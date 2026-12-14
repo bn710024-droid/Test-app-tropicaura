@@ -19,7 +19,7 @@ type Item = { id: TabId; label: string; icon: IconName; iconOff: IconName };
 
 const RETAIL: Item[] = [
   { id: 'home', label: 'Marché', icon: 'home', iconOff: 'home-outline' },
-  { id: 'favorites', label: 'Favoris', icon: 'heart', iconOff: 'heart-outline' },
+  { id: 'videos', label: 'Vidéos', icon: 'play-circle', iconOff: 'play-circle-outline' },
   { id: 'cart', label: 'Panier', icon: 'bag-handle', iconOff: 'bag-handle-outline' },
   { id: 'orders', label: 'Commandes', icon: 'receipt', iconOff: 'receipt-outline' },
   { id: 'profile', label: 'Profil', icon: 'person', iconOff: 'person-outline' },
@@ -132,14 +132,14 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
                 item={item}
                 active={tab === item.id}
                 badge={
-                  item.id === 'favorites'
+                  item.id === 'videos'
                     ? newVideoCount
                     : item.id === 'cart' || item.id === 'requests'
                       ? cartCount
                       : 0
                 }
                 badgeNoun={
-                  item.id === 'favorites'
+                  item.id === 'videos'
                     ? ['nouvelle vidéo', 'nouvelles vidéos']
                     : ['article', 'articles']
                 }

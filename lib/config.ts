@@ -50,7 +50,7 @@ export const PRO_STEP_KG = 100;
 export const PRO_MAX_KG = 100000;
 
 /**
- * Vidéos de l'équipe (espace « Découvrir »).
+ * Vidéos de l'équipe (onglet Vidéos).
  *
  * VIDEOS_ENDPOINT : adresse du futur outil de publication. Tant qu'elle vaut `null`, l'application
  * montre les vidéos de démonstration embarquées et les vues ne sont comptées que sur l'appareil.
@@ -59,7 +59,7 @@ export const VIDEOS_ENDPOINT: string | null = CONTROL_TOWER
   ? `${CONTROL_TOWER}/api/publications?public=videos`
   : null;
 
-/** Publications photo de l'équipe (Favoris › Découvrir › Photos), publiées par la tour. */
+/** Publications photo de l'équipe (Vidéos › Photos), publiées par la tour. */
 export const POSTS_ENDPOINT: string | null = CONTROL_TOWER
   ? `${CONTROL_TOWER}/api/publications?public=photos`
   : null;

@@ -91,7 +91,7 @@ const dataKey = (accountId: string) => `primeur:data:v1:${accountId}`;
 /** Données d'avant la création des comptes : reprises par le premier compte créé. */
 const LEGACY_KEY = 'primeur:v1';
 
-export type TabId = 'home' | 'favorites' | 'cart' | 'requests' | 'orders' | 'profile';
+export type TabId = 'home' | 'videos' | 'cart' | 'requests' | 'orders' | 'profile';
 
 // ───────────── Comptes
 export type AccountType = 'particulier' | 'pro';
@@ -658,9 +658,9 @@ type Store = Persisted & {
 
   /** Vidéos de l'équipe visibles par ce compte, de la plus récente à la plus ancienne. */
   videos: TeamVideo[];
-  /** Publications photo de l'équipe pour ce type de compte (Favoris › Découvrir › Photos). */
+  /** Publications photo de l'équipe pour ce type de compte (Vidéos › Photos). */
   posts: PhotoPost[];
-  /** Nombre de vidéos pas encore regardées : c'est le compteur de l'onglet Favoris. */
+  /** Nombre de vidéos pas encore regardées : c'est le compteur de l'onglet Vidéos. */
   newVideoCount: number;
   markWatched: (id: string) => void;
   /** J'aime et commentaires : enregistrés sur l'appareil, pas encore transmis à l'équipe. */
@@ -1347,8 +1347,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [boxId, sendToTeam]);
 
   // Vues, J'aime et commentaires : l'état complet part vers la tour 2 s après chaque geste, et
-  // repart à la relecture suivante s'il n'est pas passé. Le nom du compte n'est pas envoyé : la
-  // fenêtre des commentaires ne prévient pas encore le client qu'il accompagnerait ses gestes.
+  // repart à la relecture suivante s'il n'est pas passé. Le prénom seul les accompagne : la
+  // fenêtre des commentaires l'annonce, et il signe un commentaire que l'équipe affiche.
   const reactionsDirty = useRef(false);
   const pushReactions = useCallback(() => {
     const { data: d, account: acc } = live.current;
@@ -1357,7 +1357,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       list.map((c) => ({ id: c.id, publicationId, text: c.text, at: c.at })),
     );
     sendReactions({
-      account: { id: acc.id, name: '', type: acc.type === 'pro' ? 'pro' : 'particulier' },
+      account: { id: acc.id, name: acc.name.trim().split(/\s+/)[0], type: acc.type === 'pro' ? 'pro' : 'particulier' },
       views: d.watched,
       likes: d.likes,
       comments,

@@ -36,7 +36,7 @@ export function Stepper({
       <Pressable
         scaleTo={0.86}
         onPress={() => {
-          tick();
+          tick(null); // le panier a déjà son son (LiveSignals)
           onMinus();
         }}
         disabled={!canMinus}
@@ -72,7 +72,7 @@ export function Stepper({
       <Pressable
         scaleTo={0.86}
         onPress={() => {
-          tick();
+          tick(null); // le panier a déjà son son (LiveSignals)
           onPlus();
         }}
         disabled={!canPlus}

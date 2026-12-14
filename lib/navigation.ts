@@ -5,6 +5,8 @@ export type RootStackParamList = {
   /** `fly` : ouverte depuis une carte du catalogue, la photo fait la transition. */
   /** `box` : fiche ouverte depuis une box, en simple lecture (rien à acheter). */
   Product: { id: string; fly?: boolean; box?: string };
+  /** Produits gardés (cœur du Marché, Profil). */
+  Favorites: undefined;
   /** Page d'une box vendue par une annonce. */
   Box: { id: string };
   /** Page d'une promotion (remise, cadeau, livraison offerte). */

@@ -11,8 +11,10 @@ import {
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,  withTiming,
+  useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
+import { touch } from '../lib/haptics';
 import { spring } from '../lib/spring';
 
 const AnimatedPressable = Animated.createAnimatedComponent(RNPressable);
@@ -33,7 +35,7 @@ type Props = PressableProps & {
  * comme avant. Si le système demande moins d'animations, seul le changement d'opacité reste.
  */
 export const Pressable = forwardRef<View, Props>(function Pressable(
-  { style, children, onPressIn, onPressOut, feedback = 'scale', scaleTo = 0.97, ...rest },
+  { style, children, onPress, onPressIn, onPressOut, feedback = 'scale', scaleTo = 0.97, ...rest },
   ref,
 ) {
   const [pressed, setPressed] = useState(false);
@@ -49,6 +51,14 @@ export const Pressable = forwardRef<View, Props>(function Pressable(
     <AnimatedPressable
       ref={ref}
       {...rest}
+      // Chaque bouton se sent sous le doigt (lib/haptics.ts), puis fait ce qu'il doit faire.
+      onPress={
+        onPress &&
+        ((e: GestureResponderEvent) => {
+          touch();
+          onPress(e);
+        })
+      }
       onPressIn={(e: GestureResponderEvent) => {
         setPressed(true);
         if (moves) scale.value = withTiming(scaleTo, { duration: 80 });

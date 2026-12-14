@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { pushState, readPrefs, turnOff, turnOn, type PushPrefs, type PushState } from '../lib/push';
-import { play, setSoundsOn, soundsOn } from '../lib/sounds';
 import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 import { useToast } from '../lib/toast';
@@ -58,16 +57,16 @@ function usePush() {
   return { state, prefs, busy, apply };
 }
 
-/** Profil : notifications du téléphone et sons de l'application. */
+/** Profil : notifications du téléphone. Les sons et les vibrations font partie de l'application : aucun réglage. */
 export function NotificationsCard({ style }: { style?: ViewStyle }) {
   const { isPro } = useStore();
   const { state, prefs, busy, apply } = usePush();
-  const [sounds, setSounds] = useState(soundsOn);
   const on = state === 'allume';
+  if (!state || state === 'absent') return null;
   return (
     <View style={style}>
       <Text style={styles.head} accessibilityRole="header">
-        {state && state !== 'absent' ? 'Notifications et sons' : 'Sons'}
+        Notifications
       </Text>
       {state === 'installer' && (
         <View style={styles.hint}>
@@ -89,16 +88,6 @@ export function NotificationsCard({ style }: { style?: ViewStyle }) {
           <SwitchRow title="Offres et nouveautés" detail="Seulement les vraies bonnes affaires." value={on && prefs.offers} busy={busy} onChange={(v) => apply({ orders: on && prefs.orders, offers: v })} />
         </>
       )}
-      <SwitchRow
-        title="Sons de l’application"
-        detail="Ajout au panier, commande envoyée…"
-        value={sounds}
-        onChange={(v) => {
-          setSoundsOn(v);
-          setSounds(v);
-          if (v) play('love');
-        }}
-      />
     </View>
   );
 }

@@ -11,6 +11,13 @@ def search(page, text):
     page.get_by_label('Rechercher un fruit ou un légume').fill(text)
 
 
+def open_cart(page):
+    """Le panier s'ouvre par la fiche produit, ou par la barre du bas."""
+    button = page.get_by_role('button', name='Ouvrir le panier')
+    tab = page.get_by_role('tab', name=re.compile('^Panier'))
+    (button if button.count() and button.first.is_visible() else tab).first.click()
+
+
 DIST = pathlib.Path(__file__).resolve().parent.parent / 'dist'
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -132,7 +139,7 @@ with sync_playwright() as pw:
 
     page.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click()
     page.wait_for_timeout(700)
-    page.get_by_role('button', name='Ouvrir le panier').first.click()
+    open_cart(page)
     page.get_by_role('heading', name='MON PANIER').first.wait_for(timeout=10000)
     check('cart line shows format + unit', page.get_by_text(re.compile('Pot · 4,50')).count() >= 1
           and page.get_by_text(re.compile('4,50.*le pot')).count() >= 1)
@@ -210,7 +217,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(1000)
     page.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click()
     page.wait_for_timeout(500)
-    page.get_by_role('button', name='Ouvrir le panier').first.click()
+    open_cart(page)
     page.wait_for_timeout(1000)
     check('cart: deux lignes distinctes (initial + pot)', page.get_by_text(re.compile('Pot · 5,20')).count() == 1
           and page.get_by_text('5,20 €', exact=True).count() >= 1 and page.get_by_text('3,90 €', exact=True).count() >= 1)
@@ -359,7 +366,7 @@ with sync_playwright() as pw:
     page3.get_by_text('Dans le même rayon').wait_for(timeout=15000)
     page3.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click()
     page3.wait_for_timeout(500)
-    page3.get_by_role('button', name='Ouvrir le panier').first.click()
+    open_cart(page3)
     page3.get_by_role('button', name=re.compile('^Commander')).click()
     page3.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
     check('checkout: pas de choix « pour moi / pour un proche » obligatoire, simple lien',
@@ -415,7 +422,7 @@ with sync_playwright() as pw:
         pg.get_by_role('button', name=re.compile('^Pomme Gala')).first.click()
         pg.get_by_text('Dans le même rayon').wait_for(timeout=15000)
         pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click(); pg.wait_for_timeout(500)
-        pg.get_by_role('button', name='Ouvrir le panier').first.click()
+        open_cart(pg)
         pg.get_by_role('button', name=re.compile('^Commander')).click()
         pg.get_by_role('heading', name='Votre commande').wait_for(timeout=15000)
         pg.wait_for_timeout(2500)
@@ -470,7 +477,7 @@ with sync_playwright() as pw:
     pg.get_by_role('radio', name=re.compile('^Sachet')).first.click(); pg.wait_for_timeout(400)
     pg.get_by_role('button', name=re.compile('^Ajouter .* au panier')).click(); pg.wait_for_timeout(1300)
     pg.get_by_role('button', name='Retour').first.click(); pg.wait_for_timeout(800)
-    pg.get_by_role('button', name='Ouvrir le panier').first.click(); pg.wait_for_timeout(800)
+    open_cart(pg); pg.wait_for_timeout(800)
     print('   panier :', pg.evaluate("() => { const k = Object.keys(localStorage).find(k => k.startsWith('primeur:data:v1:')); return JSON.parse(localStorage.getItem(k)).cart }"))
     pg.screenshot(path='/tmp/shot-deux-devises-panier.png')
     pg.get_by_role('button', name=re.compile('^Commander')).click()

@@ -7,12 +7,13 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withSequence,  withTiming,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { TabId } from '../lib/store';
-import { C, F, R, shadow } from '../lib/theme';
+import { C, F, R, V, shadow } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 import { useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
@@ -23,12 +24,12 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tab = { id: TabId; label: string; icon: IconName; iconOff: IconName; width: number };
 
 const HOME: Tab = { id: 'home', label: 'Marché', icon: 'home', iconOff: 'home-outline', width: 56 };
-const FAVORITES: Tab = {
-  id: 'favorites',
-  label: 'Favoris',
-  icon: 'heart',
-  iconOff: 'heart-outline',
-  width: 54,
+const VIDEOS: Tab = {
+  id: 'videos',
+  label: 'Vidéos',
+  icon: 'play-circle',
+  iconOff: 'play-circle-outline',
+  width: 48,
 };
 const ORDERS: Tab = {
   id: 'orders',
@@ -48,7 +49,7 @@ const PROFILE: Tab = {
 /** Particuliers : un panier que l'on paie. */
 const RETAIL_TABS: Tab[] = [
   HOME,
-  FAVORITES,
+  VIDEOS,
   { id: 'cart', label: 'Panier', icon: 'bag-handle', iconOff: 'bag-handle-outline', width: 50 },
   ORDERS,
   PROFILE,
@@ -57,7 +58,7 @@ const RETAIL_TABS: Tab[] = [
 /** Professionnels : des demandes envoyées à l'équipe, puis des commandes prises en charge. */
 const PRO_TABS: Tab[] = [
   HOME,
-  FAVORITES,
+  VIDEOS,
   {
     id: 'requests',
     label: 'Demandes',
@@ -233,7 +234,7 @@ function TabItem({
         ]}
       >
         <View ref={dropTarget} collapsable={false} style={disc}>
-          <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, discStyle]} />
+          <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, tab.id === 'videos' && { backgroundColor: V.sun }, discStyle]} />
           <Animated.View style={[styles.iconLayer, offStyle]}>
             <Ionicons name={tab.iconOff} size={20} color={C.textDim} />
           </Animated.View>
@@ -241,8 +242,8 @@ function TabItem({
             <Ionicons name={tab.icon} size={20} color={C.onLeaf} />
           </Animated.View>
           {badge > 0 && (
-            <View style={[styles.badge, active && styles.badgeOn]}>
-              <Text style={[styles.badgeText, active && { color: C.leaf }]}>
+            <View style={[styles.badge, tab.id === 'videos' && { backgroundColor: V.sun }, active && styles.badgeOn, active && tab.id === 'videos' && { borderColor: V.sun, backgroundColor: C.onLeaf }]}>
+              <Text style={[styles.badgeText, active && { color: tab.id === 'videos' ? V.sun : C.leaf }]}>
                 {badge > 9 ? '9+' : badge}
               </Text>
             </View>
@@ -286,7 +287,7 @@ export function TabBar({
   jump: SharedValue<TabJump | null>;
   onChange: (t: TabId) => void;
   cartCount: number;
-  /** Vidéos de l'équipe pas encore regardées : compteur posé sur Favoris. */
+  /** Vidéos de l'équipe pas encore regardées : compteur posé sur Vidéos. */
   newVideos: number;
   pro: boolean;
 }) {
@@ -321,14 +322,14 @@ export function TabBar({
             active={tab === t.id}
             metrics={metrics}
             badge={
-              t.id === 'favorites'
+              t.id === 'videos'
                 ? newVideos
                 : t.id === 'cart' || t.id === 'requests'
                   ? shownCart
                   : 0
             }
             badgeNoun={
-              t.id === 'favorites'
+              t.id === 'videos'
                 ? ['nouvelle vidéo', 'nouvelles vidéos']
                 : ['article', 'articles']
             }

@@ -23,6 +23,19 @@ export const C = {
   moss: '#33501C',
 };
 
+/**
+ * Espace vidéo : l'orange de la mangue mûre sur un brun presque noir. Couleur chaude, qui donne
+ * faim et attire l'œil sur un seul bouton ; le vert reste la couleur du marché et des achats.
+ */
+export const V = {
+  sun: '#FFA63D',
+  sunWash: 'rgba(255,166,61,0.16)',
+  onSun: '#1F1203',
+  night: '#120D08',
+  sheet: '#1A130C',
+  line: 'rgba(255,226,190,0.12)',
+};
+
 export const F = {
   display: 'Fraunces_600SemiBold',
   displayItalic: 'Fraunces_300Light_Italic',

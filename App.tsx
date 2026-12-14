@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -33,11 +33,13 @@ import { CartDropProvider } from './lib/cartDrop';
 import { Curtain } from './components/Curtain';
 import { LiveSignals } from './components/LiveSignals';
 import { onOpenAsked } from './lib/push';
+import { play } from './lib/sounds';
 import { C, CLIP, MAX_WIDTH } from './lib/theme';
 import { ToastProvider } from './lib/toast';
 import { AuthScreen } from './screens/AuthScreen';
 import { BoxScreen } from './screens/BoxScreen';
 import { PromoScreen } from './screens/PromoScreen';
+import { FavoritesScreen } from './screens/FavoritesScreen';
 import { CheckoutScreen } from './screens/CheckoutScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { MainScreen } from './screens/MainScreen';
@@ -67,7 +69,14 @@ function Root() {
   const tab = useTab();
   // Écrans ouverts par-dessus les onglets (fiche, commande, historique…).
   const [opened, setOpened] = useState(0);
-  const onNav = useCallback(() => setOpened(navigation.isReady() ? (navigation.getRootState()?.index ?? 0) : 0), []);
+  const depth = useRef(0);
+  const onNav = useCallback(() => {
+    const now = navigation.isReady() ? (navigation.getRootState()?.index ?? 0) : 0;
+    // Une page qui s'ouvre ou se referme s'entend, très doucement.
+    if (now !== depth.current) play(now > depth.current ? 'open' : 'close');
+    depth.current = now;
+    setOpened(now);
+  }, []);
   // Retour du téléphone : referme l'écran du dessus, puis revient au Marché, puis quitte le site.
   useBrowserBack(account ? opened + (tab === 'home' ? 0 : 1) : 0, () => {
     if (navigation.isReady() && navigation.canGoBack()) navigation.goBack();
@@ -166,6 +175,7 @@ function stack(accountId: string, onNav: () => void) {
           // Ouverte depuis une carte, la fiche apparaît en fondu : sa photo arrive de la carte.
           options={({ route }) => ({ animation: route.params.fly ? 'fade' : 'slide_from_right' })}
         />
+        <Stack.Screen name="Favorites" component={FavoritesScreen} />
         <Stack.Screen name="Promo" component={PromoScreen} />
         <Stack.Screen name="Box" component={BoxScreen} />
         <Stack.Screen name="Checkout" component={CheckoutCurtain} options={CURTAIN_OPTIONS} />

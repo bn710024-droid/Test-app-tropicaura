@@ -1,10 +1,21 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from './Tap';
 import { C, F, MAX_WIDTH } from '../lib/theme';
+import { play } from '../lib/sounds';
 import { useFrame } from '../lib/useFrame';
+
+/** Une fenêtre qui s'ouvre ou se referme s'entend, très doucement. */
+export function useSheetSound(visible: boolean) {
+  const before = useRef(visible);
+  useEffect(() => {
+    if (before.current === visible) return;
+    before.current = visible;
+    play(visible ? 'open' : 'close');
+  }, [visible]);
+}
 
 /** Panneau qui monte du bas de l'écran : titre, bouton de fermeture, contenu libre. */
 export function Sheet({
@@ -19,6 +30,7 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const { bottom, height } = useFrame();
+  useSheetSound(visible);
   return (
     <Modal
       visible={visible}

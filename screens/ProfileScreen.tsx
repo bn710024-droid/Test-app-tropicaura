@@ -46,6 +46,8 @@ export function ProfileScreen() {
   const nav = useNavigation<Nav>();
   const {
     account,
+    favorites,
+    byId,
     isPro,
     address,
     addresses,
@@ -314,6 +316,13 @@ export function ProfileScreen() {
           </View>
         )}
 
+        <Pressable onPress={() => nav.navigate('Favorites')} accessibilityRole="button" accessibilityLabel="Mes favoris" style={[styles.card, styles.favorites]}>
+          <Ionicons name="heart" size={22} color={C.heart} />
+          <Text style={[styles.cardTitle, { flex: 1 }]}>Mes favoris</Text>
+          <Text style={styles.favCount}>{favorites.filter((id) => byId[id]).length}</Text>
+          <Ionicons name="chevron-forward" size={18} color={C.textDim} />
+        </Pressable>
+
         <NotificationsCard style={styles.card} />
 
         <View style={styles.card}>
@@ -376,6 +385,8 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  favorites: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  favCount: { color: C.textDim, fontFamily: F.heavy, fontSize: 15, fontVariant: ['tabular-nums'] },
   card: {
     marginHorizontal: PAD,
     marginBottom: 14,

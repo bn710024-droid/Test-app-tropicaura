@@ -1,7 +1,8 @@
 import { POSTS_ENDPOINT } from './config';
+import { readComments, type PublicComment } from './videos';
 
 /**
- * Publications photo de l'équipe, visibles dans Favoris › Découvrir › Photos : une à dix photos que
+ * Publications photo de l'équipe, visibles dans Vidéos › Photos : une à dix photos que
  * l'on fait défiler de côté, avec une description dessous. Seule l'équipe publie, depuis la tour
  * de contrôle. Comme les vidéos, elles ne mènent à aucun produit : on les regarde, on les aime,
  * on les commente.
@@ -15,6 +16,7 @@ export type PhotoPost = {
   /** Date de publication, au format AAAA-MM-JJ. */
   publishedAt: string;
   audience: 'tous' | 'particulier' | 'pro';
+  comments?: PublicComment[];
 };
 
 /** Publications visibles pour un type de compte, de la plus récente à la plus ancienne. */
@@ -51,6 +53,7 @@ export async function fetchPhotoPosts(space: 'b2c' | 'b2b' = 'b2c'): Promise<Pho
           description: typeof o.description === 'string' ? o.description : '',
           publishedAt: typeof o.publishedAt === 'string' ? o.publishedAt.slice(0, 10) : '',
           audience: o.audience === 'pro' || o.audience === 'particulier' ? o.audience : 'tous',
+          comments: readComments(o.comments),
         },
       ];
     });

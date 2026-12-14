@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text, View, type TextInput as RNTextInput } from 'react-native';
-import { useCartDrop, useLandedValue } from '../lib/cartDrop';
+import { useCartDrop } from '../lib/cartDrop';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
 import { useNavigation } from '@react-navigation/native';
@@ -137,7 +137,6 @@ export function HomeScreen() {
   const {
     favorites,
     cart,
-    cartCount,
     catalog,
     isPro,
     incoterm,
@@ -155,8 +154,6 @@ export function HomeScreen() {
   } = useStore();
   const toast = useToast();
   const { drop } = useCartDrop();
-  // Compteur du panier : change quand le produit tombe dedans, pas avant (lib/cartDrop.tsx).
-  const shownCart = useLandedValue(cartCount);
   const { width, height, top, bottom, desktop, page } = useFrame();
   const [filter, setFilter] = useState<FilterId>('tout');
   const [query, setQuery] = useState('');
@@ -440,10 +437,9 @@ export function HomeScreen() {
               </>
             )}
             <RoundButton
-              icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
-              label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
-              badge={shownCart}
-              onPress={() => setTab('cart')}
+              icon="heart-outline"
+              label="Ouvrir mes favoris"
+              onPress={() => nav.navigate('Favorites')}
               size={48}
               style={styles.glass}
             />

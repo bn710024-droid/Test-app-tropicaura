@@ -1,7 +1,7 @@
 import { CONTROL_TOWER, VIDEOS_ENDPOINT } from './config';
 
 /**
- * Vidéos publiées par l'équipe, visibles dans Favoris › Découvrir.
+ * Vidéos publiées par l'équipe, visibles dans l'onglet Vidéos.
  * Seule l'équipe publie : il n'y a aucune fonction d'envoi côté utilisateur.
  */
 /**
@@ -14,6 +14,16 @@ export type Media = number | string | { uri: string };
 export const mediaSource = (media: Media) =>
   typeof media === 'string' ? (media ? { uri: media } : null) : media;
 
+/** Commentaire d'un autre client, choisi par l'équipe : son prénom seulement. */
+export type PublicComment = { id: string; name: string; text: string };
+
+export type Topic = 'recolte' | 'recette' | 'coulisses';
+export const TOPICS: { id: Topic; label: string }[] = [
+  { id: 'recolte', label: 'Récoltes' },
+  { id: 'recette', label: 'Recettes' },
+  { id: 'coulisses', label: 'Coulisses' },
+];
+
 export type TeamVideo = {
   id: string;
   title: string;
@@ -24,6 +34,11 @@ export type TeamVideo = {
   source: Media;
   poster: Media;
   audience: 'tous' | 'particulier' | 'pro';
+  /** Catégorie choisie par l'équipe ; absente, la vidéo n'est que dans « Tout ». */
+  topic?: Topic;
+  /** Produits qu'on voit dans la vidéo, le principal d'abord. */
+  productIds?: string[];
+  comments?: PublicComment[];
   /** Vrai pour les exemples embarqués, montés à partir des photos du catalogue. */
   demo: boolean;
 };
@@ -38,6 +53,8 @@ export const DEMO_VIDEOS: TeamVideo[] = [
     durationSec: 8,
     source: require('../assets/videos/mangue-campagne.mp4'),
     poster: require('../assets/videos/mangue-campagne.webp'),
+    topic: 'recolte',
+    productIds: ['mangue', 'mangue-sechee'],
     audience: 'tous',
     demo: true,
   },
@@ -49,6 +66,7 @@ export const DEMO_VIDEOS: TeamVideo[] = [
     durationSec: 8,
     source: require('../assets/videos/commander.mp4'),
     poster: require('../assets/videos/commander.webp'),
+    topic: 'coulisses',
     audience: 'particulier',
     demo: true,
   },
@@ -71,6 +89,8 @@ export const DEMO_VIDEOS: TeamVideo[] = [
     durationSec: 8,
     source: require('../assets/videos/melon-campagne.mp4'),
     poster: require('../assets/videos/melon-campagne.webp'),
+    topic: 'recolte',
+    productIds: ['melon'],
     audience: 'tous',
     demo: true,
   },
@@ -97,7 +117,18 @@ type Published = {
   videoUrl?: unknown;
   posterUrl?: unknown;
   audience?: unknown;
+  topic?: unknown;
+  productIds?: unknown;
+  comments?: unknown;
 };
+
+/** Commentaires reçus de la tour : seuls ceux qui sont bien formés sont gardés. */
+export const readComments = (raw: unknown): PublicComment[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((c: Record<string, unknown> | null) =>
+    typeof c?.id === 'string' && typeof c.text === 'string' && c.text
+      ? [{ id: c.id, name: typeof c.name === 'string' && c.name ? c.name : 'Client', text: c.text }]
+      : [],
+  );
 
 /**
  * Publications de l'équipe. Renvoie `null` tant que l'outil n'est pas connecté (ou injoignable) :
@@ -122,6 +153,9 @@ export async function fetchTeamVideos(space: 'b2c' | 'b2b' = 'b2c'): Promise<Tea
         source: v.videoUrl as string,
         poster: typeof v.posterUrl === 'string' ? v.posterUrl : '',
         audience: v.audience === 'pro' || v.audience === 'particulier' ? v.audience : 'tous',
+        topic: TOPICS.find((t) => t.id === v.topic)?.id,
+        productIds: (Array.isArray(v.productIds) ? v.productIds : []).filter((id): id is string => typeof id === 'string'),
+        comments: readComments(v.comments),
         demo: false,
       }));
   } catch {

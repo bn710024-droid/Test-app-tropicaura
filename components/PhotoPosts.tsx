@@ -3,15 +3,17 @@ import { FlatList, ScrollView, StyleSheet, Text, View, ViewToken } from 'react-n
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { KeepsOwnSwipes, PAGE_SCROLL } from './PageSwipe';
-import { Comments } from './Reels';
-import { Sheet } from './Sheet';
+import { commentTotal } from './Reels';
+import { Comments } from './videos/Comments';
+import { HalfSheet } from './videos/HalfSheet';
 import { TAB_BAR_SPACE } from './TabBar';
 import { Pressable } from './Tap';
 import { formatDay } from '../lib/format';
-import { tick } from '../lib/haptics';
+import { thump, tick } from '../lib/haptics';
+import { play } from '../lib/sounds';
 import type { PhotoPost } from '../lib/posts';
 import { useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
+import { C, F, PAD, R, V } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 
 const LEAF = require('../assets/decor/leaf.webp');
@@ -19,8 +21,8 @@ const LEAF = require('../assets/decor/leaf.webp');
 /**
  * Une publication photo de l'équipe (référence : PhotoPosts du correctif de la tour) : une à dix
  * photos qui défilent de côté, la description dessous, J'aime et commentaires comme les vidéos.
- * Rien n'y mène à un produit. Uniquement les jetons du thème (C, F, R, PAD) et les composants de
- * l'application (Reels › Comments, Sheet, Pressable).
+ * Uniquement les jetons du thème (C, F, R, PAD) et les composants de
+ * l'application (Comments, HalfSheet, Pressable).
  */
 function Post({
   post,
@@ -94,7 +96,11 @@ function Post({
       <View style={styles.bar}>
         <Pressable
           onPress={() => {
-            tick();
+            if (liked) tick('close');
+            else {
+              thump();
+              play('love');
+            }
             onLike(post.id);
           }}
           scaleTo={0.9}
@@ -111,7 +117,7 @@ function Post({
           onPress={() => onComments(post.id)}
           scaleTo={0.9}
           accessibilityRole="button"
-          accessibilityLabel={commentCount > 0 ? `Commentaires, ${commentCount} de vous` : 'Commenter cette publication'}
+          accessibilityLabel={commentCount > 0 ? `Commentaires, ${commentCount}` : 'Commenter cette publication'}
           style={styles.action}
         >
           <Ionicons name="chatbubble-ellipses-outline" size={19} color={C.text} />
@@ -140,7 +146,7 @@ function Post({
 const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 600 };
 
 /**
- * Favoris › Découvrir › Photos : les publications photo de l'équipe, de la plus récente à la plus
+ * Vidéos › Photos : les publications photo de l'équipe, de la plus récente à la plus
  * ancienne. Vues, J'aime et commentaires sont transmis à l'équipe, comme pour les vidéos.
  */
 export function PhotoPosts({ top }: { top: number }) {
@@ -173,23 +179,23 @@ export function PhotoPosts({ top }: { top: number }) {
             post={item}
             width={width}
             liked={likes.includes(item.id)}
-            commentCount={(comments[item.id] ?? []).length}
+            commentCount={commentTotal(comments[item.id], item.comments)}
             onLike={toggleLike}
             onComments={setCommentsFor}
           />
         )}
       />
-      <Sheet visible={!!current} onClose={() => setCommentsFor(null)} title="Commentaires">
+      <HalfSheet visible={!!current} onClose={() => setCommentsFor(null)} title="Commentaires">
         {current && (
           <Comments
-            empty="Aucun commentaire sur cette publication. Écrivez le premier."
             list={comments[current.id] ?? []}
+            others={current.comments}
             name={account?.name ?? ''}
             onAdd={(text) => addComment(current.id, text)}
             onRemove={(id) => removeComment(current.id, id)}
           />
         )}
-      </Sheet>
+      </HalfSheet>
     </>
   );
 }
@@ -238,7 +244,7 @@ const styles = StyleSheet.create({
   actionText: { color: C.text, fontFamily: F.bold, fontSize: 13.5, fontVariant: ['tabular-nums'] },
   dots: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 5, paddingRight: 4 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(245,242,233,0.2)' },
-  dotOn: { width: 16, backgroundColor: C.leaf },
+  dotOn: { width: 16, backgroundColor: V.sun },
   description: {
     paddingHorizontal: PAD,
     paddingTop: 12,

@@ -31,24 +31,24 @@ import { C, CLIP, F } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 import { CartScreen } from './CartScreen';
-import { FavoritesScreen } from './FavoritesScreen';
 import { HomeScreen } from './HomeScreen';
 import { OrdersScreen } from './OrdersScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { RequestsScreen } from './RequestsScreen';
+import { VideosScreen } from './VideosScreen';
 import { spring } from '../lib/spring';
 
 const SCREENS: Record<TabId, React.ComponentType> = {
   home: HomeScreen,
-  favorites: FavoritesScreen,
+  videos: VideosScreen,
   cart: CartScreen,
   requests: RequestsScreen,
   orders: OrdersScreen,
   profile: ProfileScreen,
 };
 
-const RETAIL: TabId[] = ['home', 'favorites', 'cart', 'orders', 'profile'];
-const PRO: TabId[] = ['home', 'favorites', 'requests', 'orders', 'profile'];
+const RETAIL: TabId[] = ['home', 'videos', 'cart', 'orders', 'profile'];
+const PRO: TabId[] = ['home', 'videos', 'requests', 'orders', 'profile'];
 
 /** Sens du geste (voir lib/config) : -1 = le doigt part vers la gauche pour avancer. */
 const DIR = SWIPE_FORWARD;
