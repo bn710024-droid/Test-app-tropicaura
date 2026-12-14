@@ -26,16 +26,25 @@ export type PackPrices = { XOF: number | null; EUR: number | null; USD: number |
 type PackLike = {
   available?: boolean;
   prices?: PackPrices;
+  /** Pays qui ont leur propre prix, dans leur devise. */
+  countryPrices?: { countries: string[]; price: number }[];
   countries?: { mode: 'zone' | 'pays' | 'sauf'; list: string[] };
   isDefault?: boolean;
 };
 
-/** Emballage proposé dans ce pays : actif, un prix dans la devise du pays, pays permis. */
+/** Prix d'un emballage dans un pays : le sien s'il en a un, sinon celui de sa zone ; jamais converti. */
+export function packPriceIn(pack: PackLike, country: string | null | undefined, zones?: Zones): number | null {
+  const code = (country ?? '').toUpperCase();
+  const own = (pack.countryPrices ?? []).find((g) => g.countries.includes(code));
+  const price = own ? own.price : pack.prices?.[currencyOf(code, zones)];
+  return typeof price === 'number' && price > 0 ? price : null;
+}
+
+/** Emballage proposé dans ce pays : actif, un prix dans ce pays, pays permis. */
 export function packVisibleIn(pack: PackLike, country: string | null | undefined, zones?: Zones) {
   if (pack.available === false || !pack.prices) return false;
   const code = (country ?? '').toUpperCase();
-  const price = pack.prices[currencyOf(code, zones)];
-  if (!(typeof price === 'number' && price > 0)) return false;
+  if (packPriceIn(pack, code, zones) === null) return false;
   const list = pack.countries?.list ?? [];
   if (pack.countries?.mode === 'pays') return list.includes(code);
   if (pack.countries?.mode === 'sauf') return !list.includes(code);

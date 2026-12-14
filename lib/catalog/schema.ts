@@ -94,6 +94,8 @@ export type CatalogFormat = {
   settings?: FormatCountrySetting[];
   /** Particuliers, produit emballé : prix de l'emballage entier par devise (null = non vendu dans cette zone). */
   prices?: { XOF: number | null; EUR: number | null; USD: number | null };
+  /** Pays qui ont leur propre prix pour cet emballage, dans leur devise. */
+  countryPrices?: CountryPrice[];
   /** Pays : toutes les zones avec un prix, seulement ces pays, ou sauf ces pays. */
   countries?: { mode: 'zone' | 'pays' | 'sauf'; list: string[] };
   /** Emballage sélectionné à l'ouverture de la fiche. */
@@ -399,14 +401,19 @@ function parseRetail(raw: unknown): RetailOffer | null {
   const max = positive(o.max);
   if (min) offer.min = min;
   if (max) offer.max = max;
-  const byCountry = (Array.isArray(o.countryPrices) ? o.countryPrices : [])
+  const byCountry = parseCountryPrices(o.countryPrices);
+  if (byCountry.length > 0) offer.countryPrices = byCountry;
+  return offer;
+}
+
+/** Prix propres à des pays, tels que publiés ; un groupe sans pays ou sans prix est écarté. */
+function parseCountryPrices(raw: unknown): CountryPrice[] {
+  return (Array.isArray(raw) ? raw : [])
     .map((g) => {
       const r = (g && typeof g === 'object' ? g : {}) as Record<string, unknown>;
       return { countries: countryList(r.countries), price: positive(r.price) };
     })
     .filter((g): g is CountryPrice => g.countries.length > 0 && g.price !== null);
-  if (byCountry.length > 0) offer.countryPrices = byCountry;
-  return offer;
 }
 
 function parseFormat(raw: unknown): CatalogFormat | null {
@@ -430,6 +437,7 @@ function parseFormat(raw: unknown): CatalogFormat | null {
   const settings = (Array.isArray(o.settings) ? o.settings : [])
     .map(parseFormatSetting)
     .filter((s): s is FormatCountrySetting => !!s);
+  const countryPrices = parseCountryPrices(o.countryPrices);
   const preview = (o.preview && typeof o.preview === 'object' ? o.preview : {}) as Record<
     string,
     unknown
@@ -466,6 +474,7 @@ function parseFormat(raw: unknown): CatalogFormat | null {
           return { prices: { XOF: positive(pr.XOF), EUR: positive(pr.EUR), USD: positive(pr.USD) } };
         })()
       : null),
+    ...(countryPrices.length > 0 ? { countryPrices } : null),
     ...(o.countries && typeof o.countries === 'object'
       ? (() => {
           const c = o.countries as Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { currencyOf, packsFor } from '../zones';
+import { currencyOf, packPriceIn, packsFor } from '../zones';
 import type { Campaign, CategoryId, Photo, Product, ProductFormat } from '../data';
 import { CAMPAIGN_ASSETS, FORMAT_ASSETS, PHOTO_ASSETS, PREVIEW_ASSETS } from './embedded';
 import { resolveOffer, resolveFormatsForCountry, visibleIn } from './rules';
@@ -268,7 +268,7 @@ export function retailSpace(
       const packs = packsFor(cp.formats, zoneCountry, doc.zones).map((f) =>
         mapFormat({
           ...f,
-          price: f.prices?.[currency] ?? null,
+          price: packPriceIn(f, zoneCountry, doc.zones),
           currency,
           unitLabel: `le ${f.noun[0]}${f.grams ? ` de ${contentsText(f.grams)}` : ''}`,
         }),
