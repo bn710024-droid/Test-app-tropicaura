@@ -7,6 +7,8 @@ export type RootStackParamList = {
   Product: { id: string; fly?: boolean; box?: string };
   /** Produits gardés (cœur du Marché, Profil). */
   Favorites: undefined;
+  /** Messages reçus : commandes, offres, vidéos (cloche du Marché). */
+  Notifications: undefined;
   /** Page d'une box vendue par une annonce. */
   Box: { id: string };
   /** Page d'une promotion (remise, cadeau, livraison offerte). */

@@ -12,6 +12,7 @@ import { tick } from '../lib/haptics';
 import { useStore, useTab } from '../lib/store';
 import { C, F, R, V } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { useWanted } from '../lib/wanted';
 
 type Kind = 'videos' | 'photos';
 
@@ -34,6 +35,14 @@ export function VideosScreen() {
     if (opensVideos()) setTab('videos');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Notification d'une vidéo ou d'une photo : on l'ouvre, quel que soit le filtre laissé avant.
+  useWanted('video', (id) => {
+    setKind('videos');
+    setTopic('tout');
+    setJump((j) => ({ id, n: (j?.n ?? 0) + 1 }));
+  });
+  useWanted('photo', () => setKind('photos'));
 
   const productName = useCallback((id: string) => byId[id]?.name ?? '', [byId]);
   const all = useCallback(() => {

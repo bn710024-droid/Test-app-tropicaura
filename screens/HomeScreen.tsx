@@ -42,6 +42,7 @@ import { RATIO } from '../lib/ratios';
 import { useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useToast } from '../lib/toast';
+import { useInbox } from '../lib/useInbox';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 
@@ -154,6 +155,7 @@ export function HomeScreen() {
   } = useStore();
   const toast = useToast();
   const { drop } = useCartDrop();
+  const { unread } = useInbox();
   const { width, height, top, bottom, desktop, page } = useFrame();
   const [filter, setFilter] = useState<FilterId>('tout');
   const [query, setQuery] = useState('');
@@ -193,12 +195,14 @@ export function HomeScreen() {
     () =>
       [
         ...shelves.slice(0, 1),
+        { id: 'favoris', label: 'Favoris', pro: false },
         // Rayon « En promo » : tant qu'un produit est remisé, jamais vide.
         ...(catalog.some((p) => p.promo) ? [{ id: 'promos', label: 'En promo', pro: false }] : []),
         ...shelves.slice(1),
       ].filter(
         (f) =>
           f.id === 'tout' ||
+          f.id === 'favoris' ||
           f.id === 'promos' ||
           (f.id === 'saison'
             ? catalog.some((p) => isInSeason(p))
@@ -210,14 +214,16 @@ export function HomeScreen() {
 
   const list = useMemo(() => {
     const q = normalize(query);
-    return stall.filter((p) => {
+    // Les favoris gardent l'ordre où le client les a choisis, le dernier d'abord.
+    const from = filter === 'favoris' ? [...favorites].reverse().map((id) => byId[id]).filter(Boolean) : stall;
+    return from.filter((p) => {
       if (filter === 'saison' && !isInSeason(p)) return false;
       if (filter === 'promos' && !p.promo) return false;
-      if (filter !== 'tout' && filter !== 'saison' && filter !== 'promos' && p.category !== filter) return false;
+      if (!['tout', 'favoris', 'saison', 'promos'].includes(filter) && p.category !== filter) return false;
       if (!q) return true;
       return normalize(`${p.name} ${p.variety} ${p.origin}`).includes(q);
     });
-  }, [stall, filter, query]);
+  }, [stall, filter, query, favorites, byId]);
 
   // La recherche ne donne rien dans tout l'espace (pas seulement dans le rayon ouvert).
   const nowhere = useMemo(() => {
@@ -251,8 +257,10 @@ export function HomeScreen() {
     (id: string) => {
       const added = toggleFavorite(id);
       if (added) toast('Ajouté à vos favoris', { icon: 'heart', tint: C.heart });
+      // Dans le rayon Favoris, le produit disparaît aussitôt : on peut revenir en arrière.
+      else if (filter === 'favoris') toast('Retiré de vos favoris', { icon: 'heart-dislike-outline', tint: C.textDim, action: { label: 'Annuler', onPress: () => toggleFavorite(id) } });
     },
-    [toggleFavorite, toast],
+    [toggleFavorite, toast, filter],
   );
 
   const onAdd = useCallback(
@@ -287,6 +295,8 @@ export function HomeScreen() {
         : 'Tout l’étal'
       : filter === 'saison'
         ? `De saison en ${MONTHS[month - 1]}`
+        : filter === 'favoris'
+          ? 'Mes favoris'
         : activeFilter.label;
 
   const searchField = (
@@ -360,7 +370,11 @@ export function HomeScreen() {
               accessibilityLabel={`Rayon ${f.label}`}
               style={({ pressed }) => [styles.filter, pressed && { opacity: 0.7 }]}
             >
-              {medalOf(f) ? (
+              {f.id === 'favoris' ? (
+                <View style={[styles.filterIcon, styles.heartIcon, on && styles.filterIconOn]}>
+                  <Ionicons name={on || favorites.length > 0 ? 'heart' : 'heart-outline'} size={27} color={C.heart} />
+                </View>
+              ) : medalOf(f) ? (
                 <View style={[styles.medal, on && styles.medalOn]}>
                   <Image source={medalOf(f)} style={[styles.medalImage, !on && styles.medalOff]} contentFit="contain" accessible={false} />
                 </View>
@@ -437,9 +451,12 @@ export function HomeScreen() {
               </>
             )}
             <RoundButton
-              icon="heart-outline"
-              label="Ouvrir mes favoris"
-              onPress={() => nav.navigate('Favorites')}
+              icon="notifications-outline"
+              label="Notifications"
+              badge={unread.length}
+              badgeNoun={['non lue', 'non lues']}
+              alert
+              onPress={() => nav.navigate('Notifications')}
               size={48}
               style={styles.glass}
             />
@@ -534,11 +551,13 @@ export function HomeScreen() {
         ListEmptyComponent={
           <View style={{ marginTop: 30 }}>
             <EmptyState
-              title="Rien à ce nom-là"
+              title={filter === 'favoris' && !searching ? 'Pas encore de favoris' : 'Rien à ce nom-là'}
               body={
                 searching
                   ? `Aucun produit ne correspond à « ${query.trim()} »${filter === 'tout' ? '. Essayez un autre mot.' : ' dans ce rayon. Essayez un autre mot ou parcourez tout l’étal.'}`
-                  : 'Ce rayon est vide pour le moment.'
+                  : filter === 'favoris'
+                    ? 'Touchez le cœur d’un produit pour le retrouver ici.'
+                    : 'Ce rayon est vide pour le moment.'
               }
               cta="Voir tout l’étal"
               onPress={() => {
@@ -635,6 +654,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
   },
+  // Même taille que les médaillons voisins.
+  heartIcon: { width: 62, height: 62, borderRadius: 31, backgroundColor: 'rgba(24,18,15,0.86)', borderColor: 'rgba(196,152,66,0.75)' },
   filterIconOn: { backgroundColor: 'rgba(168,213,79,0.2)', borderColor: C.leaf, borderWidth: 2 },
   filterLabel: { color: '#E6E3D8', fontFamily: F.bold, fontSize: 12, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.95)', textShadowRadius: 6 },
   filterLabelOn: { color: C.text, fontFamily: F.heavy },

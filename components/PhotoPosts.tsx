@@ -99,7 +99,7 @@ function Post({
             if (liked) tick('close');
             else {
               thump();
-              play('love');
+              play('pop');
             }
             onLike(post.id);
           }}

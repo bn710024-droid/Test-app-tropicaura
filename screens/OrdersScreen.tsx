@@ -20,6 +20,7 @@ import { isOnLivePage, useOrderItems, type OrderItem } from '../lib/suivi/items'
 import { isLive, rankOf, stepTitle } from '../lib/suivi/model';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { useWanted } from '../lib/wanted';
 
 /**
  * Commande en cours (§ 2.2) : la scène (4:5 de la largeur, 62 % de l'écran au plus), le titre
@@ -71,6 +72,7 @@ export function OrdersScreen() {
   const live = items.filter((o) => isOnLivePage(o)).sort((a, b) => b.createdAt - a.createdAt);
   const past = items.filter((o) => !isLive(o.status));
   const [chosen, setChosen] = useState<string | null>(null);
+  useWanted('commande', setChosen);
   // Décidé une fois par commande et par étape, au premier affichage de l'onglet : la scène ne se recharge jamais en cours de route.
   const decided = useRef(new Map<string, boolean>());
   const scrollRef = useRef<ScrollView>(null);

@@ -43,6 +43,7 @@ import { FavoritesScreen } from './screens/FavoritesScreen';
 import { CheckoutScreen } from './screens/CheckoutScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { MainScreen } from './screens/MainScreen';
+import { NotificationsScreen } from './screens/NotificationsScreen';
 import { ProductScreen } from './screens/ProductScreen';
 import { RequestScreen } from './screens/RequestScreen';
 import { SuccessScreen } from './screens/SuccessScreen';
@@ -69,12 +70,14 @@ function Root() {
   const tab = useTab();
   // Écrans ouverts par-dessus les onglets (fiche, commande, historique…).
   const [opened, setOpened] = useState(0);
-  const depth = useRef(0);
+  const last = useRef({ depth: 0, name: 'Main' });
   const onNav = useCallback(() => {
     const now = navigation.isReady() ? (navigation.getRootState()?.index ?? 0) : 0;
-    // Une page qui s'ouvre ou se referme s'entend, très doucement.
-    if (now !== depth.current) play(now > depth.current ? 'open' : 'close');
-    depth.current = now;
+    const name = navigation.getCurrentRoute()?.name ?? 'Main';
+    const opening = now > last.current.depth;
+    // Une page qui s'ouvre ou se referme s'entend, très doucement ; pas une fiche produit, qu'on ouvre sans cesse.
+    if (now !== last.current.depth && (opening ? name : last.current.name) !== 'Product') play(opening ? 'open' : 'close');
+    last.current = { depth: now, name };
     setOpened(now);
   }, []);
   // Retour du téléphone : referme l'écran du dessus, puis revient au Marché, puis quitte le site.
@@ -176,6 +179,7 @@ function stack(accountId: string, onNav: () => void) {
           options={({ route }) => ({ animation: route.params.fly ? 'fade' : 'slide_from_right' })}
         />
         <Stack.Screen name="Favorites" component={FavoritesScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Promo" component={PromoScreen} />
         <Stack.Screen name="Box" component={BoxScreen} />
         <Stack.Screen name="Checkout" component={CheckoutCurtain} options={CURTAIN_OPTIONS} />

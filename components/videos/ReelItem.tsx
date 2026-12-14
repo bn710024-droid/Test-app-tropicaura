@@ -19,7 +19,8 @@ import { TeamVideo, mediaSource } from '../../lib/videos';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const LEAF = require('../../assets/decor/leaf.webp');
-const DOUBLE_TAP_MS = 340;
+/** Deux touchers plus rapprochés que cela : un J'aime. La pause attend ce délai, pour ne jamais couper la vidéo. */
+const DOUBLE_TAP_MS = 300;
 
 function Action({ icon, label, a11y, tint = C.text, selected, bump = 0, onPress }: {
   icon: IconName;
@@ -82,17 +83,24 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
   const progress = useSharedValue(0);
   const burst = useSharedValue(0);
   const shrink = useSharedValue(0);
-  const lastTap = useRef({ at: 0, paused: false });
+  const lastTap = useRef(0);
+  const pausing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepPlaying = useCallback(() => {
+    if (pausing.current) clearTimeout(pausing.current);
+    pausing.current = null;
+  }, []);
+  useEffect(() => keepPlaying, [keepPlaying]);
 
   // En quittant la vidéo, tout revient à zéro : elle repartira du début, sans pause oubliée.
   useEffect(() => {
     if (playing) return;
+    keepPlaying();
     setPaused(false);
     setStatus('loading');
     setFirstFrame(false);
     setLong(false);
     progress.value = 0;
-  }, [playing, progress]);
+  }, [playing, progress, keepPlaying]);
   useEffect(() => {
     shrink.value = withTiming(small ? 1 : 0, { duration: 280, easing: Easing.bezier(0.22, 1, 0.36, 1) });
   }, [small, shrink]);
@@ -111,7 +119,7 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
   const like = (on = !liked) => {
     if (on) {
       thump();
-      play('love');
+      play('pop');
       burst.value = 0;
       burst.value = withSequence(spring(1, { damping: 9, stiffness: 220 }), withDelay(280, withTiming(0, { duration: 240 })));
     } else tick('close');
@@ -119,20 +127,21 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
     if (on !== liked) onLike(video.id);
   };
 
-  // Un toucher : pause ou lecture (le premier donne le son). Deux touchers : J'aime, sans pause.
+  // Un toucher : pause ou lecture (le premier donne le son). Deux touchers, ou plus : J'aime, la vidéo continue.
   const tap = (e: GestureResponderEvent) => {
     if (status === 'error') return;
     // L'heure du toucher, pas celle de son traitement : un téléphone lent compte juste aussi.
     const now = e.timeStamp || Date.now();
-    if (now - lastTap.current.at < DOUBLE_TAP_MS) {
-      setPaused(lastTap.current.paused);
-      lastTap.current.at = 0;
+    const again = now - lastTap.current < DOUBLE_TAP_MS;
+    lastTap.current = now;
+    keepPlaying();
+    if (again) {
+      // Téléphone lent : la pause du premier toucher est peut-être déjà partie, on la lève.
+      setPaused(false);
       like(true);
-      return;
-    }
-    lastTap.current = { at: now, paused };
-    if (muted && !paused) onMute(false);
-    else setPaused((p) => !p);
+    } else if (paused) setPaused(false);
+    else if (muted) onMute(false);
+    else pausing.current = setTimeout(() => setPaused(true), DOUBLE_TAP_MS);
   };
 
   const frame = useAnimatedStyle(() => ({ height: height * (1 - shrink.value * (1 - VIDEO_PART)) }));
@@ -252,7 +261,8 @@ const styles = StyleSheet.create({
   retry: { marginTop: 14, height: 44, justifyContent: 'center', paddingHorizontal: 22, borderRadius: R.pill, backgroundColor: V.sun },
   retryText: { color: V.onSun, fontFamily: F.heavy, fontSize: 14.5 },
 
-  actions: { position: 'absolute', right: 8, alignItems: 'center', gap: 8 },
+  // Toute la colonne arrête les touchers : un doigt posé juste à côté du cœur ne met pas la vidéo en pause.
+  actions: { position: 'absolute', right: 0, paddingLeft: 18, paddingRight: 8, paddingTop: 18, alignItems: 'center', gap: 8, pointerEvents: 'auto' },
   action: { width: 52, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   glyph: Platform.OS === 'web' ? ({ filter: 'drop-shadow(0 1px 5px rgba(0,0,0,0.45))' } as object) : {},
   actionLabel: { marginTop: -1, color: C.text, fontFamily: F.bold, fontSize: 12.5, fontVariant: ['tabular-nums'], ...shade },

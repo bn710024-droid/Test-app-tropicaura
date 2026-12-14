@@ -86,23 +86,27 @@ type RoundProps = {
   onPress: () => void;
   label: string;
   badge?: number;
+  /** Ce que compte la pastille. */
+  badgeNoun?: [string, string];
+  /** Pastille rouge : quelque chose attend d'être lu. */
+  alert?: boolean;
   size?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-export function RoundButton({ icon, onPress, label, badge, size = 46, style }: RoundProps) {
+export function RoundButton({ icon, onPress, label, badge, badgeNoun = ['article', 'articles'], alert, size = 46, style }: RoundProps) {
   return (
     <PressableScale
       onPress={onPress}
       scaleTo={0.92}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge} article${badge > 1 ? 's' : ''}` : label}
+      accessibilityLabel={badge ? `${label}, ${badge} ${badgeNoun[badge > 1 ? 1 : 0]}` : label}
       style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, style]}
     >
       <Ionicons name={icon} size={21} color={C.text} />
       {!!badge && (
-        <View style={styles.badge}>
+        <View style={[styles.badge, alert && styles.badgeAlert]}>
           <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
         </View>
       )}
@@ -172,5 +176,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: C.bg,
   },
+  badgeAlert: { backgroundColor: C.heart },
   badgeText: { color: C.onLeaf, fontFamily: F.heavy, fontSize: 10.5, lineHeight: 13 },
 });
