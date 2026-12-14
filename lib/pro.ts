@@ -23,9 +23,10 @@ export type ProOfferDoc = {
   exceptions: (ProPrice & { countries: string[]; offered: boolean })[];
 };
 export type ProMedia = { kind: 'photo' | 'video'; url: string; poster?: string; caption: string; ratio?: number };
+export type ProCertificate = { name: string; number: string; holder: string; until: string | null; image: string };
 export type ProSheetDoc = {
   status: ProStatus;
-  campaign: { start: string | null; end: string | null };
+  campaign: { start: string | null; end: string | null; countdown: boolean };
   volume: { amount: number; unit: 'tonnes' | 'conteneurs' } | null;
   varieties: string[];
   calibres: string[];
@@ -36,6 +37,7 @@ export type ProSheetDoc = {
   logistics: { port: string; airport: string; station: string };
   terms: string;
   globalgap: boolean;
+  certificates: ProCertificate[];
   media: ProMedia[];
   programmes: boolean;
 };
@@ -97,13 +99,8 @@ export function proOffersOnRequest(pro: ProSheetDoc, country: string | null | un
   return pro.offers.map((o) => ({ mode: o.mode, unit: o.unit, min: o.min, step: o.step, max: o.max, currency: CURRENCY[group], EXW: null, FOB: null }));
 }
 
-/** Compte à rebours jusqu'au début de campagne (statut « Bientôt ») ; `null` : rien à afficher. */
-export function countdownOf(start: string | null, now = Date.now()) {
-  if (!start) return null;
-  const ms = new Date(`${start}T00:00:00`).getTime() - now;
-  if (!Number.isFinite(ms) || ms <= 0) return null;
-  return { days: Math.floor(ms / 86400000), hours: Math.floor((ms % 86400000) / 3600000), minutes: Math.floor((ms % 3600000) / 60000) };
-}
+/** Certificats à montrer : la date de fin est vérifiée ici aussi, le catalogue peut avoir été gardé hors ligne. */
+export const liveCertificates = (list: ProCertificate[], today = new Date().toISOString().slice(0, 10)) => list.filter((c) => !c.until || c.until >= today);
 
 // ───────────── Lecture (document reçu de l'extérieur : tout est vérifié)
 
@@ -159,9 +156,17 @@ export function parsePro(raw: unknown): ProSheetDoc | null {
       return { kind: r.kind === 'video' ? 'video' : 'photo', url: r.url, caption: str(r.caption, 80), ...(typeof r.poster === 'string' ? { poster: r.poster } : null), ...(num(r.ratio) ? { ratio: num(r.ratio) as number } : null) };
     })
     .filter((m): m is ProMedia => !!m);
+  const certificates = (Array.isArray(p.certificates) ? p.certificates : [])
+    .map((x): ProCertificate => {
+      const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+      return { name: str(r.name, 60), number: str(r.number, 60), holder: str(r.holder, 80), until: day(r.until), image: typeof r.image === 'string' && /^https:\/\//.test(r.image) ? r.image : '' };
+    })
+    .filter((x) => !!x.name);
+  // Ancienne fiche : badge allumé sans certificat saisi dans la tour.
+  if (certificates.length === 0 && p.globalgap === true) certificates.push({ name: 'GlobalG.A.P', number: '', holder: '', until: null, image: '' });
   return {
     status,
-    campaign: { start: day(c.start), end: day(c.end) },
+    campaign: { start: day(c.start), end: day(c.end), countdown: c.countdown !== false },
     volume: vol && num(vol.amount) ? { amount: num(vol.amount) as number, unit: vol.unit === 'conteneurs' ? 'conteneurs' : 'tonnes' } : null,
     varieties: tags(p.varieties),
     calibres: tags(p.calibres),
@@ -172,6 +177,7 @@ export function parsePro(raw: unknown): ProSheetDoc | null {
     logistics: { port: str(lg.port, 80), airport: str(lg.airport, 80), station: str(lg.station, 80) },
     terms: str(p.terms),
     globalgap: p.globalgap === true,
+    certificates,
     media,
     programmes: p.programmes !== false,
   };

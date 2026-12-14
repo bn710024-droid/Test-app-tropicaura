@@ -190,11 +190,10 @@ export function CartScreen() {
       ListEmptyComponent={
         <EmptyState
           title="Votre panier est vide"
-          body="Un kilo de pommes, une botte de carottes, un bouquet de basilic : commencez par ce qui vous fait envie."
+          body="Mangue séchée, poudre de baobab, fleurs d’hibiscus : commencez par ce qui vous fait envie."
           cta="Parcourir l’étal"
           onPress={() => setTab('home')}
-          image={require('../assets/produce/carotte.webp')}
-          tint="#B5622A"
+          bare
         />
       }
     />

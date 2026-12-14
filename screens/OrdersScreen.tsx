@@ -15,7 +15,9 @@ import { JOURNEY_IMAGES, cascadeOf, markScenePlayed, scenePlayed, srcUri } from 
 import { TEST_TOOLS } from '../lib/config';
 import type { Nav } from '../lib/navigation';
 import { useStore, useTab } from '../lib/store';
-import { sendCourierNote, sendReview } from '../lib/transmission';
+import { ProTracking, ProTrackingEmpty } from '../components/pro/ProTracking';
+import { useToast } from '../lib/toast';
+import { sendCourierNote, sendProContact, sendReview } from '../lib/transmission';
 import { isOnLivePage, useOrderItems, type OrderItem } from '../lib/suivi/items';
 import { isLive, rankOf, stepTitle } from '../lib/suivi/model';
 import { C, F, PAD, R } from '../lib/theme';
@@ -65,7 +67,8 @@ const FONTS = { poster: F.poster, display: F.display, sans: F.semi, bold: F.heav
 
 export function OrdersScreen() {
   const nav = useNavigation<Nav>();
-  const { isPro, account, setTab, advanceOrder, advanceRequest } = useStore();
+  const { isPro, account, setTab, advanceOrder, requests, reorder, setRequestWhatsapp } = useStore();
+  const toast = useToast();
   const tab = useTab();
   const { bottom, width, top } = useFrame();
   const items = useOrderItems();
@@ -83,10 +86,10 @@ export function OrdersScreen() {
   const header = (
     <TabHeader
       poster
-      title="Mes"
-      accent="commandes"
+      title={isPro ? 'Mon' : 'Mes'}
+      accent={isPro ? 'suivi' : 'commandes'}
       right={
-        <Pressable onPress={() => nav.navigate('History')} accessibilityRole="button" accessibilityLabel={`Historique, ${past.length} commande${past.length > 1 ? 's' : ''}`} style={styles.historyBtn}>
+        <Pressable onPress={() => nav.navigate('History')} accessibilityRole="button" accessibilityLabel={`Historique, ${past.length} ${isPro ? 'demande' : 'commande'}${past.length > 1 ? 's' : ''}`} style={styles.historyBtn}>
           <Ionicons name="time-outline" size={17} color={C.text} />
           <Text style={styles.historyText}>Historique</Text>
         </Pressable>
@@ -97,13 +100,49 @@ export function OrdersScreen() {
   const products = useMemo(() => (order ? cascadeOf(order.wares.map((w) => ({ src: srcUri(w.src), qty: w.qty })).filter((w) => !!w.src)) : []), [order]);
 
   if (!order) {
+    if (isPro) {
+      return (
+        <ScrollView style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
+          <ProTrackingEmpty top={top} header={header} onBrowse={() => setTab('home')} />
+        </ScrollView>
+      );
+    }
     return (
       <ScrollView style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
         <Journey variant="mobile" width={width} stage="vide" transport="moto" images={JOURNEY_IMAGES} fonts={FONTS} products={[]} title="Aucune commande en cours" header={header} play={false} topInset={top} fadeTo={C.bg} />
         <View style={styles.body}>
-          <Text style={styles.lead}>{isPro ? 'Une demande passe ici dès que notre équipe l’a confirmée avec vous.' : 'Votre prochaine commande apparaîtra ici, de la validation à la livraison.'}</Text>
+          <Text style={styles.lead}>Votre prochaine commande apparaîtra ici, de la validation à la livraison.</Text>
           <PrimaryButton label="Découvrir le catalogue" onPress={() => setTab('home')} style={{ marginTop: 22, alignSelf: 'flex-start' }} />
         </View>
+      </ScrollView>
+    );
+  }
+
+  // Pros : un suivi à eux, sans scène ; l'équipe leur écrit sur WhatsApp, puis règle chaque étape.
+  const request = isPro ? requests.find((r) => r.id === order.id) : undefined;
+  if (request) {
+    return (
+      <ScrollView ref={scrollRef} style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
+        <ProTracking
+          key={request.id}
+          request={request}
+          item={order}
+          top={top}
+          header={header}
+          cards={live.length > 1 ? <LiveCards items={live} current={order.id} onSelect={setChosen} /> : null}
+          onWhatsapp={async (v) => {
+            const sent = await sendProContact(account?.id ?? '', request.number, v);
+            if (sent) {
+              setRequestWhatsapp(request.id, v);
+              toast('Numéro enregistré : nous vous écrirons là');
+            }
+            return sent;
+          }}
+          onAgain={() => {
+            reorder(request.lines);
+            toast('Produits ajoutés à votre demande en cours', { action: { label: 'Voir', onPress: () => setTab('requests') } });
+          }}
+        />
       </ScrollView>
     );
   }
@@ -129,7 +168,7 @@ export function OrdersScreen() {
         images={JOURNEY_IMAGES}
         fonts={FONTS}
         products={products}
-        overline={`${order.pro ? 'Commande pro' : 'Commande'} ${order.ref}`}
+        overline={`Commande ${order.ref}`}
         title={title}
         header={header}
         topInset={top}
@@ -143,7 +182,7 @@ export function OrdersScreen() {
         {!!order.message && <Text style={styles.lead}>{order.message}</Text>}
         {order.status === 'expediee' && f?.courier && <CourierBlock courier={f.courier} etaMin={f.etaMin} />}
 
-        <Text style={styles.section}>{order.pro ? 'DANS VOTRE COMMANDE PRO' : 'DANS VOTRE COMMANDE'}</Text>
+        <Text style={styles.section}>DANS VOTRE COMMANDE</Text>
       </View>
       <WareStrip order={order} padding={PAD} />
       <View style={styles.body}>
@@ -170,7 +209,7 @@ export function OrdersScreen() {
           <CourierNote key={order.id} initial={f.courierNote ?? ''} editable={noteEditable} onSave={(text) => sendCourierNote(account?.id ?? '', order.ref, text)} />
         )}
         {TEST_TOOLS && isLive(order.status) && (
-          <Pressable onPress={() => (order.pro ? advanceRequest(order.id) : advanceOrder(order.id))} accessibilityRole="button" style={styles.testBtn}>
+          <Pressable onPress={() => advanceOrder(order.id)} accessibilityRole="button" style={styles.testBtn}>
             <Text style={styles.testText}>Mode test : simuler l’étape suivante</Text>
           </Pressable>
         )}

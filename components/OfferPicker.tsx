@@ -142,7 +142,7 @@ export function OfferPicker({
                 style={[styles.mode, on && styles.modeOn]}
               >
                 {mode && (
-                  <Ionicons name={MODE_ICON[mode]} size={18} color={on ? C.onLeaf : C.textDim} />
+                  <Ionicons name={MODE_ICON[mode]} size={18} color={on ? '#1D1503' : C.textDim} />
                 )}
                 <Text style={[styles.modeText, on && styles.modeTextOn]}>
                   {mode ? MODE_LABEL[mode] : 'Standard'}
@@ -255,7 +255,7 @@ export function OfferPicker({
         <Text style={styles.sub}>Déjà dans votre demande : {qtyLabel(line, inCart)}.</Text>
       )}
       <Text style={styles.foot}>
-        Aucun paiement dans l’application : notre équipe vous contacte après votre demande.
+        Aucun paiement ici. Après votre demande, nous vous écrivons sur WhatsApp.
       </Text>
     </View>
   );
@@ -284,9 +284,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.lineStrong,
   },
-  modeOn: { backgroundColor: C.leaf, borderColor: C.leaf },
+  modeOn: { backgroundColor: C.star, borderColor: C.star },
   modeText: { color: C.textDim, fontFamily: F.bold, fontSize: 15 },
-  modeTextOn: { color: C.onLeaf, fontFamily: F.heavy },
+  modeTextOn: { color: '#1D1503', fontFamily: F.heavy },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -311,9 +311,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.lineStrong,
   },
-  chipOn: { backgroundColor: C.leafWash, borderColor: C.leaf },
+  chipOn: { backgroundColor: 'rgba(245,195,68,0.14)', borderColor: C.star },
   chipText: { color: C.text, fontFamily: F.bold, fontSize: 14, fontVariant: ['tabular-nums'] },
-  chipTextOn: { color: C.leaf, fontFamily: F.heavy },
+  chipTextOn: { color: C.star, fontFamily: F.heavy },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   input: {
     flex: 1,

@@ -1,3 +1,4 @@
+import { isProStage, parseMarks, type ProStage, type StageMark } from './proTrack';
 import { TEAM_ENDPOINT } from './config';
 import type { Account, Order, ProRequest, StatusId } from './store';
 
@@ -201,6 +202,9 @@ export type Tracked = {
   statusAt: number;
   tracking: boolean;
   stageLabel?: string;
+  /** Demande pro : étape réglée par l'équipe, et date de chaque étape franchie. */
+  stage?: ProStage;
+  marks?: StageMark[];
   notifications: TrackNotice[];
   /** Champs proposés à la tour (livreur, temps d'arrivée, transport, note, avis) : lus s'ils arrivent. */
   follow?: Follow;
@@ -254,6 +258,21 @@ export async function sendCourierNote(accountId: string, reference: string, text
   }
 }
 
+/** Demande pro : numéro WhatsApp corrigé par l'acheteur. Vrai : l'équipe a le nouveau numéro. */
+export async function sendProContact(accountId: string, reference: string, whatsapp: string) {
+  if (!TEAM_ENDPOINT) return false;
+  try {
+    const r = await fetch(TEAM_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'contact-pro', compte: accountId, reference, whatsapp: whatsapp.slice(0, 40) }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Avis après livraison : une seule fois par commande, seulement si la tour l'accepte. */
 export async function sendReview(accountId: string, reference: string, stars: number, comment: string) {
   if (!TEAM_ENDPOINT) return false;
@@ -292,6 +311,7 @@ function parseTracked(raw: unknown): Tracked | null {
     statusAt: at,
     tracking: o.tracking === true,
     ...(typeof o.stageLabel === 'string' ? { stageLabel: o.stageLabel } : null),
+    ...(isProStage(o.stage) ? { stage: o.stage, marks: parseMarks(o.history) } : null),
     notifications,
     ...(followOf(o) ? { follow: followOf(o) } : null),
   };

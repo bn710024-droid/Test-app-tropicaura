@@ -122,8 +122,7 @@ export function FavoritesScreen() {
             body="Touchez le cœur d’un produit pour le retrouver ici et le recommander en un geste."
             cta={isPro ? 'Parcourir le catalogue' : 'Parcourir l’étal'}
             onPress={() => leave('home')}
-            image={require('../assets/produce/fraise.webp')}
-            tint="#B8303A"
+            bare
           />
         </View>
       }

@@ -44,7 +44,7 @@ export function RequestScreen() {
   const [company, setCompany] = useState(account?.company ?? '');
   const [phone, setPhone] = useState(account?.phone ?? '');
   const [email, setEmail] = useState(account?.email ?? '');
-  const [whatsapp, setWhatsapp] = useState(account?.whatsapp ?? '');
+  const [whatsapp, setWhatsapp] = useState(account?.whatsapp || account?.phone || '');
   const [destination, setDestination] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -67,9 +67,7 @@ export function RequestScreen() {
     if (!isPhone(phone)) next.phone = 'Indiquez un numéro de téléphone avec l’indicatif du pays.';
     if (!isEmail(email))
       next.email = 'Indiquez une adresse e-mail valide, par exemple nom@exemple.com.';
-    if (whatsapp.trim() && !isPhone(whatsapp)) {
-      next.whatsapp = 'Ce numéro WhatsApp semble incomplet. Corrigez-le ou laissez le champ vide.';
-    }
+    if (!isPhone(whatsapp)) next.whatsapp = 'Indiquez votre numéro WhatsApp avec l’indicatif du pays : c’est là que nous vous écrivons.';
     setErrors(next);
     if (Object.keys(next).length > 0) {
       warn();
@@ -253,8 +251,7 @@ export function RequestScreen() {
               maxLength: 80,
             })}
             {field('WhatsApp', whatsapp, setWhatsapp, errors.whatsapp, {
-              optional: true,
-              placeholder: 'Si différent du téléphone',
+              placeholder: 'Nous vous écrivons à ce numéro',
               keyboardType: 'phone-pad',
               maxLength: 24,
             })}

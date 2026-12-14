@@ -15,6 +15,7 @@ import { PromoBadge, WasPrice } from './PromoBits';
 import { HeartButton } from './HeartButton';
 import { MODE_ICON } from './OfferPicker';
 import { useFlight } from '../lib/flight';
+import { arrivalOf } from '../lib/proTrack';
 import { ratioOf } from '../lib/ratios';
 import type { Product } from '../lib/data';
 import { minQty, priceText, qtyLabel, unitShort, unitTiny } from '../lib/format';
@@ -65,6 +66,7 @@ function ProductCardBase({
   const choose = offers.length > 1;
   const target = offers.length === 1 ? offers[0] : p;
   const missing = !!p.noPrice && (p.shownPrice ?? null) === null;
+  const arrival = p.proSheet ? arrivalOf(p.proSheet.campaign) : null;
   const flight = useFlight();
   const imageRef = useRef<View>(null);
   const press = useSharedValue(1);
@@ -173,6 +175,11 @@ function ProductCardBase({
               accessible={false}
             />
             <PromoBadge product={p} />
+            {!!arrival && (
+              <View style={styles.arrival}>
+                <Text style={styles.arrivalText}>{arrival}</Text>
+              </View>
+            )}
           </Animated.View>
         </Pressable>
 
@@ -197,7 +204,7 @@ function ProductCardBase({
                 : `Ajouter ${qtyLabel(target, qty > 0 ? target.step : minQty(target))} de ${p.name}${target.mode ? ` par ${target.mode}` : ''} ${p.pro ? 'à la demande' : 'au panier'}`
             }
           >
-            <Animated.View style={[styles.add, addStyle]}>
+            <Animated.View style={[styles.add, p.pro && { backgroundColor: C.star }, addStyle]}>
               <Ionicons name="add" size={22} color={C.onLeaf} />
             </Animated.View>
           </Pressable>
@@ -210,6 +217,9 @@ function ProductCardBase({
 export const ProductCard = memo(ProductCardBase);
 
 const styles = StyleSheet.create({
+  // Pros : la campagne n'a pas commencé.
+  arrival: { position: 'absolute', left: 8, top: 8, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(29,21,3,0.88)', borderWidth: 1, borderColor: 'rgba(245,195,68,0.5)' },
+  arrivalText: { color: C.star, fontFamily: F.heavy, fontSize: 12 },
   card: {
     borderRadius: R.xl,
     borderWidth: 1,

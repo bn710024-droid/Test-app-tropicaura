@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { isLive } from '../lib/suivi/model';
+import { want } from '../lib/wanted';
 import { BumpText } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
@@ -247,8 +249,7 @@ export function RequestsScreen() {
   const toast = useToast();
   const { bottom } = useFrame();
 
-  // Ici, les demandes qui attendent une réponse (ou annulées avant d'être prises en charge).
-  const waiting = requests.filter((r) => r.takenAt === null);
+  const waiting = requests.filter((r) => isLive(r.status));
 
   const sections = [
     {
@@ -316,47 +317,25 @@ export function RequestsScreen() {
         }
         const r = item.request;
         return (
-          <TrackCard
-            title={r.number}
-            date={`Demande du ${formatDate(r.createdAt)}`}
-            view={requestView(r)}
-            messageLabel="Suivi"
-            info={[
-              {
-                icon: 'pricetag-outline',
-                text: `Prix ${r.incoterm}${r.destination ? ` · destination : ${r.destination}` : ''}`,
-              },
-              r.transmitted
-                ? { icon: 'cloud-done-outline', text: 'Transmise à notre équipe' }
-                : {
-                    icon: 'cloud-offline-outline',
-                    text: 'Enregistrée sur cet appareil · transmission à notre équipe pas encore connectée',
-                  },
-            ]}
-            lines={r.lines.map((l) =>
-              requestLineText(l, baseById[l.id.split(':')[0]]?.name ?? l.id),
-            )}
-            lineIds={r.lines.map((l) => l.id)}
-            totalOver={`Estimation ${r.incoterm}${r.unpriced ? ` · hors ${r.unpriced} ligne${r.unpriced > 1 ? 's' : ''} sans prix` : ''}\nRien n’est payé`}
-            total={euro(r.subtotal)}
-            action={{
-              label: 'Renouveler',
-              icon: 'refresh',
-              onPress: () => {
-                reorder(r.lines);
-                toast('Produits ajoutés à votre demande en cours');
-              },
+          <Pressable
+            onPress={() => {
+              want('commande', r.id);
+              setTab('orders');
             }}
-            onOpenProduct={open}
-            onCancel={r.status === 'attente' ? () => cancelRequest(r.id) : undefined}
-            onTest={() => {
-              if (advanceRequest(r.id) === 'confirmee') {
-                toast('Test : confirmée, à suivre dans Commandes', {
-                  action: { label: 'Voir', onPress: () => setTab('orders') },
-                });
-              }
-            }}
-          />
+            accessibilityRole="button"
+            accessibilityLabel={`Suivre la demande ${r.number}, ${requestView(r).label}`}
+            style={({ pressed }) => [styles.sent, pressed && { opacity: 0.7 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sentState}>{requestView(r).label}</Text>
+              <Text style={styles.sentInfo}>
+                {r.number} · {formatDate(r.createdAt)}
+              </Text>
+              {!r.transmitted && <Text style={styles.sentInfo}>Pas encore reçue par notre équipe : elle partira dès que la connexion revient.</Text>}
+            </View>
+            <Text style={styles.sentLink}>Suivre</Text>
+            <Ionicons name="chevron-forward" size={18} color={C.star} />
+          </Pressable>
         );
       }}
       renderSectionFooter={({ section }) =>
@@ -408,8 +387,7 @@ export function RequestsScreen() {
         ) : waiting.length === 0 ? (
           <View style={styles.hintBox}>
             <Text style={styles.hint}>
-              Aucune demande en attente. Celles que notre équipe a confirmées se suivent dans «
-              Commandes ».
+              Aucune demande en cours. Une fois envoyée, elle se suit ici, étape par étape.
             </Text>
           </View>
         ) : null
@@ -419,6 +397,10 @@ export function RequestsScreen() {
 }
 
 const styles = StyleSheet.create({
+  sent: { marginHorizontal: PAD, marginTop: 10, minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 13, borderRadius: R.md, borderWidth: 1, borderColor: 'rgba(245,195,68,0.35)', backgroundColor: '#1B170A' },
+  sentState: { color: C.text, fontFamily: F.heavy, fontSize: 16 },
+  sentInfo: { marginTop: 2, color: C.textDim, fontFamily: F.medium, fontSize: 13.5, lineHeight: 19 },
+  sentLink: { color: C.star, fontFamily: F.heavy, fontSize: 15 },
   sectionTitle: {
     marginTop: 8,
     marginBottom: 12,

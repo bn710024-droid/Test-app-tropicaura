@@ -50,6 +50,7 @@ import {
   round2,
 } from './format';
 import { isEmail, normEmail, phoneDigits, tidyPhone } from './identity';
+import type { ProStage, StageMark } from './proTrack';
 import {
   TrackNotice,
   Tracked,
@@ -257,6 +258,9 @@ export type ProRequest = {
   transmitted: boolean;
   /** Étape en clair réglée par l'équipe (« Contacté », « Contrat conclu »…). */
   stageLabel?: string;
+  /** Étape réglée par l'équipe, et date de chaque étape franchie (publiées par la tour). */
+  stage?: ProStage;
+  marks?: StageMark[];
   /** Devise de la demande : celle du groupe de pays du compte (€, $, F CFA). Défaut : EUR. */
   currency?: string;
   /** Messages de suivi publiés par la tour. */
@@ -498,7 +502,7 @@ function applyTracking(prev: Persisted, tracked: Tracked[]): Persisted {
     const t = byRef.get(`demande_professionnelle:${r.number}`);
     // Une demande annulée par le client n'est pas transmise : elle reste annulée ici.
     if (!t || r.status === 'annulee') return r;
-    if (r.status === t.status && r.statusAt === t.statusAt && r.stageLabel === t.stageLabel && same(r.notifications, t.notifications) && JSON.stringify(r.follow ?? null) === JSON.stringify(t.follow ?? null)) {
+    if (r.status === t.status && r.statusAt === t.statusAt && r.stageLabel === t.stageLabel && r.stage === t.stage && same(r.notifications, t.notifications) && JSON.stringify(r.follow ?? null) === JSON.stringify(t.follow ?? null)) {
       return r;
     }
     changed = true;
@@ -508,6 +512,7 @@ function applyTracking(prev: Persisted, tracked: Tracked[]): Persisted {
       statusAt: t.statusAt,
       transmitted: true,
       ...(t.stageLabel ? { stageLabel: t.stageLabel } : null),
+      ...(t.stage ? { stage: t.stage, marks: t.marks } : null),
       notifications: t.notifications,
       follow: t.follow,
       // Prise en charge par l'équipe : la demande passe dans « Commandes » dès qu'elle est confirmée.
@@ -651,6 +656,8 @@ type Store = Persisted & {
   /** Programme d'un acheteur pro (compte obligatoire) : envoyé à la tour, suivi dans Programmes. */
   sendProgramme: (input: ProgrammeInput) => Promise<{ ok: boolean; reference: string; message: string }>;
   cancelRequest: (id: string) => void;
+  /** Numéro WhatsApp corrigé : dans la demande, et dans le compte pour les suivantes. */
+  setRequestWhatsapp: (id: string, whatsapp: string) => void;
   /** Outils de test : simulent l'étape suivante, à la place de l'équipe. */
   advanceOrder: (id: string) => StatusId | null;
   advanceRequest: (id: string) => StatusId | null;
@@ -1443,6 +1450,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [setData],
   );
 
+  const setRequestWhatsapp = useCallback(
+    (id: string, whatsapp: string) => {
+      setData((d) => ({ ...d, requests: d.requests.map((r) => (r.id === id ? { ...r, whatsapp } : r)) }));
+      updateAccount({ whatsapp });
+    },
+    [setData, updateAccount],
+  );
+
   const advanceRequest = useCallback<Store['advanceRequest']>(
     (id) => {
       const request = live.current.data.requests.find((r) => r.id === id);
@@ -1578,6 +1593,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       placeRequest,
       sendProgramme,
       cancelRequest,
+      setRequestWhatsapp,
       advanceOrder,
       advanceRequest,
       reorder,
@@ -1630,6 +1646,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       placeRequest,
       sendProgramme,
       cancelRequest,
+      setRequestWhatsapp,
       advanceOrder,
       advanceRequest,
       reorder,

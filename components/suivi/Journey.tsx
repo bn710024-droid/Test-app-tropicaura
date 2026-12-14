@@ -88,7 +88,7 @@ const LAYOUT = {
     box: { x: 0.5, bottom: 0.655, w: 0.6 },
     moto: { x: 0.53, bottom: 0.705, h: 0.29 },
     plane: { x: 0.56, y: 0.465, w: 0.84 },
-    ship: { x: 0.5, bottom: 0.545, w: 0.96 },
+    ship: { x: 0.5, bottom: 0.585, w: 0.9 },
     ring: { x: 0.5, y: 0.43, r: 0.17 },
     /** Ligne d'étapes : bande à elle, sous l'en-tête (px sous l'encoche), marges latérales. */
     rail: { top: 110, side: 12 },

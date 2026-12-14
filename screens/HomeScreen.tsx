@@ -375,7 +375,7 @@ export function HomeScreen() {
                   <Ionicons name={on || favorites.length > 0 ? 'heart' : 'heart-outline'} size={27} color={C.heart} />
                 </View>
               ) : medalOf(f) ? (
-                <View style={[styles.medal, on && styles.medalOn]}>
+                <View style={[styles.medal, on && (isPro ? styles.medalOnPro : styles.medalOn)]}>
                   <Image source={medalOf(f)} style={[styles.medalImage, !on && styles.medalOff]} contentFit="contain" accessible={false} />
                 </View>
               ) : (
@@ -463,7 +463,7 @@ export function HomeScreen() {
           </View>
 
           {!searching && !hasHero && (
-            <Text style={styles.poster} accessibilityRole="header">
+            <Text style={[styles.poster, isPro && { marginBottom: 14 }]} accessibilityRole="header">
               LE MARCHÉ
             </Text>
           )}
@@ -640,6 +640,7 @@ const styles = StyleSheet.create({
   },
   medal: { width: 62, height: 62, borderRadius: 31 },
   medalOn: { boxShadow: '0px 0px 0px 3px rgba(168,213,79,0.9), 0px 0px 22px rgba(168,213,79,0.55)' },
+  medalOnPro: { boxShadow: '0px 0px 0px 3px rgba(245,195,68,0.9), 0px 0px 22px rgba(245,195,68,0.45)' },
   medalImage: { width: 62, height: 62 },
   medalOff: { opacity: 0.88 },
   filters: { paddingHorizontal: PAD - 6, paddingTop: 14, paddingBottom: 4 },

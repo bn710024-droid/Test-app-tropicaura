@@ -26,15 +26,16 @@ export type HeroSlide = {
 };
 
 const RUBAN: PosterPhoto = { source: require('../assets/affiches/ruban.webp'), focus: 85 };
-const LUMIERE: PosterPhoto = { source: require('../assets/affiches/lumiere.webp'), focus: 66 };
+const COFFRET: PosterPhoto = { source: require('../assets/affiches/coffret.webp'), focus: 76 };
 const MIX: PosterPhoto = { source: require('../assets/affiches/mix.webp'), focus: 51 };
 const MARCHE: PosterPhoto = { source: require('../assets/decor/marche-mobile.webp'), focus: 50 };
+const DEMANDES: PosterPhoto = { source: require('../assets/decor/panier-pro-mobile.webp'), focus: 50 };
 
 /** Photo d'une promotion : celle de l'équipe, sinon une image de la marque selon le temps fort. */
 export function promoPhoto(p: Promo): PosterPhoto {
   const own = p.imageUrl || p.imageWideUrl;
   if (own) return { source: { uri: own }, focus: 68 };
-  if (p.kind === 'cadeau' || p.theme === 'fetes') return LUMIERE;
+  if (p.kind === 'cadeau' || p.theme === 'fetes') return COFFRET;
   return p.theme === 'blackfriday' || p.kind === 'livraison' ? RUBAN : MIX;
 }
 
@@ -60,7 +61,7 @@ export function campaignSlide(c: Campaign, products: Record<string, Product>, in
   const title = c.title || (link === 'button' ? [product?.name, c.accent].filter(Boolean).join(' ') : '');
   return {
     key: c.key ?? `annonce-${c.id ?? index}`,
-    photo: c.photo ? { source: c.photo, focus: 68 } : MARCHE,
+    photo: c.photo ? { source: c.photo, focus: 68 } : product?.category.endsWith('-pro') ? DEMANDES : MARCHE,
     kicker: title ? (c.kicker ?? '') : '',
     title,
     body: c.body,

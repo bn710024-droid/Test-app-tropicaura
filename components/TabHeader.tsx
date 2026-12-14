@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { C, F, PAD } from '../lib/theme';
+import { useStore } from '../lib/store';
 import { useFrame } from '../lib/useFrame';
-import { PageScene, type SceneId } from './PageScene';
+import { PageScene, sceneFor, type SceneId } from './PageScene';
 
 const POSTER_MAX = 40;
 /** Avec un décor : espace laissé sous le titre pour le voir, et hauteur du décor. */
@@ -26,7 +27,7 @@ export function TabHeader({
   subtitle,
   right,
   poster = false,
-  scene,
+  scene: wanted,
 }: {
   title: string;
   accent?: string;
@@ -38,6 +39,8 @@ export function TabHeader({
   scene?: SceneId;
 }) {
   const { top } = useFrame();
+  const { isPro } = useStore();
+  const scene = sceneFor(wanted, isPro);
   const [room, setRoom] = useState(0);
   const text = `${title}${accent ? ` ${accent}` : ''}`.toUpperCase();
   const size = posterSize(text, room);

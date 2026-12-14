@@ -89,7 +89,7 @@ export function SuccessScreen() {
         {
           done: false,
           title: 'Réponse de notre équipe',
-          detail: `Nous vous contactons au ${request.phone} ou à ${request.email} pour confirmer les détails et organiser le paiement.`,
+          detail: `Nous vous écrivons sur WhatsApp au ${request.whatsapp || request.phone} pour confirmer les détails et organiser le paiement.`,
         },
         {
           done: false,
@@ -329,7 +329,7 @@ export function SuccessScreen() {
         {/* Le contenu qui défile s'efface en douceur au-dessus des boutons, sans coupure nette. */}
         <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.fade} />
         {request ? (
-          <PrimaryButton label="Voir mes demandes" onPress={() => leave('requests')} />
+          <PrimaryButton label="Suivre ma demande" onPress={() => leave('orders')} />
         ) : order ? (
           <PrimaryButton label="Suivre ma commande" onPress={() => leave('orders')} />
         ) : (

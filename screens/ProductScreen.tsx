@@ -71,6 +71,8 @@ import { C, CLIP, F, R, shadow } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
+import { ProFilmstrip, ProMediaHero } from '../components/pro/ProMediaHero';
+import { campaignOf } from '../lib/proTrack';
 import { ProSheetDetails, ProSheetHead } from '../components/ProSheetView';
 import { ProgrammeSheet } from '../components/ProgrammeSheet';
 import { spring } from '../lib/spring';
@@ -216,6 +218,10 @@ export function ProductScreen() {
   // choisie ; pour un particulier ou une offre unique, c'est le produit lui-même.
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [programme, setProgramme] = useState(false);
+  // Photos et vidéos de l'équipe : la première en grand en haut de la fiche pro, à la place du fruit détouré.
+  const media = isPro ? (p.proSheet?.media ?? []) : [];
+  const [shot, setShot] = useState({ id: '', i: 0 });
+  const shotIndex = shot.id === p.id ? Math.min(shot.i, Math.max(0, media.length - 1)) : 0;
   const o = p.offers ? (p.offers.find((x) => x.id === choice[p.id]) ?? p.offers[0]) : p;
   // À l'ouverture, aucun emballage n'est présélectionné : le produit initial s'applique
   // (son visuel, son prix, son unité, ses minimums). Quand le client choisit un emballage,
@@ -728,6 +734,7 @@ export function ProductScreen() {
                   />
                 );
               })}
+            {media.length > 0 && <ProMediaHero key={media[shotIndex].url} media={media[shotIndex]} height={stageH + top + 96} />}
             {!readOnly && (
             <HeartButton
               active={fav}
@@ -745,7 +752,7 @@ export function ProductScreen() {
         </GestureDetector>
 
         <Animated.View style={[{ marginBottom: heroH - stageH }, infoStyle]}>
-          {count > 1 && (
+          {count > 1 && media.length === 0 && (
             <View
               style={styles.pager}
               accessible
@@ -774,7 +781,7 @@ export function ProductScreen() {
                 )}
                 {isPro ? (
                   // Pas de familles dans l'espace professionnel : on indique où l'on en est.
-                  count > 1 && (
+                  count > 1 && media.length === 0 && (
                     <View style={styles.chip}>
                       <Ionicons name="swap-horizontal" size={13} color={C.textDim} />
                       <Text style={styles.chipText}>
@@ -794,7 +801,7 @@ export function ProductScreen() {
 
               <Animated.View entering={FadeInDown.delay(180).duration(460)}>
                 <View style={styles.titleRow}>
-                  <Text style={styles.title} accessibilityRole="header">
+                  <Text style={[styles.title, isPro && styles.titlePro]} accessibilityRole="header">
                     {p.name}
                   </Text>
                   {!isPro && p.reviews > 0 && (
@@ -820,7 +827,8 @@ export function ProductScreen() {
                     <Text style={styles.inBoxAmount}>{boxAmount(inBox)}</Text>
                   </View>
                 )}
-                {!readOnly && <View style={styles.priceRow}>
+                {/* Pros : le prix est dans l'offre, juste dessous. */}
+                {!readOnly && !isPro && <View style={styles.priceRow}>
                   <Text style={styles.price}>{priceText(buy)}</Text>
                   <WasPrice product={buy} style={styles.was} />
                   <Text style={styles.priceUnit}>
@@ -852,7 +860,8 @@ export function ProductScreen() {
                 ) : null}
               </Animated.View>
 
-              {/* Espace Pros : statut, compte à rebours, badge GlobalG.A.P, volume, variétés, calibres. */}
+              {media.length > 0 && <ProFilmstrip media={media} index={shotIndex} onSelect={(i) => setShot({ id: p.id, i })} />}
+              {/* Espace Pros : disponibilité et campagne agricole. */}
               {isPro && p.proSheet && <ProSheetHead sheet={p.proSheet} />}
 
               {isPro && (
@@ -907,7 +916,8 @@ export function ProductScreen() {
                 </View>
               )}
 
-              <View style={styles.card}>
+              {/* La campagne de la fiche pro dit déjà quand le produit arrive. */}
+              {!(isPro && campaignOf(p.proSheet?.campaign)) && <View style={styles.card}>
                 <View style={styles.cardHead}>
                   <Text style={styles.cardTitle} accessibilityRole="header">
                     Saison
@@ -928,7 +938,7 @@ export function ProductScreen() {
                     meilleurs quand les mois ci-dessus sont colorés.
                   </Text>
                 )}
-              </View>
+              </View>}
             </View>
           </GestureDetector>
 
@@ -1035,7 +1045,7 @@ export function ProductScreen() {
             style={[styles.buy, shadow(10, 28, 0.5)]}
           >
             <LinearGradient
-              colors={['#BDE365', '#86B833']}
+              colors={isPro ? ['#FFD97A', '#E0A92C'] : ['#BDE365', '#86B833']}
               style={[StyleSheet.absoluteFill, styles.buyShape]}
             />
             <View style={styles.buyPlus}>
@@ -1108,6 +1118,7 @@ const styles = StyleSheet.create({
     lineHeight: 42,
     letterSpacing: -0.4,
   },
+  titlePro: { fontFamily: F.poster, fontSize: 58, lineHeight: 54, letterSpacing: -0.5, textTransform: 'uppercase' },
   termRow: {
     flexDirection: 'row',
     alignItems: 'baseline',

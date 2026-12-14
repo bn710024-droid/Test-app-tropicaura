@@ -63,7 +63,7 @@ function Row({ message: m, time, fresh, onPress }: { message: InboxMessage; time
 /** Tout ce que Tropicaura a dit au client : ses commandes, les offres du moment, les nouvelles vidéos. */
 export function NotificationsScreen() {
   const nav = useNavigation<Nav>();
-  const { setTab } = useStore();
+  const { setTab, isPro } = useStore();
   const { top, bottom } = useFrame();
   const { messages, box, unread, readAll } = useInbox();
   // Ouvrir la page les marque comme lus ; leur point rouge reste le temps de la visite.
@@ -93,12 +93,12 @@ export function NotificationsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView style={PAGE_SCROLL} contentContainerStyle={{ paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
-        <TabHeader poster title="Notifications" scene="marche" />
+        <TabHeader poster title="Notifications" scene="notifications" />
         {days.length === 0 ? (
-          <EmptyState title="Rien de nouveau" body="Les étapes de vos commandes, les offres et les nouvelles vidéos arriveront ici." cta="Parcourir l’étal" onPress={() => leave('home')} />
+          <EmptyState bare title="Rien de nouveau" body="Les étapes de vos commandes, les offres et les nouvelles vidéos arriveront ici." cta={isPro ? 'Parcourir le catalogue' : 'Parcourir l’étal'} onPress={() => leave('home')} />
         ) : (
           days.map((d, i) => (
-            <View key={d.key} style={[styles.day, i === 0 && { marginTop: -56 }]}>
+            <View key={d.key} style={[styles.day, i === 0 && !isPro && { marginTop: -56 }]}>
               <Text style={styles.dayLabel} accessibilityRole="header">
                 {d.label}
               </Text>

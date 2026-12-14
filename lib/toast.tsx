@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import type { Photo } from './data';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from '../components/Tap';
+import { useStore } from './store';
 import { C, F, R, shadow } from './theme';
 import { DESKTOP_BAR, useFrame } from './useFrame';
 
@@ -60,6 +61,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Écran étroit : le bouton passe sous le message plutôt que de l'écraser.
+  const { isPro } = useStore();
   const stacked = !!toast?.action && width < 360;
 
   return (
@@ -84,7 +86,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     contentFit="contain"
                     accessible={false}
                   />
-                  <View style={styles.check}>
+                  <View style={[styles.check, isPro && { backgroundColor: C.star }]}>
                     <Ionicons name="checkmark" size={11} color={C.onLeaf} />
                   </View>
                 </View>
@@ -109,7 +111,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   scaleTo={0.92}
                   accessibilityRole="button"
                   accessibilityLabel={toast.action.label}
-                  style={styles.action}
+                  style={[styles.action, isPro && { backgroundColor: C.star }]}
                 >
                   <Text style={styles.actionText} numberOfLines={1}>
                     {toast.action.label}

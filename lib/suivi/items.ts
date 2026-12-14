@@ -107,9 +107,8 @@ export function useOrderItems(): OrderItem[] {
         };
       });
     }
-    // Pros : seules les demandes prises en charge par l'équipe sont des commandes.
+    // Pros : toute demande envoyée se suit ici, de la réception à la livraison.
     return requests
-      .filter((r) => r.takenAt !== null)
       .map((r: ProRequest): OrderItem => {
         const wares = r.lines.map((l, i) => wareOf(l.id, 1, i));
         const view = requestView(r);

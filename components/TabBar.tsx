@@ -66,7 +66,7 @@ const PRO_TABS: Tab[] = [
     iconOff: 'document-text-outline',
     width: 74,
   },
-  ORDERS,
+  { ...ORDERS, label: 'Suivi', width: 46 },
   PROFILE,
 ];
 
@@ -125,6 +125,7 @@ function TabItem({
   progress,
   jump,
   active,
+  pro,
   badge,
   badgeNoun,
   metrics: m,
@@ -137,6 +138,8 @@ function TabItem({
   progress: SharedValue<number>;
   jump: SharedValue<TabJump | null>;
   active: boolean;
+  /** Espace Pros : pastille dorée. */
+  pro: boolean;
   badge: number;
   badgeNoun: [string, string];
   metrics: Metrics;
@@ -234,7 +237,7 @@ function TabItem({
         ]}
       >
         <View ref={dropTarget} collapsable={false} style={disc}>
-          <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, tab.id === 'videos' && { backgroundColor: V.sun }, discStyle]} />
+          <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, pro && { backgroundColor: C.star }, tab.id === 'videos' && { backgroundColor: V.sun }, discStyle]} />
           <Animated.View style={[styles.iconLayer, offStyle]}>
             <Ionicons name={tab.iconOff} size={20} color={C.textDim} />
           </Animated.View>
@@ -320,6 +323,7 @@ export function TabBar({
             progress={progress}
             jump={jump}
             active={tab === t.id}
+            pro={pro}
             metrics={metrics}
             badge={
               t.id === 'videos'

@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
+import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -28,6 +29,7 @@ export function PrimaryButton({
   loadingLabel,
   style,
 }: PrimaryProps) {
+  const { isPro } = useStore();
   const shown = loading ? (loadingLabel ?? label) : label;
   return (
     <PressableScale
@@ -38,7 +40,7 @@ export function PrimaryButton({
       accessibilityState={{ disabled: !!disabled || !!loading, busy: !!loading }}
       aria-busy={!!loading}
       accessibilityLabel={trailing && !loading ? `${shown}, ${trailing}` : shown}
-      style={[styles.primary, disabled && { opacity: 0.4 }, loading && { opacity: 0.85 }, style]}
+      style={[styles.primary, isPro && styles.primaryPro, disabled && { opacity: 0.4 }, loading && { opacity: 0.85 }, style]}
     >
       <View style={styles.primaryLeft}>
         {icon && !loading && <Ionicons name={icon} size={19} color={C.onLeaf} />}
@@ -129,6 +131,8 @@ const styles = StyleSheet.create({
   },
   spinner: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   primaryLeft: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
+  // Espace Pros : doré, comme dans la tour.
+  primaryPro: { backgroundColor: C.star },
   primaryText: { color: C.onLeaf, fontFamily: F.heavy, fontSize: 16 },
   trailing: {
     backgroundColor: C.onLeaf,

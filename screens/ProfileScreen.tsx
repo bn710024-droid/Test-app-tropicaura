@@ -78,7 +78,7 @@ export function ProfileScreen() {
     setCompany(account.company);
     setEmail(account.email);
     setPhone(account.phone);
-    setWhatsapp(account.whatsapp);
+    setWhatsapp(account.whatsapp || account.phone);
     setErrors({});
     setEditing(true);
   };
@@ -98,7 +98,7 @@ export function ProfileScreen() {
     if (isPro) {
       if (!mail) next.email = 'L’e-mail est nécessaire pour vous recontacter.';
       if (!tel) next.phone = 'Le téléphone est nécessaire pour vous recontacter.';
-      if (whatsapp.trim() && !isPhone(whatsapp)) next.whatsapp = 'Ce numéro semble incomplet.';
+      if (!isPhone(whatsapp)) next.whatsapp = 'Indiquez votre numéro WhatsApp : c’est là que nous vous écrivons.';
     } else if (!mail && !tel) {
       next.form = 'Gardez au moins un e-mail ou un numéro : il sert à retrouver votre compte.';
     }
@@ -214,11 +214,10 @@ export function ProfileScreen() {
               {isPro && (
                 <Field
                   label="WhatsApp"
-                  optional
                   value={whatsapp}
                   onChangeText={edit(setWhatsapp)}
                   error={errors.whatsapp}
-                  placeholder="Si différent du téléphone"
+                  placeholder="Nous vous écrivons à ce numéro"
                   keyboardType="phone-pad"
                   maxLength={24}
                 />

@@ -148,8 +148,8 @@ export function AuthScreen() {
     if (!country) next.country = 'Choisissez votre pays : les offres et produits en dépendent.';
     if (email.trim() && !isEmail(email))
       next.email = 'Cette adresse semble incomplète. Corrigez-la ou laissez le champ vide.';
-    if (type === 'pro' && whatsapp.trim() && !isPhone(whatsapp))
-      next.whatsapp = 'Ce numéro semble incomplet. Corrigez-le ou laissez le champ vide.';
+    if (type === 'pro' && !isPhone(whatsapp))
+      next.whatsapp = 'Indiquez votre numéro WhatsApp avec l’indicatif du pays : c’est là que nous vous écrivons.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -370,7 +370,11 @@ export function AuthScreen() {
                   <Field
                     label="Téléphone"
                     value={phone}
-                    onChangeText={edit(setPhone)}
+                    // Le plus souvent, c'est le même numéro : WhatsApp le reprend tant qu'on n'y a pas touché.
+                    onChangeText={edit((v: string) => {
+                      setPhone(v);
+                      if (whatsapp === phone) setWhatsapp(v);
+                    })}
                     error={errors.phone}
                     placeholder="+221 77 123 45 67"
                     keyboardType="phone-pad"
@@ -380,11 +384,10 @@ export function AuthScreen() {
                   />
                   <Field
                     label="WhatsApp"
-                    optional
                     value={whatsapp}
                     onChangeText={edit(setWhatsapp)}
                     error={errors.whatsapp}
-                    placeholder="Si différent du téléphone"
+                    placeholder="Nous vous écrivons à ce numéro"
                     keyboardType="phone-pad"
                     maxLength={24}
                     returnKeyType="done"
