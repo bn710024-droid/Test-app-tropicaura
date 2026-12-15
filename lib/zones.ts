@@ -1,18 +1,15 @@
 /**
  * Zones et devises des particuliers. Source : la tour (`zones` du catalogue, tour
  * shared/zones.js) ; la liste ci-dessous n'est qu'une copie de secours (catalogue embarqué,
- * hors ligne). La devise découle du pays du COMPTE du client ; pays inconnu : dollar.
+ * hors ligne). La devise découle du pays du COMPTE du client : Sénégal en F CFA, tous les autres pays
+ * en dollars (15/12/2026).
  */
 export type Currency = 'XOF' | 'EUR' | 'USD';
 export type Zones = { XOF: string[]; EUR: string[] };
 
 export const FALLBACK_ZONES: Zones = {
-  XOF: ['SN', 'CI', 'ML', 'BF', 'NE', 'BJ', 'TG', 'GW'],
-  EUR: [
-    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV',
-    'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB', 'CH', 'NO', 'IS', 'LI',
-    'MC', 'AD', 'SM', 'VA', 'ME', 'XK',
-  ],
+  XOF: ['SN'],
+  EUR: [],
 };
 
 export function currencyOf(country: string | null | undefined, zones: Zones = FALLBACK_ZONES): Currency {
