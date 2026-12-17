@@ -277,6 +277,8 @@ export type CatalogDocument = {
   categories?: CatalogCategory[];
   /** Filtres publiés (schema 2) ; absents : « Tout » et « De saison » de l'application. */
   filters?: CatalogFilters;
+  /** Photos des pages et du suivi réglées dans la tour ; absentes : celles de l'application. */
+  scenes?: CatalogScenes;
   /** Moyens de paiement publiés (schema 2) ; absents : ceux de l'application. */
   payments?: CatalogPayment[];
   /** Message « Produit introuvable » (schema 2) ; absent : rien n'est proposé. */
@@ -661,6 +663,7 @@ export function parseCatalog(raw: unknown): CatalogDocument | null {
   if (products.length === 0) return null;
   const categories = parseCategories(d.categories);
   const filters = parseFilters(d.filters);
+  const scenes = parseScenes(d.scenes);
   const payments = parsePayments(d.payments);
   const productRequest = parseProductRequest(d.productRequest);
   const transport = parseTransport(d.transport);
@@ -680,6 +683,7 @@ export function parseCatalog(raw: unknown): CatalogDocument | null {
     delivery: parseDelivery(d.delivery),
     ...(categories ? { categories } : null),
     ...(filters ? { filters } : null),
+    ...(scenes ? { scenes } : null),
     ...(payments ? { payments } : null),
     ...(productRequest !== undefined ? { productRequest } : null),
     ...(transport ? { transport } : null),
@@ -755,6 +759,28 @@ function parseCategories(raw: unknown): CatalogCategory[] | undefined {
     .filter((c): c is CatalogCategory => !!c)
     .sort((a, b) => a.order - b.order);
   return list.length > 0 ? list : undefined;
+}
+
+/** Photo réglée dans la tour pour le téléphone (`phone`) ou l'ordinateur (`desktop`). */
+export type ScenePhotos = { phone?: string; desktop?: string };
+export type CatalogScenes = { pages: Record<string, ScenePhotos>; steps: Record<string, ScenePhotos> };
+
+/** Photos publiées : adresses https ; `'aucune'` (haut des pages) : la page s'affiche sans photo. */
+function parseScenes(raw: unknown): CatalogScenes | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const group = (v: unknown) => {
+    const out: Record<string, ScenePhotos> = {};
+    for (const [id, photos] of Object.entries(v && typeof v === 'object' ? (v as Record<string, unknown>) : {})) {
+      const p = (photos && typeof photos === 'object' ? photos : {}) as Record<string, unknown>;
+      const kept: ScenePhotos = {};
+      for (const d of ['phone', 'desktop'] as const) if (typeof p[d] === 'string' && (/^https:\/\//.test(p[d] as string) || p[d] === 'aucune')) kept[d] = p[d] as string;
+      if (kept.phone || kept.desktop) out[id] = kept;
+    }
+    return out;
+  };
+  const scenes = { pages: group(o.pages), steps: group(o.steps) };
+  return Object.keys(scenes.pages).length + Object.keys(scenes.steps).length > 0 ? scenes : undefined;
 }
 
 function parseFilters(raw: unknown): CatalogFilters | undefined {

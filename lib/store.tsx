@@ -24,7 +24,7 @@ import {
   wholesaleSpace,
 } from './catalog/build';
 import { forCountry } from './catalog/schema';
-import type { CatalogDocument, ProductRequestMessage, QuantityRules } from './catalog/schema';
+import type { CatalogDocument, CatalogScenes, ProductRequestMessage, QuantityRules } from './catalog/schema';
 import {
   CatalogOrigin,
   START_CATALOG,
@@ -557,6 +557,8 @@ type Store = Persisted & {
   /** Compte connecté, ou null : l'application affiche alors l'inscription. */
   account: Account | null;
   isPro: boolean;
+  /** Photos des pages et du suivi réglées dans la tour (`null` : celles de l'application). */
+  scenes: CatalogScenes | null;
   signUp: (input: NewAccount) => Result;
   signIn: (identifier: string) => Promise<Result>;
   signOut: () => void;
@@ -1567,6 +1569,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       usesModes,
       catalogOrigin: cat.origin,
       catalogExample: cat.doc.example,
+      scenes: cat.doc.scenes ?? null,
       rules: cat.doc.rules,
       clientCountry,
       delivery: cat.doc.delivery,

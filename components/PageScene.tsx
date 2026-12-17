@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { Photo } from '../lib/data';
+import type { CatalogScenes } from '../lib/catalog/schema';
 import { useStore } from '../lib/store';
 import { C, CLIP } from '../lib/theme';
 
@@ -19,8 +20,16 @@ export type SceneId = keyof typeof SCENES;
 /** Espace pros : une photo seulement sur les demandes ; les autres pages restent sobres. */
 const PRO_SCENES: Partial<Record<SceneId, Photo>> = { panier: require('../assets/decor/panier-pro-mobile.webp') };
 
-/** Le décor demandé, ou rien quand cette page n'en a pas dans cet espace. */
-export const sceneFor = (id: SceneId | undefined, isPro: boolean) => (id && (!isPro || PRO_SCENES[id]) ? id : undefined);
+/**
+ * Le décor demandé, ou rien quand cette page n'en a pas : pas de photo dans cet espace, ou « aucune
+ * photo » choisi dans la tour. Une photo de la tour donne une photo même là où l'application n'en a pas.
+ */
+export const sceneFor = (id: SceneId | undefined, isPro: boolean, scenes?: CatalogScenes | null) => {
+  if (!id) return undefined;
+  const own = scenes?.pages[id]?.phone;
+  if (own === 'aucune') return undefined;
+  return own || !isPro || PRO_SCENES[id] ? id : undefined;
+};
 
 const VEIL = ['rgba(11,14,9,0.92)', 'rgba(11,14,9,0.3)', 'rgba(11,14,9,0)', 'rgba(11,14,9,0.5)'] as const;
 
@@ -30,8 +39,11 @@ const MASK = (Platform.OS === 'web' ? { maskImage: FADE, WebkitMaskImage: FADE }
 
 /** Décor d'un écran, derrière son titre ; il défile avec la page. */
 export function PageScene({ id, height, photo, focus = 50 }: { id: SceneId; height: number; /** Image de l'équipe à la place du décor (promotion). */ photo?: Photo; /** Où est le sujet de cette image, de gauche (0) à droite (100). */ focus?: number }) {
-  const { isPro } = useStore();
-  const source = photo ?? (isPro ? PRO_SCENES : SCENES)[id];
+  const { isPro, scenes } = useStore();
+  // Photo réglée dans la tour (téléphone), sinon celle de l'application.
+  const custom = scenes?.pages[id]?.phone;
+  if (!photo && custom === 'aucune') return null;
+  const source = photo ?? (custom ? { uri: custom } : (isPro ? PRO_SCENES : SCENES)[id]);
   if (!source) return null;
   return (
     <View style={[styles.root, { height }, MASK]} aria-hidden>

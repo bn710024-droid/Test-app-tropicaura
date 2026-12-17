@@ -11,7 +11,7 @@ import { TabHeader } from '../components/TabHeader';
 import { PrimaryButton } from '../components/Buttons';
 import { Journey, type JStage } from '../components/suivi/Journey';
 import { CourierBlock, CourierNote, RatingSheet } from '../components/suivi/ui';
-import { JOURNEY_IMAGES, cascadeOf, markScenePlayed, scenePlayed, srcUri } from '../lib/suivi/journeyAssets';
+import { cascadeOf, markScenePlayed, scenePlayed, srcUri, useJourneyImages } from '../lib/suivi/journeyAssets';
 import { TEST_TOOLS } from '../lib/config';
 import type { Nav } from '../lib/navigation';
 import { useStore, useTab } from '../lib/store';
@@ -67,7 +67,8 @@ const FONTS = { poster: F.poster, display: F.display, sans: F.semi, bold: F.heav
 
 export function OrdersScreen() {
   const nav = useNavigation<Nav>();
-  const { isPro, account, setTab, advanceOrder, requests, reorder, setRequestWhatsapp } = useStore();
+  const { isPro, account, setTab, advanceOrder, requests, reorder, setRequestWhatsapp, scenes } = useStore();
+  const images = useJourneyImages(scenes);
   const toast = useToast();
   const tab = useTab();
   const { bottom, width, top } = useFrame();
@@ -109,7 +110,7 @@ export function OrdersScreen() {
     }
     return (
       <ScrollView style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
-        <Journey variant="mobile" width={width} stage="vide" transport="moto" images={JOURNEY_IMAGES} fonts={FONTS} products={[]} title="Aucune commande en cours" header={header} play={false} topInset={top} fadeTo={C.bg} />
+        <Journey variant="mobile" width={width} stage="vide" transport="moto" images={images} fonts={FONTS} products={[]} title="Aucune commande en cours" header={header} play={false} topInset={top} fadeTo={C.bg} />
         <View style={styles.body}>
           <Text style={styles.lead}>Votre prochaine commande apparaîtra ici, de la validation à la livraison.</Text>
           <PrimaryButton label="Découvrir le catalogue" onPress={() => setTab('home')} style={{ marginTop: 22, alignSelf: 'flex-start' }} />
@@ -165,7 +166,7 @@ export function OrdersScreen() {
         width={width}
         stage={stage}
         transport={order.transport}
-        images={JOURNEY_IMAGES}
+        images={images}
         fonts={FONTS}
         products={products}
         overline={`Commande ${order.ref}`}

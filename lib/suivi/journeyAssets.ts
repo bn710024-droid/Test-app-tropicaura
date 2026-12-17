@@ -1,5 +1,7 @@
 import { Asset } from 'expo-asset';
+import { useMemo } from 'react';
 import type { JourneyImages } from '../../components/suivi/Journey';
+import type { CatalogScenes } from '../catalog/schema';
 
 /**
  * Images du suivi immersif (`assets/suivi/v2/`), en adresses utilisables par le DOM.
@@ -35,6 +37,16 @@ export const JOURNEY_IMAGES: JourneyImages = {
     livree: uri(require('../../assets/suivi/v2/medaille-livree.webp')),
   },
 };
+
+/** Fonds du suivi : ceux réglés dans la tour (téléphone) remplacent ceux de l'application. */
+export function useJourneyImages(scenes: CatalogScenes | null): JourneyImages {
+  return useMemo(() => {
+    const own = Object.fromEntries(Object.entries(scenes?.steps ?? {}).flatMap(([id, p]) => (id in mobile && p.phone ? [[id, p.phone]] : [])));
+    if (Object.keys(own).length === 0) return JOURNEY_IMAGES;
+    const plates = { ...mobile, ...own };
+    return { ...JOURNEY_IMAGES, plates: { mobile: plates, desktop: plates } };
+  }, [scenes]);
+}
 
 /** Adresse d'une image de produit, quelle que soit sa forme (module, `{ uri }`, texte). */
 export function srcUri(src: unknown): string {

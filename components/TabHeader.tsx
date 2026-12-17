@@ -39,8 +39,8 @@ export function TabHeader({
   scene?: SceneId;
 }) {
   const { top } = useFrame();
-  const { isPro } = useStore();
-  const scene = sceneFor(wanted, isPro);
+  const { isPro, scenes } = useStore();
+  const scene = sceneFor(wanted, isPro, scenes);
   const [room, setRoom] = useState(0);
   const text = `${title}${accent ? ` ${accent}` : ''}`.toUpperCase();
   const size = posterSize(text, room);
