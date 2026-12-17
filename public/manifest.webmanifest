@@ -3,7 +3,7 @@
   "short_name": "Tropicaura",
   "description": "Fruits, légumes et produits transformés du Sénégal et d’Afrique.",
   "lang": "fr",
-  "start_url": "/",
+  "start_url": "/boutique",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

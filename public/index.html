@@ -22,9 +22,13 @@
       // écran large : c'est le site qu'il faut montrer. Le cookie le demande et la page se
       // recharge, une seule fois par session.
       (function () {
-        if (location.hostname !== 'tropicaura-site.vercel.app') return;
+        // Servie par l'adresse publique (site/middleware.js), pas par tropicaura-app.vercel.app.
+        if (location.hostname === 'tropicaura-app.vercel.app' || location.hostname === 'localhost') return;
         if (window.innerWidth < 1024) {
           sessionStorage.removeItem('tropicaura_vue_essai');
+          // Téléphone : la boutique est ouverte, on s'en souvient (l'accueil reste l'application
+          // aux visites suivantes, au lieu de la vitrine publique).
+          document.cookie = 'tropicaura_vue=app; path=/; max-age=31536000; samesite=lax';
           return;
         }
         document.cookie = 'tropicaura_vue=site; path=/; max-age=31536000; samesite=lax';
