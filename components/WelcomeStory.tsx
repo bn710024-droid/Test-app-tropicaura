@@ -17,6 +17,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Glow } from './Glow';
 import { RATIO } from '../lib/ratios';
 import { C, F } from '../lib/theme';
+import { useT, type Dict } from '../lib/i18n';
 
 /**
  * Le convoi : des produits du catalogue, dans l'ordre où ils passent sur l'arche. Ce sont les
@@ -38,15 +39,13 @@ const OUTSIDE = 12;
 const STILL = 0.1;
 
 /** Les trois temps de l'histoire. Ils reprennent ce que fait réellement l'application. */
-const CHAPTERS = [
-  { n: '01', title: 'Le verger', text: 'Fruits et légumes du Sénégal et d’Afrique.' },
-  { n: '02', title: 'La route', text: 'Du Sénégal vers l’international, par avion ou par bateau.' },
-  {
-    n: '03',
-    title: 'La table',
-    text: 'La vôtre, ou celle de vos clients : particuliers et professionnels.',
-  },
+const chaptersOf = (s: Dict['auth']['story']) => [
+  { n: '01', title: s.orchardTitle, text: s.orchardText },
+  { n: '02', title: s.routeTitle, text: s.routeText },
+  { n: '03', title: s.tableTitle, text: s.tableText },
 ];
+/** « Le verger » : la taille du titre a été réglée sur ces 9 signes ; un titre plus long rapetisse. */
+const TITLE_REF_CHARS = 9;
 
 type Arch = { cx: number; base: number; rx: number; ry: number };
 
@@ -110,7 +109,7 @@ function Traveller({
 }
 
 /**
- * Écran d'ouverture : l'histoire de Primeur en une image et trois temps.
+ * Écran d'ouverture : l'histoire de Tropicaura en une image et trois temps.
  *
  * Une arche pointillée relie le Sénégal à la table. Des produits du catalogue la parcourent
  * lentement, l'un après l'autre : le verger prend le large. L'arche reprend le demi-cercle des
@@ -134,6 +133,9 @@ export function WelcomeStory({
   compact: boolean;
 }) {
   const reduced = useReducedMotion();
+  const { t } = useT();
+  const s = t.auth.story;
+  const chapters = useMemo(() => chaptersOf(s), [s]);
   const clock = useSharedValue(STILL);
 
   useEffect(() => {
@@ -164,18 +166,19 @@ export function WelcomeStory({
   );
 
   // Le titre tient sous l'arche, à l'écart du passage des produits.
-  const titleSize = Math.min(compact ? 42 : 50, Math.floor((arch.rx * 2 - 96) / 4.1));
+  const titleChars = Math.max(TITLE_REF_CHARS, s.titleTop.length);
+  const titleSize = Math.min(compact ? 42 : 50, Math.floor((arch.rx * 2 - 96) / ((4.1 * titleChars) / TITLE_REF_CHARS)));
   const appear = (delay: number) => (reduced ? undefined : FadeInDown.delay(delay).duration(420));
 
   return (
     <View>
       <Animated.View entering={reduced ? undefined : FadeIn.duration(400)} style={styles.head}>
         <Text style={styles.wordmark} accessibilityRole="header">
-          Primeur
+          Tropicaura
         </Text>
         <View style={styles.rule} />
         <Text style={styles.strap} numberOfLines={1}>
-          Fruits & légumes
+          {s.strap}
         </Text>
       </Animated.View>
 
@@ -183,7 +186,7 @@ export function WelcomeStory({
         style={{ width, height: stageH }}
         accessible
         accessibilityRole="image"
-        accessibilityLabel="Des fruits et légumes voyagent du Sénégal jusqu’à votre table."
+        accessibilityLabel={s.imageLabel}
       >
         <Glow
           color={C.leafDeep}
@@ -211,7 +214,7 @@ export function WelcomeStory({
           ]}
         />
         <Text style={[styles.place, { left: arch.cx - arch.rx - 14, top: arch.base + 10 }]}>
-          Sénégal
+          {s.from}
         </Text>
         <Text
           style={[
@@ -220,7 +223,7 @@ export function WelcomeStory({
             { right: width - (arch.cx + arch.rx) - 14, top: arch.base + 10 },
           ]}
         >
-          Votre table
+          {s.to}
         </Text>
 
         {/* Le convoi suit le dos de l'arche, à l'écart du titre. */}
@@ -248,19 +251,19 @@ export function WelcomeStory({
             entering={appear(260)}
             style={[styles.poster, { fontSize: titleSize, lineHeight: titleSize * 0.98 }]}
           >
-            Le verger
+            {s.titleTop}
           </Animated.Text>
           <Animated.Text
             entering={appear(380)}
             style={[styles.script, { fontSize: titleSize * 0.6, lineHeight: titleSize * 0.74 }]}
           >
-            prend le large.
+            {s.titleBottom}
           </Animated.Text>
         </View>
       </View>
 
       <View style={[styles.chapters, compact && { marginTop: 10 }]}>
-        {CHAPTERS.map((c, i) => (
+        {chapters.map((c, i) => (
           <Animated.View
             key={c.n}
             entering={appear(520 + i * 90)}

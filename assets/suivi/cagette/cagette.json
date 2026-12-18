@@ -1,0 +1,197 @@
+{
+ "image_size": [
+  1536,
+  1024
+ ],
+ "interieur_bord": {
+  "arriere_gauche": [
+   480,
+   150
+  ],
+  "arriere_droit": [
+   1470,
+   300
+  ],
+  "avant_droit": [
+   1240,
+   585
+  ],
+  "avant_gauche": [
+   70,
+   380
+  ]
+ },
+ "etiquette": {
+  "haut_gauche": [
+   348,
+   486
+  ],
+  "haut_droit": [
+   910,
+   578
+  ],
+  "bas_droit": [
+   920,
+   826
+  ],
+  "bas_gauche": [
+   358,
+   722
+  ]
+ },
+ "polygone_avant": [
+  [
+   0,
+   370
+  ],
+  [
+   70,
+   378
+  ],
+  [
+   1225,
+   578
+  ],
+  [
+   1245,
+   585
+  ],
+  [
+   1478,
+   300
+  ],
+  [
+   1536,
+   300
+  ],
+  [
+   1536,
+   1024
+  ],
+  [
+   0,
+   1024
+  ]
+ ],
+ "emplacements": [
+  {
+   "couche": 1,
+   "decalage_y": 110,
+   "ombre": 0.6,
+   "uv": [
+    0.18,
+    0.3
+   ]
+  },
+  {
+   "couche": 1,
+   "decalage_y": 110,
+   "ombre": 0.6,
+   "uv": [
+    0.5,
+    0.28
+   ]
+  },
+  {
+   "couche": 1,
+   "decalage_y": 110,
+   "ombre": 0.6,
+   "uv": [
+    0.82,
+    0.3
+   ]
+  },
+  {
+   "couche": 1,
+   "decalage_y": 110,
+   "ombre": 0.6,
+   "uv": [
+    0.2,
+    0.75
+   ]
+  },
+  {
+   "couche": 1,
+   "decalage_y": 110,
+   "ombre": 0.6,
+   "uv": [
+    0.52,
+    0.72
+   ]
+  },
+  {
+   "couche": 1,
+   "decalage_y": 110,
+   "ombre": 0.6,
+   "uv": [
+    0.84,
+    0.74
+   ]
+  },
+  {
+   "couche": 2,
+   "decalage_y": 10,
+   "ombre": 0.9,
+   "uv": [
+    0.3,
+    0.4
+   ]
+  },
+  {
+   "couche": 2,
+   "decalage_y": 10,
+   "ombre": 0.9,
+   "uv": [
+    0.66,
+    0.38
+   ]
+  },
+  {
+   "couche": 2,
+   "decalage_y": 10,
+   "ombre": 0.9,
+   "uv": [
+    0.16,
+    0.62
+   ]
+  },
+  {
+   "couche": 2,
+   "decalage_y": 10,
+   "ombre": 0.9,
+   "uv": [
+    0.48,
+    0.6
+   ]
+  },
+  {
+   "couche": 2,
+   "decalage_y": 10,
+   "ombre": 0.9,
+   "uv": [
+    0.8,
+    0.62
+   ]
+  },
+  {
+   "couche": 3,
+   "decalage_y": -70,
+   "ombre": 1.0,
+   "uv": [
+    0.42,
+    0.5
+   ]
+  },
+  {
+   "couche": 3,
+   "decalage_y": -70,
+   "ombre": 1.0,
+   "uv": [
+    0.62,
+    0.48
+   ]
+  }
+ ],
+ "taille_produit_ratio_largeur_cagette": 0.3,
+ "rotation_aleatoire_deg": 35
+}

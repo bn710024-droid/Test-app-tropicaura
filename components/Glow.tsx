@@ -22,13 +22,17 @@ function rgba(hex: string, alpha: number) {
  * Simple vue peinte d'un dégradé radial (aucun SVG).
  */
 export function Glow({ color, width, height = width, opacity = 0.5, style }: Props) {
-  const gradient =
-    `radial-gradient(ellipse closest-side, ${rgba(color, opacity)} 0%, ` +
-    `${rgba(color, opacity * 0.42)} 45%, ${rgba(color, opacity * 0.12)} 75%, ${rgba(color, 0)} 100%)`;
+  const stops =
+    `${rgba(color, opacity)} 0%, ${rgba(color, opacity * 0.42)} 45%, ` +
+    `${rgba(color, opacity * 0.12)} 75%, ${rgba(color, 0)} 100%`;
+  // Web : rayons écrits en pixels. Avec « closest-side », Safari iPhone peignait le halo
+  // jusqu'au bord de sa boîte, ce qui dessinait une ligne nette en travers de l'écran.
   const paint = (
     Platform.OS === 'web'
-      ? { backgroundImage: gradient }
-      : { experimental_backgroundImage: gradient }
+      ? {
+          backgroundImage: `radial-gradient(${width / 2}px ${height / 2}px at 50% 50%, ${stops})`,
+        }
+      : { experimental_backgroundImage: `radial-gradient(ellipse closest-side, ${stops})` }
   ) as ViewStyle;
   return (
     <View style={[{ position: 'absolute', width, height, pointerEvents: 'none' }, paint, style]} />

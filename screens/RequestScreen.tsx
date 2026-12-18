@@ -15,6 +15,9 @@ import { useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, warn } from '../lib/haptics';
+import { play } from '../lib/sounds';
+import { TEAM_ENDPOINT } from '../lib/config';
+import { useT } from '../lib/i18n';
 
 const NOTE_MAX = 300;
 
@@ -38,11 +41,13 @@ export function RequestScreen() {
     usesModes,
   } = useStore();
   const { top, bottom } = useFrame();
+  const { t } = useT();
+  const k = t.pro.request;
   const [name, setName] = useState(account?.name ?? '');
   const [company, setCompany] = useState(account?.company ?? '');
   const [phone, setPhone] = useState(account?.phone ?? '');
   const [email, setEmail] = useState(account?.email ?? '');
-  const [whatsapp, setWhatsapp] = useState(account?.whatsapp ?? '');
+  const [whatsapp, setWhatsapp] = useState(account?.whatsapp || account?.phone || '');
   const [destination, setDestination] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -61,13 +66,10 @@ export function RequestScreen() {
   const send = () => {
     if (sending.current) return;
     const next: Errors = {};
-    if (name.trim().length < 2) next.name = 'Indiquez le nom de la personne à contacter.';
-    if (!isPhone(phone)) next.phone = 'Indiquez un numéro de téléphone avec l’indicatif du pays.';
-    if (!isEmail(email))
-      next.email = 'Indiquez une adresse e-mail valide, par exemple nom@exemple.com.';
-    if (whatsapp.trim() && !isPhone(whatsapp)) {
-      next.whatsapp = 'Ce numéro WhatsApp semble incomplet. Corrigez-le ou laissez le champ vide.';
-    }
+    if (name.trim().length < 2) next.name = k.errName;
+    if (!isPhone(phone)) next.phone = k.errPhone;
+    if (!isEmail(email)) next.email = k.errEmail;
+    if (!isPhone(whatsapp)) next.whatsapp = k.errWhatsapp;
     setErrors(next);
     if (Object.keys(next).length > 0) {
       warn();
@@ -90,15 +92,16 @@ export function RequestScreen() {
         note: note.trim(),
       });
       success();
+      play('success');
       nav.replace('Success', { requestId: request.id });
     }, 450);
   };
 
   const header = (
     <View style={[styles.header, { paddingTop: top + 4 }]}>
-      <RoundButton icon="close" label="Fermer" onPress={() => nav.goBack()} />
+      <RoundButton icon="close" label={t.common.close} onPress={() => nav.goBack()} />
       <Text style={styles.headerTitle} accessibilityRole="header">
-        Votre demande
+        {k.title}
       </Text>
       <View style={{ width: 46 }} />
     </View>
@@ -110,9 +113,9 @@ export function RequestScreen() {
         <Backdrop />
         {header}
         <EmptyState
-          title="Aucun produit dans la demande"
-          body={`Ajoutez des produits depuis le catalogue avant de l’envoyer. ${proRulesText(rules, usesModes)}.`}
-          cta="Parcourir le catalogue"
+          title={k.emptyTitle}
+          body={k.emptyBody(proRulesText(rules, usesModes))}
+          cta={k.emptyCta}
           onPress={() => {
             setTab('home');
             nav.popToTop();
@@ -132,7 +135,7 @@ export function RequestScreen() {
     <View>
       <Text style={styles.fieldLabel}>
         {label}
-        {props.optional ? <Text style={styles.optional}> · facultatif</Text> : null}
+        {props.optional ? <Text style={styles.optional}> · {t.checkout.optionalTag}</Text> : null}
       </Text>
       <TextInput
         value={value}
@@ -143,7 +146,7 @@ export function RequestScreen() {
         placeholderTextColor={C.textFaint}
         style={[styles.input, !!error && { borderColor: C.danger }]}
         returnKeyType="next"
-        accessibilityLabel={props.optional ? `${label}, facultatif` : label}
+        accessibilityLabel={props.optional ? k.optionalLabel(label) : label}
         {...props}
       />
       {!!error && <ErrorText style={styles.error}>{error}</ErrorText>}
@@ -165,7 +168,7 @@ export function RequestScreen() {
           contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 24 }}
         >
           <Text style={styles.section} accessibilityRole="header">
-            Prix
+            {k.price}
           </Text>
           <View style={styles.card}>
             <View style={styles.priceRow}>
@@ -175,7 +178,7 @@ export function RequestScreen() {
           </View>
 
           <Text style={styles.section} accessibilityRole="header">
-            Produits
+            {k.products}
           </Text>
           <View style={[styles.card, { gap: 12 }]}>
             {cartLines.map((l) => {
@@ -188,9 +191,7 @@ export function RequestScreen() {
                     </Text>
                     <Text style={styles.lineMeta}>
                       {qtyFull(p, l.qty)}
-                      {p.noPrice
-                        ? ' · prix à confirmer'
-                        : ` × ${euro(p.price)}${p.unit === 'unit' ? ' le conteneur' : ''}`}
+                      {p.noPrice ? ` · ${k.priceToConfirm}` : ` × ${euro(p.price)}${p.unit === 'unit' ? ` ${k.perContainer}` : ''}`}
                     </Text>
                   </View>
                   <Text style={[styles.sumValue, p.noPrice && { color: C.star }]}>
@@ -201,16 +202,13 @@ export function RequestScreen() {
             })}
             <View style={styles.divider} />
             <View style={styles.sumRow}>
-              <Text style={styles.totalLabel}>Estimation {incoterm}</Text>
+              <Text style={styles.totalLabel}>{t.checkout.success.estimate(incoterm)}</Text>
               <BumpText value={subtotal} style={styles.totalValue}>
                 {euro(subtotal)}
               </BumpText>
             </View>
             <Text style={styles.sumNote}>
-              {unpriced > 0
-                ? `Hors ${unpriced} ligne${unpriced > 1 ? 's' : ''} dont le prix reste à confirmer. `
-                : ''}
-              Montant indicatif, à confirmer avec notre équipe. Rien n’est payé dans l’application.
+              {k.indicative(unpriced)}
             </Text>
           </View>
 
@@ -220,28 +218,28 @@ export function RequestScreen() {
             }}
           >
             <Text style={styles.section} accessibilityRole="header">
-              Pour vous recontacter
+              {k.contactSection}
             </Text>
-            {field('Personne à contacter', name, setName, errors.name, {
+            {field(k.contactName, name, setName, errors.name, {
               autoComplete: 'name',
               textContentType: 'name',
               autoCapitalize: 'words',
               maxLength: 60,
             })}
-            {field('Société', company, setCompany, undefined, {
+            {field(k.company, company, setCompany, undefined, {
               optional: true,
               autoCapitalize: 'words',
               maxLength: 60,
             })}
-            {field('Téléphone', phone, setPhone, errors.phone, {
-              placeholder: 'Avec l’indicatif du pays',
+            {field(k.phone, phone, setPhone, errors.phone, {
+              placeholder: t.checkout.withCountryCode,
               keyboardType: 'phone-pad',
               autoComplete: 'tel',
               textContentType: 'telephoneNumber',
               maxLength: 24,
             })}
-            {field('E-mail', email, setEmail, errors.email, {
-              placeholder: 'nom@exemple.com',
+            {field(k.email, email, setEmail, errors.email, {
+              placeholder: k.emailPlaceholder,
               keyboardType: 'email-address',
               autoCapitalize: 'none',
               autoCorrect: false,
@@ -250,25 +248,24 @@ export function RequestScreen() {
               maxLength: 80,
             })}
             {field('WhatsApp', whatsapp, setWhatsapp, errors.whatsapp, {
-              optional: true,
-              placeholder: 'Si différent du téléphone',
+              placeholder: k.whatsappPlaceholder,
               keyboardType: 'phone-pad',
               maxLength: 24,
             })}
           </View>
 
           <Text style={styles.section} accessibilityRole="header">
-            Votre besoin
+            {k.needSection}
           </Text>
-          {field('Pays ou port de destination', destination, setDestination, undefined, {
+          {field(k.destination, destination, setDestination, undefined, {
             optional: true,
-            placeholder: 'Ex. Rotterdam, Pays-Bas',
+            placeholder: k.destinationPlaceholder,
             autoCapitalize: 'words',
             maxLength: 60,
           })}
           <View style={styles.noteHead}>
             <Text style={[styles.fieldLabel, { marginTop: 0, marginBottom: 0 }]}>
-              Précisions<Text style={styles.optional}> · facultatif</Text>
+              {k.details}<Text style={styles.optional}> · {t.checkout.optionalTag}</Text>
             </Text>
             <Text style={styles.counter}>
               {note.length}/{NOTE_MAX}
@@ -277,38 +274,40 @@ export function RequestScreen() {
           <TextInput
             value={note}
             onChangeText={setNote}
-            placeholder="Calibres, conditionnement, date souhaitée…"
+            placeholder={k.detailsPlaceholder}
             placeholderTextColor={C.textFaint}
             style={styles.note}
             multiline
             maxLength={NOTE_MAX}
             textAlignVertical="top"
-            accessibilityLabel="Précisions pour notre équipe, facultatif"
+            accessibilityLabel={k.detailsLabel}
           />
 
           <View style={styles.notice}>
             <Ionicons name="call-outline" size={18} color={C.leaf} style={{ marginTop: 1 }} />
             <Text style={styles.noticeText}>
-              Vous ne payez rien ici. Notre équipe vous contacte pour confirmer les détails et
-              organiser le paiement.
+              {k.notice}
             </Text>
           </View>
-          <View style={styles.demo}>
-            <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
-            <Text style={styles.demoText}>
-              Prototype : le logiciel de notre équipe n’est pas encore connecté. Votre demande est
-              enregistrée sur cet appareil et partira dès que la liaison sera en place.
-            </Text>
-          </View>
+          {/* Application reliée à l'équipe : la demande part tout de suite. Le message d'attente
+              ne s'affiche que sans liaison configurée. */}
+          {!TEAM_ENDPOINT && (
+            <View style={styles.demo}>
+              <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
+              <Text style={styles.demoText}>
+                {k.demo}
+              </Text>
+            </View>
+          )}
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: bottom + 4 }]}>
           <PrimaryButton
-            label="Envoyer la demande"
+            label={k.send}
             icon="send-outline"
             onPress={send}
             loading={busy}
-            loadingLabel="Enregistrement…"
+            loadingLabel={k.saving}
           />
         </View>
       </KeyboardAvoidingView>

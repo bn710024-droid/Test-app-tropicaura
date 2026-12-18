@@ -22,8 +22,8 @@
       "favicon": "./assets/favicon.png",
       "backgroundColor": "#0B0E09",
       "themeColor": "#0B0E09",
-      "name": "Primeur",
-      "shortName": "Primeur",
+      "name": "Tropicaura",
+      "shortName": "Tropicaura",
       "lang": "fr"
     },
     "extra": {
@@ -48,7 +48,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Primeur utilise votre position pour pr\u00e9remplir votre adresse."
+          "locationWhenInUsePermission": "Tropicaura utilise votre position pour pr\u00e9remplir votre adresse."
         }
       ],
       "expo-video"

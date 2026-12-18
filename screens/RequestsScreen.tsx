@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { isLive } from '../lib/suivi/model';
+import { want } from '../lib/wanted';
 import { BumpText } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { TextInput } from '../components/Input';
@@ -35,10 +37,12 @@ import {
 } from '../lib/format';
 import type { Nav } from '../lib/navigation';
 import { ProRequest, requestView, useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
+import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 type Row =
   | { kind: 'line'; key: string; id: string; qty: number }
@@ -61,6 +65,8 @@ function DraftLine({
   onRemove: () => void;
   onOpen: () => void;
 }) {
+  const { t } = useT();
+  const k = t.pro.draft;
   const [text, setText] = useState(String(qty));
   const [note, setNote] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -106,7 +112,7 @@ function DraftLine({
         <Pressable
           onPress={onOpen}
           accessibilityRole="button"
-          accessibilityLabel={`Voir la fiche ${p.name}`}
+          accessibilityLabel={t.cart.seeProduct(p.name)}
           style={({ pressed }) => [styles.art, pressed && { opacity: 0.75 }]}
         >
           <Glow color={p.tint} width={68} opacity={0.6} />
@@ -115,7 +121,7 @@ function DraftLine({
         <Pressable
           onPress={onOpen}
           accessibilityRole="button"
-          accessibilityLabel={`${nameWithMode(p)}, ${qtyFull(p, qty)}, ${p.noPrice ? 'prix à confirmer' : lineTotalText(p, qty)}. Voir la fiche`}
+          accessibilityLabel={k.lineLabel(nameWithMode(p), qtyFull(p, qty), p.noPrice ? t.pro.request.priceToConfirm : lineTotalText(p, qty))}
           style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.7 }]}
         >
           <View style={styles.nameRow}>
@@ -148,7 +154,7 @@ function DraftLine({
           onPress={onRemove}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={`Retirer ${nameWithMode(p)} de la demande`}
+          accessibilityLabel={k.removeLabel(nameWithMode(p))}
           style={({ pressed }) => [styles.remove, pressed && { opacity: 0.6 }]}
         >
           <Ionicons name="trash-outline" size={17} color={C.danger} />
@@ -161,7 +167,7 @@ function DraftLine({
           onPress={() => step(-1)}
           disabled={atMin}
           accessibilityRole="button"
-          accessibilityLabel={`Retirer ${stepText}`}
+          accessibilityLabel={k.minus(stepText)}
           accessibilityState={{ disabled: atMin }}
           style={({ pressed }) => [
             styles.qtyBtn,
@@ -176,7 +182,7 @@ function DraftLine({
             focusRing={false}
             onFocus={() => setFocused(true)}
             value={text}
-            onChangeText={(t) => setText(t.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(v) => setText(v.replace(/\D/g, '').slice(0, 6))}
             onBlur={() => {
               setFocused(false);
               commit();
@@ -186,20 +192,16 @@ function DraftLine({
             returnKeyType="done"
             selectTextOnFocus
             style={styles.qtyInput}
-            accessibilityLabel={
-              sea
-                ? `Nombre de conteneurs de ${nameWithMode(p)}`
-                : `Quantité de ${nameWithMode(p)} en kilos`
-            }
+            accessibilityLabel={sea ? k.containersOf(nameWithMode(p)) : k.kilosOf(nameWithMode(p))}
           />
-          <Text style={styles.qtyUnit}>{sea ? (qty > 1 ? 'conteneurs' : 'conteneur') : 'kg'}</Text>
+          <Text style={styles.qtyUnit}>{sea ? k.containerUnit(qty) : 'kg'}</Text>
         </KeepsOwnSwipes>
         <Pressable
           scaleTo={0.88}
           onPress={() => step(1)}
           disabled={atMax}
           accessibilityRole="button"
-          accessibilityLabel={`Ajouter ${stepText}`}
+          accessibilityLabel={k.plus(stepText)}
           accessibilityState={{ disabled: atMax }}
           style={({ pressed }) => [
             styles.qtyBtn,
@@ -212,7 +214,7 @@ function DraftLine({
         </Pressable>
       </View>
       <Text style={styles.rule}>
-        {sea && kg ? `Soit ${kgText(kg)}. ` : ''}
+        {sea && kg ? `${k.equals(kgText(kg))} ` : ''}
         {ruleText(p)}
       </Text>
       {p.noPrice && <Text style={styles.corrected}>{missingPriceText(p)}</Text>}
@@ -245,20 +247,21 @@ export function RequestsScreen() {
     advanceRequest,
   } = useStore();
   const toast = useToast();
+  const { t } = useT();
+  const k = t.pro.draft;
   const { bottom } = useFrame();
 
-  // Ici, les demandes qui attendent une réponse (ou annulées avant d'être prises en charge).
-  const waiting = requests.filter((r) => r.takenAt === null);
+  const waiting = requests.filter((r) => isLive(r.status));
 
   const sections = [
     {
       key: 'draft',
-      title: 'Demande en cours',
+      title: k.current,
       data: cartLines.map((l): Row => ({ kind: 'line', key: `l-${l.id}`, ...l })),
     },
     {
       key: 'sent',
-      title: 'Demandes envoyées',
+      title: k.sentTitle,
       data: waiting.map((request): Row => ({ kind: 'request', key: `r-${request.id}`, request })),
     },
   ];
@@ -271,10 +274,10 @@ export function RequestsScreen() {
 
   const remove = (id: string, qty: number) => {
     setQty(id, 0);
-    toast(`${nameWithMode(byId[id])} retiré de la demande`, {
+    toast(k.removed(nameWithMode(byId[id])), {
       icon: 'trash-outline',
       tint: C.textDim,
-      action: { label: 'Annuler', onPress: () => setQty(id, qty) },
+      action: { label: t.cart.undo, onPress: () => setQty(id, qty) },
     });
   };
 
@@ -289,9 +292,11 @@ export function RequestsScreen() {
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
       ListHeaderComponent={
         <TabHeader
-          title="Mes"
-          accent="demandes"
-          subtitle={`${proRulesText(rules, usesModes)} · sans paiement dans l’application`}
+          poster
+          title={k.titleTop}
+          accent={k.titleAccent}
+          scene="panier"
+          subtitle={k.subtitle(proRulesText(rules, usesModes))}
         />
       }
       renderSectionHeader={({ section }) => (
@@ -314,47 +319,25 @@ export function RequestsScreen() {
         }
         const r = item.request;
         return (
-          <TrackCard
-            title={r.number}
-            date={`Demande du ${formatDate(r.createdAt)}`}
-            view={requestView(r)}
-            messageLabel="Suivi"
-            info={[
-              {
-                icon: 'pricetag-outline',
-                text: `Prix ${r.incoterm}${r.destination ? ` · destination : ${r.destination}` : ''}`,
-              },
-              r.transmitted
-                ? { icon: 'cloud-done-outline', text: 'Transmise à notre équipe' }
-                : {
-                    icon: 'cloud-offline-outline',
-                    text: 'Enregistrée sur cet appareil · transmission à notre équipe pas encore connectée',
-                  },
-            ]}
-            lines={r.lines.map((l) =>
-              requestLineText(l, baseById[l.id.split(':')[0]]?.name ?? l.id),
-            )}
-            lineIds={r.lines.map((l) => l.id)}
-            totalOver={`Estimation ${r.incoterm}${r.unpriced ? ` · hors ${r.unpriced} ligne${r.unpriced > 1 ? 's' : ''} sans prix` : ''}\nRien n’est payé`}
-            total={euro(r.subtotal)}
-            action={{
-              label: 'Renouveler',
-              icon: 'refresh',
-              onPress: () => {
-                reorder(r.lines);
-                toast('Produits ajoutés à votre demande en cours');
-              },
+          <Pressable
+            onPress={() => {
+              want('commande', r.id);
+              setTab('orders');
             }}
-            onOpenProduct={open}
-            onCancel={r.status === 'attente' ? () => cancelRequest(r.id) : undefined}
-            onTest={() => {
-              if (advanceRequest(r.id) === 'confirmee') {
-                toast('Test : confirmée, à suivre dans Commandes', {
-                  action: { label: 'Voir', onPress: () => setTab('orders') },
-                });
-              }
-            }}
-          />
+            accessibilityRole="button"
+            accessibilityLabel={k.followLabel(r.number, requestView(r).label)}
+            style={({ pressed }) => [styles.sent, pressed && { opacity: 0.7 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sentState}>{requestView(r).label}</Text>
+              <Text style={styles.sentInfo}>
+                {r.number} · {formatDate(r.createdAt)}
+              </Text>
+              {!r.transmitted && <Text style={styles.sentInfo}>{k.notReceived}</Text>}
+            </View>
+            <Text style={styles.sentLink}>{k.follow}</Text>
+            <Ionicons style={mirror()} name="chevron-forward" size={18} color={C.star} />
+          </Pressable>
         );
       }}
       renderSectionFooter={({ section }) =>
@@ -363,26 +346,25 @@ export function RequestsScreen() {
             <View style={styles.summary}>
               <View style={styles.priceRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.priceLabel}>Prix affichés</Text>
+                  <Text style={styles.priceLabel}>{k.shownPrices}</Text>
                   <Text style={styles.priceHelp}>{INCOTERM_SHORT[incoterm]}</Text>
                 </View>
                 <IncotermToggle value={incoterm} onChange={setIncoterm} />
               </View>
               <View style={styles.divider} />
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Estimation {incoterm}</Text>
+                <Text style={styles.totalLabel}>{t.checkout.success.estimate(incoterm)}</Text>
                 <BumpText value={subtotal} style={styles.totalValue}>
                   {euro(subtotal)}
                 </BumpText>
               </View>
               {unpriced > 0 && (
                 <Text style={styles.priceHelp}>
-                  Hors {unpriced} ligne{unpriced > 1 ? 's' : ''} dont le prix reste à confirmer par
-                  notre équipe.
+                  {t.checkout.success.unpricedNote(unpriced)}
                 </Text>
               )}
               <PrimaryButton
-                label="Finaliser la demande"
+                label={k.finalize}
                 onPress={() => nav.navigate('Request')}
                 style={{ marginTop: 4 }}
               />
@@ -390,24 +372,22 @@ export function RequestsScreen() {
           ) : (
             <View style={styles.hintBox}>
               <Text style={styles.hint}>
-                Ajoutez des produits depuis le catalogue pour préparer une demande.{' '}
-                {proRulesText(rules, usesModes)}.
+                {k.emptyHint(proRulesText(rules, usesModes))}
               </Text>
               <Pressable
                 onPress={() => setTab('home')}
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.hintLink, pressed && { opacity: 0.6 }]}
               >
-                <Text style={styles.hintLinkText}>Parcourir le catalogue</Text>
-                <Ionicons name="arrow-forward" size={16} color={C.leaf} />
+                <Text style={styles.hintLinkText}>{t.pro.request.emptyCta}</Text>
+                <Ionicons style={mirror()} name="arrow-forward" size={16} color={C.leaf} />
               </Pressable>
             </View>
           )
         ) : waiting.length === 0 ? (
           <View style={styles.hintBox}>
             <Text style={styles.hint}>
-              Aucune demande en attente. Celles que notre équipe a confirmées se suivent dans «
-              Commandes ».
+              {k.noneSent}
             </Text>
           </View>
         ) : null
@@ -417,6 +397,10 @@ export function RequestsScreen() {
 }
 
 const styles = StyleSheet.create({
+  sent: { marginHorizontal: PAD, marginTop: 10, minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 13, borderRadius: R.md, borderWidth: 1, borderColor: 'rgba(245,195,68,0.35)', backgroundColor: '#1B170A' },
+  sentState: { color: C.text, fontFamily: F.heavy, fontSize: 16 },
+  sentInfo: { marginTop: 2, color: C.textDim, fontFamily: F.medium, fontSize: 13.5, lineHeight: 19 },
+  sentLink: { color: C.star, fontFamily: F.heavy, fontSize: 15 },
   sectionTitle: {
     marginTop: 8,
     marginBottom: 12,
@@ -432,7 +416,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     padding: 12,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },

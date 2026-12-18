@@ -8,7 +8,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,11 +17,15 @@ import { GhostButton, PrimaryButton } from '../components/Buttons';
 import { Glow } from '../components/Glow';
 import { CelebrationItem, OrderCelebration } from '../components/OrderCelebration';
 import { countryName } from '../lib/countries';
-import { euro, money, requestLineText } from '../lib/format';
+import { NotifyAfterOrder } from '../components/NotificationsCard';
+import { euro, money, requestLineParts } from '../lib/format';
+import { useT } from '../lib/i18n';
 import type { Nav, RootStackParamList } from '../lib/navigation';
 import { TabId, confirmationMessage, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { TEAM_ENDPOINT } from '../lib/config';
+import { spring } from '../lib/spring';
 
 /** Onde qui s'élargit derrière la pastille. `loop` : attente (demande pro) plutôt que réussite. */
 function Ring({ delay, color, loop }: { delay: number; color: string; loop?: boolean }) {
@@ -43,6 +46,8 @@ export function SuccessScreen() {
   const { params } = useRoute<RouteProp<RootStackParamList, 'Success'>>();
   const { orders, requests, baseById, setTab } = useStore();
   const { top, bottom, width, height } = useFrame();
+  const { t } = useT();
+  const k = t.checkout.success;
   // Écran peu haut : la scène se resserre pour que le récapitulatif reste sous les yeux.
   const compact = height < 700;
   const request = params.requestId ? requests.find((r) => r.id === params.requestId) : undefined;
@@ -66,7 +71,7 @@ export function SuccessScreen() {
 
   const pop = useSharedValue(0);
   useEffect(() => {
-    pop.value = withSpring(1, { damping: 11, stiffness: 150 });
+    pop.value = spring(1, { damping: 11, stiffness: 150 });
   }, [pop]);
   const badge = useAnimatedStyle(() => ({
     opacity: Math.min(1, pop.value * 1.4),
@@ -82,45 +87,45 @@ export function SuccessScreen() {
     ? [
         {
           done: true,
-          title: 'Demande enregistrée',
-          detail: `${request.number} · estimation ${euro(request.subtotal)} ${request.incoterm}${request.unpriced ? ' (hors lignes sans prix)' : ''} · rien n’est payé`,
+          title: k.requestSaved,
+          detail: k.requestStep1(request.number, euro(request.subtotal), request.incoterm, !!request.unpriced),
         },
         {
           done: false,
-          title: 'Réponse de notre équipe',
-          detail: `Nous vous contactons au ${request.phone} ou à ${request.email} pour confirmer les détails et organiser le paiement.`,
+          title: k.requestStep2Title,
+          detail: k.requestStep2(request.whatsapp || request.phone),
         },
         {
           done: false,
-          title: 'Commande suivie jusqu’à la livraison',
-          detail:
-            'Une fois confirmée, elle passe dans « Commandes » : préparation, expédition, livraison.',
+          title: k.requestStep3Title,
+          detail: k.requestStep3,
         },
       ]
     : order
       ? [
           {
             done: true,
-            title: 'Commande enregistrée',
-            detail: `Paiement simulé de ${money(order.total, order.currency)} · ${order.payment}`,
+            title: k.orderSaved,
+            // Reliée à la tour : la commande est bien partie, le paiement reste à régler.
+            detail: TEAM_ENDPOINT
+              ? k.toPay(money(order.total, order.currency), order.payment)
+              : k.simulatedPay(money(order.total, order.currency), order.payment),
           },
           {
             done: false,
-            title: 'Validation par notre équipe',
-            detail: 'Nous vérifions votre commande et vous écrivons dès qu’elle est validée.',
+            title: k.validationTitle,
+            detail: TEAM_ENDPOINT ? k.validationTeam : k.validationDemo,
           },
           order.transport
             ? {
                 done: false,
-                title: 'Suivi jusqu’à la livraison',
-                detail: `Transport inclus${order.country ? ` · ${countryName(order.country)}` : ''}${
-                  order.location ? ' · position partagée pour le livreur' : ''
-                }${order.forSelf === false ? ' · pour votre proche' : ''}`,
+                title: k.trackDeliveryTitle,
+                detail: k.trackDelivery(order.country ? countryName(order.country) : '', !!order.location, order.forSelf === false),
               }
             : {
                 done: false,
-                title: 'Suivi jusqu’à l’enlèvement',
-                detail: 'Sans transport : mise à disposition à notre entrepôt au Sénégal.',
+                title: k.trackPickupTitle,
+                detail: k.trackPickup,
               },
         ]
       : [];
@@ -137,7 +142,7 @@ export function SuccessScreen() {
         {request ? (
           // Demande professionnelle : en attente, pas une réussite. Sablier et onde lente.
           <View style={styles.art}>
-            <Glow color={C.olive} width={200} opacity={0.5} style={{ left: -40, top: -40 }} />
+            <Glow color={C.olive} width={200} opacity={0.5} style={{ start: -40, top: -40 }} />
             <Ring delay={200} color={C.textDim} loop />
             <Animated.View style={[styles.badge, styles.badgeWaiting, badge]}>
               <Ionicons name="hourglass-outline" size={38} color={C.text} />
@@ -161,32 +166,28 @@ export function SuccessScreen() {
             style={[styles.title, width < 350 && styles.titleNarrow]}
             accessibilityRole="header"
           >
-            {request
-              ? 'Demande enregistrée'
-              : order
-                ? 'Commande enregistrée'
-                : 'Commande introuvable'}
+            {request ? k.requestSaved : order ? k.orderSaved : k.notFound}
           </Text>
           {(order || request) && (
             <View style={styles.pill}>
               <Ionicons
-                name={request ? 'time-outline' : 'flask-outline'}
+                name={request || TEAM_ENDPOINT ? 'time-outline' : 'flask-outline'}
                 size={13}
                 color={C.textDim}
               />
               <Text style={styles.pillText}>
-                {request ? 'En attente de réponse' : 'Démonstration · paiement simulé'}
+                {request ? k.pillWaiting : TEAM_ENDPOINT ? k.pillToPay : k.pillDemo}
               </Text>
             </View>
           )}
           <Text style={styles.body}>
             {request
-              ? 'Aucun paiement dans l’application : notre équipe vous recontacte pour confirmer les détails et organiser le paiement.'
+              ? k.requestBody
               : order
-                ? `Commande ${order.number}. Rien n’est prélevé dans cette démonstration. Notre équipe la valide, puis vous la suivez ${
-                    order.transport ? 'jusqu’à la livraison' : 'jusqu’à son enlèvement'
-                  }.`
-                : 'Nous n’avons pas retrouvé cette commande : rien n’a été confirmé ni payé. Votre panier est intact.'}
+                ? TEAM_ENDPOINT
+                  ? k.orderBodyTeam(order.number, money(order.total, order.currency), order.payment, order.transport)
+                  : k.orderBodyDemo(order.number, order.transport)
+                : k.notFoundBody}
           </Text>
         </Animated.View>
 
@@ -198,26 +199,22 @@ export function SuccessScreen() {
             {(order
               ? [
                   [
-                    `Produits · ${order.lines.length} article${order.lines.length > 1 ? 's' : ''}`,
+                    t.checkout.productsCount(order.lines.length),
                     money(order.subtotal, order.currency),
                   ],
                   order.transport
                     ? [
-                        `Transport${order.country ? ` · ${countryName(order.country)}` : ''}`,
-                        euro(order.transportCost),
+                        order.country ? t.checkout.transportTo(countryName(order.country)) : t.checkout.transport,
+                        order.transportOffered ? t.checkout.free : money(order.transportCost, order.currency),
                       ]
-                    : ['Transport', 'Organisé par vos soins'],
-                  [order.transport ? 'Total' : 'Total sans transport', money(order.total, order.currency)],
+                    : [t.checkout.transport, k.ownTransport],
+                  ...(order.gifts ?? []).map((g): [string, string] => [t.checkout.gift(g.qty, g.name, ''), t.checkout.free]),
+                  [order.transport ? k.total : t.checkout.totalNoTransport, money(order.total, order.currency)],
                 ]
               : request
                 ? [
-                    ...request.lines.map((l): [string, string] => [
-                      requestLineText(l, baseById[l.id.split(':')[0]]?.name ?? l.id).split(
-                        ' — ',
-                      )[0],
-                      requestLineText(l, '').split(' — ')[1] ?? '',
-                    ]),
-                    [`Estimation ${request.incoterm}`, euro(request.subtotal)],
+                    ...request.lines.map((l): [string, string] => requestLineParts(l, baseById[l.id.split(':')[0]]?.name ?? l.id)),
+                    [k.estimate(request.incoterm), euro(request.subtotal)],
                   ]
                 : []
             ).map(([label, value], i, all) => (
@@ -235,14 +232,16 @@ export function SuccessScreen() {
             ))}
             {!!request?.unpriced && (
               <Text style={styles.recapNote}>
-                Hors {request.unpriced} ligne{request.unpriced > 1 ? 's' : ''} dont le prix reste à
-                confirmer par notre équipe.
+                {k.unpricedNote(request.unpriced)}
               </Text>
             )}
           </Animated.View>
         )}
 
-        {order && (
+        {(order || request) && <NotifyAfterOrder />}
+
+        {/* Aperçu du message : seulement sans tour (démonstration), où rien n'est envoyé. */}
+        {order && !TEAM_ENDPOINT && (
           <Animated.View
             entering={FadeInDown.delay(320).duration(460)}
             style={[styles.card, { marginTop: 12 }]}
@@ -250,18 +249,15 @@ export function SuccessScreen() {
             <View style={styles.messageHead}>
               <Ionicons name="mail-outline" size={17} color={C.leaf} />
               <Text style={styles.messageOver} numberOfLines={2}>
-                Message de confirmation (aperçu)
+                {k.messagePreview}
               </Text>
             </View>
             <Text style={styles.messageText}>{confirmationMessage(order)}</Text>
-            <Text style={styles.proto}>
-              Prototype : paiement simulé, rien n’est prélevé. Ce message s’affiche ici ; son envoi
-              {order.email ? ` à ${order.email}` : ' par e-mail'} n’est pas encore connecté.
-            </Text>
+            <Text style={styles.proto}>{k.protoMessage(order.email || '')}</Text>
           </Animated.View>
         )}
 
-        {request && (
+        {request && !TEAM_ENDPOINT && (
           <Animated.View
             entering={FadeInDown.delay(320).duration(460)}
             style={[styles.card, { marginTop: 12 }]}
@@ -269,13 +265,10 @@ export function SuccessScreen() {
             <View style={styles.messageHead}>
               <Ionicons name="cloud-offline-outline" size={17} color={C.textDim} />
               <Text style={[styles.messageOver, { color: C.textDim }]} numberOfLines={2}>
-                Transmission pas encore connectée
+                {k.notConnected}
               </Text>
             </View>
-            <Text style={styles.messageText}>
-              Prototype : le logiciel de notre équipe n’existe pas encore. Votre demande est
-              enregistrée sur cet appareil et sera transmise dès que la liaison sera en place.
-            </Text>
+            <Text style={styles.messageText}>{k.notConnectedBody}</Text>
           </Animated.View>
         )}
 
@@ -289,7 +282,7 @@ export function SuccessScreen() {
                 key={step.title}
                 style={styles.step}
                 accessible
-                accessibilityLabel={`Étape ${i + 1}${step.done ? ', faite' : ', à venir'} : ${step.title}. ${step.detail}`}
+                accessibilityLabel={k.stepLabel(i + 1, step.done, step.title, step.detail)}
               >
                 <View style={[styles.stepDot, step.done && styles.stepDotDone]}>
                   {step.done ? (
@@ -315,14 +308,14 @@ export function SuccessScreen() {
         {/* Le contenu qui défile s'efface en douceur au-dessus des boutons, sans coupure nette. */}
         <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.fade} />
         {request ? (
-          <PrimaryButton label="Voir mes demandes" onPress={() => leave('requests')} />
+          <PrimaryButton label={k.followRequest} onPress={() => leave('orders')} />
         ) : order ? (
-          <PrimaryButton label="Suivre ma commande" onPress={() => leave('orders')} />
+          <PrimaryButton label={k.followOrder} onPress={() => leave('orders')} />
         ) : (
-          <PrimaryButton label="Revenir au panier" onPress={() => leave('cart')} />
+          <PrimaryButton label={k.backToCart} onPress={() => leave('cart')} />
         )}
         <GhostButton
-          label={request ? 'Retour au catalogue' : 'Retour à l’étal'}
+          label={request ? k.backToCatalogue : k.backToStall}
           onPress={() => leave('home')}
         />
       </Animated.View>
@@ -422,7 +415,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   actions: { gap: 10, paddingTop: 10, paddingHorizontal: PAD },
-  fade: { position: 'absolute', left: 0, right: 0, top: -22, height: 22, pointerEvents: 'none' },
+  fade: { position: 'absolute', start: 0, end: 0, top: -22, height: 22, pointerEvents: 'none' },
   ring: {
     position: 'absolute',
     width: 88,

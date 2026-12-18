@@ -5,12 +5,14 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C } from '../lib/theme';
-import { tick } from '../lib/haptics';
+import { useT } from '../lib/i18n';
+import { thump, tick } from '../lib/haptics';
+import { play } from '../lib/sounds';
+import { spring } from '../lib/spring';
 
 type Props = {
   active: boolean;
@@ -23,6 +25,7 @@ type Props = {
 };
 
 export function HeartButton({ active, onToggle, name, size = 22, variant = 'bare', style }: Props) {
+  const { t } = useT();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const box = variant === 'glass' ? size + 26 : size + 12;
@@ -31,17 +34,21 @@ export function HeartButton({ active, onToggle, name, size = 22, variant = 'bare
     <Pressable
       scaleTo={0.84}
       onPress={() => {
-        tick();
+        if (active) tick('close');
+        else {
+          thump();
+          play('love');
+        }
         scale.value = withSequence(
           withTiming(0.72, { duration: 80 }),
-          withSpring(1, { damping: 7, stiffness: 320 }),
+          spring(1, { damping: 7, stiffness: 320 }),
         );
         onToggle();
       }}
       hitSlop={variant === 'glass' ? 6 : 10}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={active ? `Retirer ${name} des favoris` : `Ajouter ${name} aux favoris`}
+      accessibilityLabel={active ? t.product.removeFavoriteOf(name) : t.product.addFavoriteOf(name)}
       style={[
         { width: box, height: box, alignItems: 'center', justifyContent: 'center' },
         variant === 'glass' && styles.glass,

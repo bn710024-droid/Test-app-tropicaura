@@ -17,10 +17,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PrimaryButton } from './Buttons';
 import { Glow } from './Glow';
-import { buildSlides } from './HomeHero';
+import { buildSlides } from '../lib/heroSlides';
+import type { Product } from '../lib/data';
 import { Pressable } from './Tap';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
+import { useStore } from '../lib/store';
 import { C, CLIP, F, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
 
 const HEIGHT = 420;
 const AUTO_MS = 7000;
@@ -32,7 +35,15 @@ const AUTO_MS = 7000;
  * mettent le défilement en pause.
  */
 export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: string) => void }) {
-  const slides = useMemo(buildSlides, []);
+  // Annonces et produits publiés par la tour (comme le bandeau du téléphone).
+  const { campaigns, byId } = useStore();
+  const { t, lang } = useT();
+  const slides = useMemo(
+    () => buildSlides(campaigns, byId).filter((s): s is typeof s & { id: string; back: Product } => !!s.id && !!s.back),
+    // Surtitres et boutons par défaut : ils suivent la langue affichée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [campaigns, byId, lang],
+  );
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const paused = useRef(false);
@@ -66,7 +77,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
   if (!slide) return null;
 
   const artW = Math.min(width * 0.46, 560);
-  const ratio = RATIO[slide.back.id] ?? 1;
+  const ratio = ratioOf(slide.back);
   const imgW = Math.min(artW * 0.82, (HEIGHT - 110) * ratio);
   const imgH = imgW / ratio;
   // L'arche : même motif que sur l'écran d'ouverture, de la gauche du visuel à sa droite.
@@ -131,7 +142,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
           {slide.back.origin}
         </Text>
         <Text style={[styles.place, { right: artW - (cx + rx) - 12, top: base + 12 }]}>
-          Votre table
+          {t.home.hero.yourTable}
         </Text>
         <Animated.View
           key={`img-${slide.id}`}
@@ -185,7 +196,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
             onPress={() => go(index - 1)}
             scaleTo={0.9}
             accessibilityRole="button"
-            accessibilityLabel="Campagne précédente"
+            accessibilityLabel={t.home.hero.prevCampaign}
             style={styles.arrow}
           >
             <Ionicons name="chevron-back" size={18} color={C.text} />
@@ -198,7 +209,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
               feedback="none"
               accessibilityRole="button"
               accessibilityState={{ selected: i === index }}
-              accessibilityLabel={`Afficher la campagne ${i + 1} sur ${slides.length}`}
+              accessibilityLabel={t.home.hero.showCampaign(i + 1, slides.length)}
               style={[styles.mark, i === index && styles.markOn]}
             />
           ))}
@@ -206,7 +217,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
             onPress={() => go(index + 1)}
             scaleTo={0.9}
             accessibilityRole="button"
-            accessibilityLabel="Campagne suivante"
+            accessibilityLabel={t.home.hero.nextCampaign}
             style={styles.arrow}
           >
             <Ionicons name="chevron-forward" size={18} color={C.text} />

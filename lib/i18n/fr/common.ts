@@ -1,0 +1,23 @@
+/** Mots et boutons partagés par tout le site. Référence : les autres langues suivent exactement cette forme. */
+export const common = {
+  back: 'Retour',
+  continue: 'Continuer',
+  close: 'Fermer',
+  cancel: 'Annuler',
+  save: 'Enregistrer',
+  send: 'Envoyer',
+  edit: 'Modifier',
+  remove: 'Retirer',
+  seeAll: 'Voir tout',
+  loading: 'Chargement…',
+  optional: 'Facultatif.',
+  search: 'Rechercher',
+  language: 'Langue',
+  chooseLanguage: 'Choisir la langue',
+  particuliers: 'Particuliers',
+  professionnels: 'Professionnels',
+  grossistesImportateurs: 'Grossistes et importateurs',
+  createAccount: 'Créer mon compte',
+  priceOnRequest: 'Prix sur demande',
+  priceToComplete: 'Prix à compléter',
+};

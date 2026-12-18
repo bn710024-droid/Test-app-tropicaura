@@ -10,31 +10,36 @@ import { Field } from '../components/Field';
 import { PAGE_SCROLL } from '../components/PageSwipe';
 import { TAB_BAR_SPACE } from '../components/TabBar';
 import { TabHeader } from '../components/TabHeader';
-import { CONTROL_LINKS } from '../lib/control';
 import { countryName } from '../lib/countries';
 import { formatAddress, kgText } from '../lib/format';
 import { initials, isEmail, isPhone } from '../lib/identity';
 import type { Nav } from '../lib/navigation';
-import { ACTIVITY_LABEL, useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
+import { TEAM_ENDPOINT, TEST_TOOLS } from '../lib/config';
+import { useStore } from '../lib/store';
+import { useT, type Lang } from '../lib/i18n';
+import { LanguageChips } from '../components/LanguageChoice';
+import { NotificationsCard } from '../components/NotificationsCard';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
+import { mirror } from '../lib/rtl';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Errors = Partial<Record<'name' | 'email' | 'phone' | 'whatsapp' | 'form', string>>;
 
 function Row({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+  const { t } = useT();
   return (
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={`${label} : ${value || 'non renseigné'}`}
+      accessibilityLabel={t.profile.row(label, value || t.profile.notSet)}
     >
-      <Ionicons name={icon} size={18} color={C.textDim} />
+      <Ionicons style={mirror(icon)} name={icon} size={18} color={C.textDim} />
       <View style={{ flex: 1 }}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={[styles.rowValue, !value && { color: C.textFaint }]} numberOfLines={1}>
-          {value || 'Non renseigné'}
+          {value || t.profile.notSet}
         </Text>
       </View>
     </View>
@@ -45,6 +50,8 @@ export function ProfileScreen() {
   const nav = useNavigation<Nav>();
   const {
     account,
+    favorites,
+    byId,
     isPro,
     address,
     addresses,
@@ -57,6 +64,7 @@ export function ProfileScreen() {
     catalogExample,
   } = useStore();
   const toast = useToast();
+  const { t } = useT();
   const { bottom } = useFrame();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -70,12 +78,17 @@ export function ProfileScreen() {
 
   if (!account) return null;
 
+  // La langue suit le compte : elle s'applique tout de suite et reste enregistrée avec lui.
+  const changeLang = (l: Lang) => {
+    updateAccount({ lang: l });
+  };
+
   const startEdit = () => {
     setName(account.name);
     setCompany(account.company);
     setEmail(account.email);
     setPhone(account.phone);
-    setWhatsapp(account.whatsapp);
+    setWhatsapp(account.whatsapp || account.phone);
     setErrors({});
     setEditing(true);
   };
@@ -88,16 +101,16 @@ export function ProfileScreen() {
     const next: Errors = {};
     const mail = email.trim();
     const tel = phone.trim();
-    if (name.trim().length < 2) next.name = 'Indiquez votre nom.';
-    if (mail && !isEmail(mail)) next.email = 'Cette adresse e-mail semble incomplète.';
+    if (name.trim().length < 2) next.name = t.profile.errors.name;
+    if (mail && !isEmail(mail)) next.email = t.profile.errors.email;
     if (tel && !isPhone(tel))
-      next.phone = 'Ce numéro semble incomplet. Ajoutez l’indicatif du pays.';
+      next.phone = t.profile.errors.phone;
     if (isPro) {
-      if (!mail) next.email = 'L’e-mail est nécessaire pour vous recontacter.';
-      if (!tel) next.phone = 'Le téléphone est nécessaire pour vous recontacter.';
-      if (whatsapp.trim() && !isPhone(whatsapp)) next.whatsapp = 'Ce numéro semble incomplet.';
+      if (!mail) next.email = t.profile.errors.emailNeeded;
+      if (!tel) next.phone = t.profile.errors.phoneNeeded;
+      if (!isPhone(whatsapp)) next.whatsapp = t.profile.errors.whatsapp;
     } else if (!mail && !tel) {
-      next.form = 'Gardez au moins un e-mail ou un numéro : il sert à retrouver votre compte.';
+      next.form = t.profile.errors.keepOne;
     }
     if (Object.keys(next).length > 0) return setErrors(next);
     const result = updateAccount({
@@ -109,7 +122,7 @@ export function ProfileScreen() {
     });
     if (!result.ok) return setErrors({ form: result.error });
     setEditing(false);
-    toast('Profil mis à jour');
+    toast(result.notice ?? t.profile.updated);
   };
 
   return (
@@ -123,7 +136,7 @@ export function ProfileScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
       >
-        <TabHeader title="Mon" accent="profil" />
+        <TabHeader poster title={t.profile.headerTitle} accent={t.profile.headerAccent} scene="profil" />
 
         <View style={[styles.card, styles.identity]}>
           <View style={styles.avatar}>
@@ -141,8 +154,8 @@ export function ProfileScreen() {
               />
               <Text style={styles.badgeText} numberOfLines={1}>
                 {isPro
-                  ? `Professionnel · ${ACTIVITY_LABEL[account.activity ?? 'autre']}`
-                  : 'Particulier'}
+                  ? t.profile.proWith(t.profile.activities[account.activity ?? 'autre'])
+                  : t.profile.particulier}
               </Text>
             </View>
           </View>
@@ -151,17 +164,17 @@ export function ProfileScreen() {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <Text style={styles.cardTitle} accessibilityRole="header">
-              Coordonnées
+              {t.profile.contact}
             </Text>
             {!editing && (
               <Pressable
                 onPress={startEdit}
                 hitSlop={10}
                 accessibilityRole="button"
-                accessibilityLabel="Modifier mes coordonnées"
+                accessibilityLabel={t.profile.editContact}
                 style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
               >
-                <Text style={styles.link}>Modifier</Text>
+                <Text style={styles.link}>{t.common.edit}</Text>
               </Pressable>
             )}
           </View>
@@ -169,7 +182,7 @@ export function ProfileScreen() {
           {editing ? (
             <View>
               <Field
-                label="Votre nom"
+                label={t.profile.name}
                 value={name}
                 onChangeText={edit(setName)}
                 error={errors.name}
@@ -179,7 +192,7 @@ export function ProfileScreen() {
               />
               {isPro && (
                 <Field
-                  label="Société"
+                  label={t.profile.company}
                   optional
                   value={company}
                   onChangeText={edit(setCompany)}
@@ -188,7 +201,7 @@ export function ProfileScreen() {
                 />
               )}
               <Field
-                label="E-mail"
+                label={t.profile.email}
                 optional={!isPro}
                 value={email}
                 onChangeText={edit(setEmail)}
@@ -199,50 +212,49 @@ export function ProfileScreen() {
                 maxLength={80}
               />
               <Field
-                label="Téléphone"
+                label={t.profile.phone}
                 optional={!isPro}
                 value={phone}
                 onChangeText={edit(setPhone)}
                 error={errors.phone}
-                placeholder="Avec l’indicatif du pays"
+                placeholder={t.profile.phonePlaceholder}
                 keyboardType="phone-pad"
                 maxLength={24}
               />
               {isPro && (
                 <Field
-                  label="WhatsApp"
-                  optional
+                  label={t.profile.whatsapp}
                   value={whatsapp}
                   onChangeText={edit(setWhatsapp)}
                   error={errors.whatsapp}
-                  placeholder="Si différent du téléphone"
+                  placeholder={t.profile.whatsappPlaceholder}
                   keyboardType="phone-pad"
                   maxLength={24}
                 />
               )}
               {!!errors.form && <ErrorText style={styles.error}>{errors.form}</ErrorText>}
-              <PrimaryButton label="Enregistrer" onPress={save} style={{ marginTop: 18 }} />
+              <PrimaryButton label={t.common.save} onPress={save} style={{ marginTop: 18 }} />
               <GhostButton
-                label="Annuler"
+                label={t.common.cancel}
                 onPress={() => setEditing(false)}
                 style={{ marginTop: 10 }}
               />
             </View>
           ) : (
             <View style={{ gap: 14 }}>
-              {isPro && <Row icon="business-outline" label="Société" value={account.company} />}
-              <Row icon="mail-outline" label="E-mail" value={account.email} />
-              <Row icon="call-outline" label="Téléphone" value={account.phone} />
+              {isPro && <Row icon="business-outline" label={t.profile.company} value={account.company} />}
+              <Row icon="mail-outline" label={t.profile.email} value={account.email} />
+              <Row icon="call-outline" label={t.profile.phone} value={account.phone} />
               <Row
                 icon="globe-outline"
-                label="Pays"
+                label={t.profile.country}
                 value={account.country ? countryName(account.country) : ''}
               />
               {isPro && (
                 <Row
                   icon="logo-whatsapp"
-                  label="WhatsApp"
-                  value={account.whatsapp || (account.phone ? 'Même numéro que le téléphone' : '')}
+                  label={t.profile.whatsapp}
+                  value={account.whatsapp || (account.phone ? t.profile.sameNumber : '')}
                 />
               )}
             </View>
@@ -252,46 +264,39 @@ export function ProfileScreen() {
         {isPro ? (
           <View style={styles.card}>
             <Text style={[styles.cardTitle, { marginBottom: 12 }]} accessibilityRole="header">
-              Espace professionnel
+              {t.profile.proSpace}
             </Text>
             {usesModes ? (
               <>
                 <Text style={styles.bullet}>
-                  • Avion : minimum {kgText(rules.avion.minKg)}, par paliers de{' '}
-                  {kgText(rules.avion.stepKg)}.
+                  {t.profile.ruleAir(kgText(rules.avion.minKg), kgText(rules.avion.stepKg))}
                 </Text>
                 <Text style={styles.bullet}>
-                  • Bateau : par conteneur entier, minimum {rules.bateau.minContainers}
                   {rules.bateau.containerKg
-                    ? ` (référence ${rules.bateau.containerLabel} : ${kgText(rules.bateau.containerKg)} par conteneur)`
-                    : ''}
-                  .
+                    ? t.profile.ruleSeaRef(rules.bateau.minContainers, rules.bateau.containerLabel, kgText(rules.bateau.containerKg))
+                    : t.profile.ruleSea(rules.bateau.minContainers)}
                 </Text>
               </>
             ) : (
-              <Text style={styles.bullet}>
-                • Minimum {kgText(rules.standard.minKg)} par produit.
-              </Text>
+              <Text style={styles.bullet}>{t.profile.ruleStandard(kgText(rules.standard.minKg))}</Text>
             )}
-            <Text style={styles.bullet}>• Prix EXW ou FOB, au choix (pas de prix CIF).</Text>
-            <Text style={styles.bullet}>
-              • Aucun paiement dans l’application : notre équipe vous contacte après chaque demande.
-            </Text>
+            <Text style={styles.bullet}>{t.profile.ruleIncoterms}</Text>
+            <Text style={styles.bullet}>{t.profile.ruleNoPayment}</Text>
           </View>
         ) : (
           <View style={styles.card}>
             <View style={styles.cardHead}>
               <Text style={styles.cardTitle} accessibilityRole="header">
-                Adresse de livraison
+                {t.profile.delivery}
               </Text>
               <Pressable
                 onPress={() => setSheet(true)}
                 hitSlop={10}
                 accessibilityRole="button"
-                accessibilityLabel={address ? 'Gérer mes adresses' : 'Ajouter une adresse'}
+                accessibilityLabel={address ? t.profile.manageAddresses : t.profile.addAddress}
                 style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
               >
-                <Text style={styles.link}>{address ? 'Gérer' : 'Ajouter'}</Text>
+                <Text style={styles.link}>{address ? t.profile.manage : t.profile.add}</Text>
               </Pressable>
             </View>
             {address ? (
@@ -299,84 +304,68 @@ export function ProfileScreen() {
                 <Text style={styles.rowValue}>{address.name}</Text>
                 <Text style={styles.addressText}>{formatAddress(address)}</Text>
                 {addresses.length > 1 && (
-                  <Text style={styles.small}>
-                    + {addresses.length - 1} autre{addresses.length > 2 ? 's' : ''} adresse
-                    {addresses.length > 2 ? 's' : ''}
-                  </Text>
+                  <Text style={styles.small}>{t.profile.otherAddresses(addresses.length - 1)}</Text>
                 )}
               </>
             ) : (
-              <Text style={styles.addressText}>
-                Aucune adresse pour l’instant. Vous pourrez aussi l’ajouter au moment de commander.
-              </Text>
+              <Text style={styles.addressText}>{t.profile.noAddress}</Text>
             )}
           </View>
         )}
 
+        <Pressable onPress={() => nav.navigate('Favorites')} accessibilityRole="button" accessibilityLabel={t.profile.myFavorites} style={[styles.card, styles.favorites]}>
+          <Ionicons name="heart" size={22} color={C.heart} />
+          <Text style={[styles.cardTitle, { flex: 1 }]}>{t.profile.myFavorites}</Text>
+          <Text style={styles.favCount}>{favorites.filter((id) => byId[id]).length}</Text>
+          <Ionicons style={mirror()} name="chevron-forward" size={18} color={C.textDim} />
+        </Pressable>
+
+        <NotificationsCard style={styles.card} />
+
         <View style={styles.card}>
-          <Text style={[styles.cardTitle, { marginBottom: 10 }]} accessibilityRole="header">
-            Vos données
+          <Text style={[styles.cardTitle, { marginBottom: 6 }]} accessibilityRole="header">
+            {t.profile.language}
           </Text>
-          <Text style={styles.addressText}>
-            Prototype sans serveur : votre compte, vos favoris et vos{' '}
-            {isPro ? 'demandes' : 'commandes'} sont enregistrés sur cet appareil uniquement. Pour
-            les retrouver après une déconnexion, reconnectez-vous ici avec votre e-mail ou votre
-            numéro.
-          </Text>
-          <Text style={[styles.addressText, { marginTop: 10 }]}>
-            {catalogOrigin === 'exemple'
-              ? 'Catalogue : données d’exemple embarquées dans l’application. La base de contrôle de notre équipe n’est pas encore connectée ; les produits, prix et offres affichés sont à remplacer par les données réelles.'
-              : catalogOrigin === 'base'
-                ? `Catalogue : reçu de la base de contrôle${catalogExample ? ' (données d’exemple)' : ''}.`
-                : 'Catalogue : dernière copie reçue, conservée sur cet appareil (réseau indisponible).'}
-          </Text>
+          <Text style={[styles.addressText, { marginBottom: 12 }]}>{t.profile.languageHint}</Text>
+          <LanguageChips onChange={changeLang} pro={account?.type === 'pro'} />
         </View>
 
-        {/* Espace de raccordement à la future application de contrôle de l'équipe. */}
         <View style={styles.card}>
-          <Text style={[styles.cardTitle, { marginBottom: 4 }]} accessibilityRole="header">
-            Tour de contrôle
+          <Text style={[styles.cardTitle, { marginBottom: 10 }]} accessibilityRole="header">
+            {t.profile.yourData}
           </Text>
           <Text style={styles.addressText}>
-            Raccordements préparés vers l’application de contrôle de notre équipe. Dès que leurs
-            adresses seront configurées, produits, emballages (carton, sachet, box, pot…), prix,
-            offres, règles et profils se régleront depuis là-bas, sans modifier l’application.
+            {TEAM_ENDPOINT ? t.profile.dataSynced(isPro) : t.profile.dataLocal(isPro)}
           </Text>
-          {CONTROL_LINKS.map((l) => (
-            <View key={l.id} style={styles.linkRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.linkLabel}>{l.label}</Text>
-                <Text style={styles.linkScope}>{l.scope}</Text>
-              </View>
-              <View style={[styles.linkDot, l.connected && styles.linkDotOn]} />
-              <Text style={[styles.linkState, l.connected && styles.linkStateOn]}>
-                {l.connected ? 'Connecté' : 'Non connecté'}
-              </Text>
-            </View>
-          ))}
+          {/* Origine du catalogue : détail technique, en test seulement. Un client voit juste s'il est hors réseau. */}
+          {TEST_TOOLS ? (
+            <Text style={[styles.addressText, { marginTop: 10 }]}>
+              {catalogOrigin === 'base' ? t.profile.testCatalogTower(!!catalogExample) : t.profile.testCatalog(catalogOrigin)}
+            </Text>
+          ) : catalogOrigin !== 'base' ? (
+            <Text style={[styles.addressText, { marginTop: 10 }]}>{t.profile.offlineCatalog}</Text>
+          ) : null}
         </View>
 
         <View style={styles.actions}>
-          <GhostButton label="Me déconnecter" icon="log-out-outline" onPress={signOut} />
+          <GhostButton label={t.profile.logout} icon="log-out-outline" onPress={signOut} />
           {deleting ? (
             <View style={styles.deleteBox}>
-              <Text style={styles.deleteText}>
-                Supprimer ce compte et toutes ses données de cet appareil ? C’est définitif.
-              </Text>
+              <Text style={styles.deleteText}>{t.profile.deleteConfirm}</Text>
               <View style={styles.deleteRow}>
                 <Pressable
                   onPress={deleteAccount}
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
                 >
-                  <Text style={[styles.link, { color: C.danger }]}>Oui, supprimer</Text>
+                  <Text style={[styles.link, { color: C.danger }]}>{t.profile.deleteYes}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setDeleting(false)}
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
                 >
-                  <Text style={styles.link}>Non, garder mon compte</Text>
+                  <Text style={styles.link}>{t.profile.deleteNo}</Text>
                 </Pressable>
               </View>
             </View>
@@ -386,16 +375,9 @@ export function ProfileScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.center, pressed && { opacity: 0.6 }]}
             >
-              <Text style={styles.muted}>Supprimer ce compte de l’appareil</Text>
+              <Text style={styles.muted}>{t.profile.deleteAccount}</Text>
             </Pressable>
           )}
-          <Pressable
-            onPress={() => nav.navigate('Credits')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.center, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={styles.muted}>Crédits photo et licences</Text>
-          </Pressable>
         </View>
       </ScrollView>
       {!isPro && <AddressSheet visible={sheet} onClose={() => setSheet(false)} />}
@@ -404,12 +386,14 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  favorites: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  favCount: { color: C.textDim, fontFamily: F.heavy, fontSize: 15, fontVariant: ['tabular-nums'] },
   card: {
     marginHorizontal: PAD,
     marginBottom: 14,
     padding: 18,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },

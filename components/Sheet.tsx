@@ -1,10 +1,22 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from './Tap';
 import { C, F, MAX_WIDTH } from '../lib/theme';
+import { play } from '../lib/sounds';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
+
+/** Une fenêtre qui s'ouvre ou se referme s'entend, très doucement. */
+export function useSheetSound(visible: boolean) {
+  const before = useRef(visible);
+  useEffect(() => {
+    if (before.current === visible) return;
+    before.current = visible;
+    play(visible ? 'open' : 'close');
+  }, [visible]);
+}
 
 /** Panneau qui monte du bas de l'écran : titre, bouton de fermeture, contenu libre. */
 export function Sheet({
@@ -19,6 +31,8 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const { bottom, height } = useFrame();
+  const { t } = useT();
+  useSheetSound(visible);
   return (
     <Modal
       visible={visible}
@@ -36,7 +50,7 @@ export function Sheet({
           style={[StyleSheet.absoluteFill, styles.scrim]}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Fermer"
+          accessibilityLabel={t.common.close}
         />
         <Animated.View
           entering={SlideInDown.duration(260)}
@@ -52,7 +66,7 @@ export function Sheet({
               hitSlop={10}
               scaleTo={0.9}
               accessibilityRole="button"
-              accessibilityLabel="Fermer"
+              accessibilityLabel={t.common.close}
               style={styles.close}
             >
               <Ionicons name="close" size={20} color={C.text} />
@@ -72,8 +86,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     backgroundColor: C.sheet,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    borderTopStartRadius: 32,
+    borderTopEndRadius: 32,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: C.line,

@@ -6,21 +6,24 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Glow } from './Glow';
+import { PromoBadge, WasPrice } from './PromoBits';
 import { HeartButton } from './HeartButton';
 import { MODE_ICON } from './OfferPicker';
 import { useFlight } from '../lib/flight';
-import { RATIO } from '../lib/ratios';
+import { arrivalOf } from '../lib/proTrack';
+import { ratioOf } from '../lib/ratios';
 import type { Product } from '../lib/data';
 import { minQty, priceText, qtyLabel, unitShort, unitTiny } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { thump } from '../lib/haptics';
+import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 const LIFT = 54;
 const IMG_H = 128;
@@ -40,7 +43,8 @@ type Props = {
   cartLabel?: string | null;
   onOpen: (id: string, fly?: boolean) => void;
   onToggleFav: (id: string) => void;
-  onAdd: (id: string) => void;
+  /** `node` : la photo de la carte, d'où le produit part vers le panier (lib/cartDrop.tsx). */
+  onAdd: (id: string, node?: View | null) => void;
 };
 
 function ProductCardBase({
@@ -54,6 +58,7 @@ function ProductCardBase({
   onToggleFav,
   onAdd,
 }: Props) {
+  const { t } = useT();
   const pad = width < 160 ? 12 : 14;
   // Carte étroite : le prix prend toute la largeur, les boutons passent dessous.
   const narrow = width < 150;
@@ -64,6 +69,7 @@ function ProductCardBase({
   const choose = offers.length > 1;
   const target = offers.length === 1 ? offers[0] : p;
   const missing = !!p.noPrice && (p.shownPrice ?? null) === null;
+  const arrival = p.proSheet ? arrivalOf(p.proSheet.campaign) : null;
   const flight = useFlight();
   const imageRef = useRef<View>(null);
   const press = useSharedValue(1);
@@ -86,18 +92,18 @@ function ProductCardBase({
         <Pressable
           feedback="none"
           onPress={() => {
-            flight.depart(p.id, p.image, imageRef.current, RATIO[p.id] ?? 1);
+            flight.depart(p.id, p.image, imageRef.current, ratioOf(p));
             onOpen(p.id, true);
           }}
           onPressIn={() => {
             press.value = withTiming(0.97, { duration: 100 });
           }}
           onPressOut={() => {
-            press.value = withSpring(1, { damping: 14, stiffness: 260 });
+            press.value = spring(1, { damping: 14, stiffness: 260 });
           }}
           accessibilityRole="button"
-          accessibilityLabel={`${p.name} ${p.variety}, ${priceText(p)}${missing ? '' : ` ${unitShort(p)}`}${modes.length ? `, par ${modes.join(' ou ')}` : ''}`}
-          accessibilityHint="Ouvre la fiche produit"
+          accessibilityLabel={`${p.name} ${p.variety}, ${priceText(p)}${missing ? '' : ` ${unitShort(p)}`}${modes.length ? `, ${t.product.card.byModes(modes.includes('avion'), modes.includes('bateau'))}` : ''}`}
+          accessibilityHint={t.product.card.hint}
         >
           <View style={[styles.card, { marginTop: LIFT }]}>
             <View style={styles.clip}>
@@ -126,6 +132,7 @@ function ProductCardBase({
               </View>
               <View style={[styles.bottom, narrow && styles.bottomNarrow]}>
                 <View style={{ pointerEvents: 'none', flexShrink: 1 }}>
+                  <WasPrice product={p} />
                   <Text
                     style={[styles.price, missing && styles.priceMissing]}
                     numberOfLines={missing ? 2 : 1}
@@ -148,7 +155,7 @@ function ProductCardBase({
             width={width - 4}
             height={IMG_H + 14}
             opacity={0.42}
-            style={{ left: 2, top: -7 }}
+            style={{ start: 2, top: -7 }}
           />
           <Animated.View
             ref={imageRef}
@@ -156,7 +163,7 @@ function ProductCardBase({
               {
                 position: 'absolute',
                 top: 0,
-                left: IMG_PAD,
+                start: IMG_PAD,
                 width: width - IMG_PAD * 2,
                 height: IMG_H,
               },
@@ -170,11 +177,17 @@ function ProductCardBase({
               contentFit="contain"
               accessible={false}
             />
+            <PromoBadge product={p} />
+            {!!arrival && (
+              <View style={styles.arrival}>
+                <Text style={styles.arrivalText}>{arrival}</Text>
+              </View>
+            )}
           </Animated.View>
         </Pressable>
 
         {/* Cœur et « + » : au-dessus de la carte, hors du bouton principal. */}
-        <View style={[styles.actions, { right: pad + 1, bottom: pad + 1 }]}>
+        <View style={[styles.actions, { end: pad + 1, bottom: pad + 1 }]}>
           <HeartButton active={fav} onToggle={() => onToggleFav(p.id)} name={p.name} size={21} />
           <Pressable
             scaleTo={0.86}
@@ -182,19 +195,19 @@ function ProductCardBase({
               thump();
               addScale.value = withSequence(
                 withTiming(0.8, { duration: 80 }),
-                withSpring(1, { damping: 8, stiffness: 320 }),
+                spring(1, { damping: 8, stiffness: 320 }),
               );
-              onAdd(p.id);
+              onAdd(p.id, imageRef.current);
             }}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={
               choose
-                ? `Choisir ${modes.join(' ou ')} pour ${p.name}`
-                : `Ajouter ${qtyLabel(target, qty > 0 ? target.step : minQty(target))} de ${p.name}${target.mode ? ` par ${target.mode}` : ''} ${p.pro ? 'à la demande' : 'au panier'}`
+                ? t.product.card.chooseModes(p.name)
+                : t.product.card.addA11y(qtyLabel(target, qty > 0 ? target.step : minQty(target)), p.name, target.mode ?? '', !!p.pro)
             }
           >
-            <Animated.View style={[styles.add, addStyle]}>
+            <Animated.View style={[styles.add, p.pro && { backgroundColor: C.star }, addStyle]}>
               <Ionicons name="add" size={22} color={C.onLeaf} />
             </Animated.View>
           </Pressable>
@@ -207,6 +220,9 @@ function ProductCardBase({
 export const ProductCard = memo(ProductCardBase);
 
 const styles = StyleSheet.create({
+  // Pros : la campagne n'a pas commencé.
+  arrival: { position: 'absolute', start: 8, top: 8, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(29,21,3,0.88)', borderWidth: 1, borderColor: 'rgba(245,195,68,0.5)' },
+  arrivalText: { color: C.star, fontFamily: F.heavy, fontSize: 12 },
   card: {
     borderRadius: R.xl,
     borderWidth: 1,
@@ -215,8 +231,8 @@ const styles = StyleSheet.create({
   clip: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     bottom: 0,
     borderRadius: R.xl - 1,
     overflow: 'hidden',
@@ -233,9 +249,9 @@ const styles = StyleSheet.create({
     minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: ACTIONS_W,
+    paddingEnd: ACTIONS_W,
   },
-  bottomNarrow: { paddingRight: 0, paddingBottom: 42, alignItems: 'flex-start' },
+  bottomNarrow: { paddingEnd: 0, paddingBottom: 42, alignItems: 'flex-start' },
   price: {
     color: C.text,
     fontFamily: F.heavy,

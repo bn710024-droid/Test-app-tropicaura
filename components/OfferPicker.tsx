@@ -9,13 +9,12 @@ import { Pressable } from './Tap';
 import { checkQuantity } from '../lib/catalog/rules';
 import type { Product } from '../lib/data';
 import {
-  MODE_LABEL,
-  euro,
   kgEquivalent,
   kgText,
   lineTotalText,
   maxQty,
   minQty,
+  money,
   priceText,
   qtyLabel,
   unitShort,
@@ -23,27 +22,30 @@ import {
 import type { Incoterm } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 import { tick } from '../lib/haptics';
+import { tNow, useT } from '../lib/i18n';
 
 export const MODE_ICON = { avion: 'airplane-outline', bateau: 'boat-outline' } as const;
 
 /** Règle de quantité d'une offre, en une phrase. */
 export function ruleText(line: Product) {
+  const t = tNow().product.offer;
   if (line.unit === 'kg') {
     return line.strictStep
-      ? `Minimum ${qtyLabel(line, minQty(line))}, puis par paliers de ${qtyLabel(line, line.step)}.`
-      : `Minimum ${qtyLabel(line, minQty(line))}.`;
+      ? t.minStep(qtyLabel(line, minQty(line)), qtyLabel(line, line.step))
+      : t.min(qtyLabel(line, minQty(line)));
   }
   const weight = line.containerKg
-    ? `${kgText(line.containerKg)} par conteneur${line.containerLabel ? ` (référence ${line.containerLabel})` : ''}`
-    : 'poids par conteneur non défini';
-  return `Minimum ${qtyLabel(line, minQty(line))} · ${weight}.`;
+    ? line.containerLabel
+      ? t.perContainerRef(kgText(line.containerKg), line.containerLabel)
+      : t.perContainer(kgText(line.containerKg))
+    : t.noContainerWeight;
+  return t.minWeight(qtyLabel(line, minQty(line)), weight);
 }
 
 /** Ce qu'il faut dire quand le prix d'une offre n'est pas défini. */
 export function missingPriceText(line: Product) {
-  return line.missing === 'poids'
-    ? 'Le poids du conteneur n’est pas défini pour cette offre : le total ne peut pas être calculé. Notre équipe vous le confirmera.'
-    : 'Prix non communiqué pour cette offre. Vous pouvez envoyer votre demande : notre équipe vous indiquera le prix.';
+  const t = tNow().product.offer;
+  return line.missing === 'poids' ? t.missingWeight : t.missingPrice;
 }
 
 type Props = {
@@ -75,6 +77,7 @@ export function OfferPicker({
   incoterm,
   onIncoterm,
 }: Props) {
+  const { t } = useT();
   const offers = product.offers ?? [];
   const [typed, setTyped] = useState('');
   const [note, setNote] = useState<string | null>(null);
@@ -115,7 +118,7 @@ export function OfferPicker({
     <View style={styles.card}>
       <View style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">
-          Offre professionnelle
+          {t.product.offer.title}
         </Text>
         <IncotermToggle value={incoterm} onChange={onIncoterm} />
       </View>
@@ -138,14 +141,14 @@ export function OfferPicker({
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 aria-checked={on}
-                accessibilityLabel={`Transport par ${mode ?? 'défaut'}${o.noPrice ? ', prix à confirmer' : ''}`}
+                accessibilityLabel={t.product.offer.transport(mode ?? '', !!o.noPrice)}
                 style={[styles.mode, on && styles.modeOn]}
               >
                 {mode && (
-                  <Ionicons name={MODE_ICON[mode]} size={18} color={on ? C.onLeaf : C.textDim} />
+                  <Ionicons name={MODE_ICON[mode]} size={18} color={on ? '#1D1503' : C.textDim} />
                 )}
                 <Text style={[styles.modeText, on && styles.modeTextOn]}>
-                  {mode ? MODE_LABEL[mode] : 'Standard'}
+                  {mode ? t.product.modeTitle[mode] : t.product.offer.standard}
                 </Text>
               </Pressable>
             );
@@ -161,7 +164,7 @@ export function OfferPicker({
       </View>
       {sea && !line.noPrice && line.shownUnit === 'le kg' && !!line.containerKg && (
         <Text style={styles.sub}>
-          Soit {euro(line.price)} le conteneur de {kgText(line.containerKg)}.
+          {t.product.offer.containerPrice(money(line.price, line.currency), kgText(line.containerKg))}
         </Text>
       )}
       {line.noPrice && (
@@ -171,7 +174,7 @@ export function OfferPicker({
       )}
       <Text style={styles.sub}>{ruleText(line)}</Text>
 
-      <Text style={styles.label}>{sea ? 'Nombre de conteneurs' : 'Quantité'}</Text>
+      <Text style={styles.label}>{sea ? t.product.offer.containerCount : t.product.quantity}</Text>
       <View style={styles.quick}>
         {quick.map((q) => {
           const on = q === qty;
@@ -187,7 +190,7 @@ export function OfferPicker({
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
               aria-pressed={on}
-              accessibilityLabel={`Choisir ${qtyLabel(line, q)}`}
+              accessibilityLabel={t.product.offer.choose(qtyLabel(line, q))}
               style={[styles.chip, on && styles.chipOn]}
             >
               <Text style={[styles.chipText, on && styles.chipTextOn]}>
@@ -201,29 +204,29 @@ export function OfferPicker({
       <KeepsOwnSwipes style={styles.inputRow}>
         <TextInput
           value={typed}
-          onChangeText={(t) => setTyped(t.replace(/\D/g, '').slice(0, 6))}
+          onChangeText={(v) => setTyped(v.replace(/\D/g, '').slice(0, 6))}
           onBlur={commit}
           onSubmitEditing={commit}
-          placeholder={sea ? 'Autre nombre' : 'Autre quantité'}
+          placeholder={sea ? t.product.offer.otherNumber : t.product.offer.otherQuantity}
           placeholderTextColor={C.textFaint}
           keyboardType="number-pad"
           returnKeyType="done"
           style={styles.input}
           accessibilityLabel={
-            sea ? 'Saisir un autre nombre de conteneurs' : 'Saisir une autre quantité en kilos'
+            sea ? t.product.offer.typeContainers : t.product.offer.typeKg
           }
         />
-        <Text style={styles.inputUnit}>{sea ? 'conteneurs' : 'kg'}</Text>
+        <Text style={styles.inputUnit}>{sea ? t.product.offer.containersUnit : 'kg'}</Text>
         <Pressable
           onPress={commit}
           disabled={typed.trim() === ''}
           scaleTo={0.92}
           accessibilityRole="button"
-          accessibilityLabel="Valider la quantité saisie"
+          accessibilityLabel={t.product.offer.confirmTyped}
           accessibilityState={{ disabled: typed.trim() === '' }}
           style={[styles.ok, typed.trim() === '' && { opacity: 0.4 }]}
         >
-          <Text style={styles.okText}>OK</Text>
+          <Text style={styles.okText}>{t.product.offer.ok}</Text>
         </Pressable>
       </KeepsOwnSwipes>
       {!!note && (
@@ -234,14 +237,14 @@ export function OfferPicker({
 
       <View style={styles.result}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.resultOver}>Votre choix</Text>
+          <Text style={styles.resultOver}>{t.product.offer.yourChoice}</Text>
           <BumpText value={qty} amount={1.05} style={styles.resultQty}>
             {qtyLabel(line, qty)}
             {sea && kg ? ` · ${kgText(kg)}` : ''}
           </BumpText>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.resultOver}>Total {incoterm}</Text>
+          <Text style={styles.resultOver}>{t.product.offer.totalOf(incoterm)}</Text>
           <BumpText
             value={lineTotalText(line, qty)}
             amount={1.05}
@@ -252,10 +255,10 @@ export function OfferPicker({
         </View>
       </View>
       {inCart > 0 && (
-        <Text style={styles.sub}>Déjà dans votre demande : {qtyLabel(line, inCart)}.</Text>
+        <Text style={styles.sub}>{t.product.offer.inRequest(qtyLabel(line, inCart))}</Text>
       )}
       <Text style={styles.foot}>
-        Aucun paiement dans l’application : notre équipe vous contacte après votre demande.
+        {t.product.offer.noPayment}
       </Text>
     </View>
   );
@@ -284,9 +287,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.lineStrong,
   },
-  modeOn: { backgroundColor: C.leaf, borderColor: C.leaf },
+  modeOn: { backgroundColor: C.star, borderColor: C.star },
   modeText: { color: C.textDim, fontFamily: F.bold, fontSize: 15 },
-  modeTextOn: { color: C.onLeaf, fontFamily: F.heavy },
+  modeTextOn: { color: '#1D1503', fontFamily: F.heavy },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -311,9 +314,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.lineStrong,
   },
-  chipOn: { backgroundColor: C.leafWash, borderColor: C.leaf },
+  chipOn: { backgroundColor: 'rgba(245,195,68,0.14)', borderColor: C.star },
   chipText: { color: C.text, fontFamily: F.bold, fontSize: 14, fontVariant: ['tabular-nums'] },
-  chipTextOn: { color: C.leaf, fontFamily: F.heavy },
+  chipTextOn: { color: C.star, fontFamily: F.heavy },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   input: {
     flex: 1,

@@ -1,4 +1,5 @@
-import { countryName } from './countries';
+import { countryName, countryNameFr } from './countries';
+import { langNow, localeNow, tNow } from './i18n';
 import { MAX_STEPS } from './data';
 import type { Campaign, Product, ProductFormat } from './data';
 import type { QuantityRules } from './catalog/schema';
@@ -17,37 +18,65 @@ export const euro = (n: number) => {
  * réellement configuré pour le pays et le profil est affiché. XOF/XAF : sans centimes.
  */
 export const money = (n: number, currency?: string) => {
+  // Hors français : présentation de la langue du client (mêmes montants, aucune conversion).
+  if (langNow() !== 'fr') return moneyIntl(n, currency);
   if (!currency || currency === 'EUR') return euro(n);
   if (currency === 'XOF' || currency === 'XAF') return `${group(String(Math.round(n)))}\u00A0F\u00A0CFA`;
+  if (currency === 'USD') {
+    const [whole, cents] = n.toFixed(2).split('.');
+    return `${group(whole)},${cents} $`;
+  }
   return `${group(n.toFixed(2))}\u00A0${currency}`;
 };
 
+/** Montant présenté selon la langue affichée (hors français). XOF/XAF : sans centimes, « F CFA ». */
+function moneyIntl(n: number, currency?: string) {
+  const locale = localeNow();
+  const cur = currency || 'EUR';
+  if (cur === 'XOF' || cur === 'XAF') {
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(n))} F CFA`;
+  }
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: cur, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  } catch {
+    return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ${cur}`;
+  }
+}
+
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
+const FR_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const monthCache: Record<string, string[]> = { 'fr-FR': FR_MONTHS };
 
-export const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+/** Noms des mois dans la langue affichée (« janvier », « January »…). */
+function monthNames(): string[] {
+  const locale = localeNow();
+  if (!monthCache[locale]) {
+    try {
+      const f = new Intl.DateTimeFormat(locale, { month: 'long' });
+      monthCache[locale] = Array.from({ length: 12 }, (_, i) => f.format(new Date(2026, i, 15)));
+    } catch {
+      return FR_MONTHS;
+    }
+  }
+  return monthCache[locale];
+}
+
+/** Tableau des mois qui suit la langue affichée à chaque lecture (`MONTHS[m - 1]`, `MONTHS.map`). */
+const liveArray = (make: () => string[]): readonly string[] =>
+  new Proxy([] as string[], { get: (_, key) => Reflect.get(make(), key) });
+
+export const MONTHS = liveArray(monthNames);
+
+export const MONTH_INITIALS = liveArray(() => monthNames().map((m) => m.charAt(0).toUpperCase()));
 
 export const currentMonth = () => new Date().getMonth() + 1;
 
 /** « en novembre », « en août », « en avril » */
-export const inMonth = (m: number) => `en ${MONTHS[m - 1]}`;
+export const inMonth = (m: number) => tNow().misc.inMonth(monthNames()[m - 1]);
 
 /** « dès mai », « dès octobre » : mois d'ouverture de la prochaine saison. */
-export const fromMonth = (m: number) => `dès ${MONTHS[m - 1]}`;
+export const fromMonth = (m: number) => tNow().misc.fromMonth(monthNames()[m - 1]);
 
 export function qtyLabel(p: Product, q: number) {
   if (p.unit === 'kg') {
@@ -71,10 +100,22 @@ export function qtyFull(p: Product, q: number) {
   return kg ? `${qtyLabel(p, q)} (${kgText(kg)})` : qtyLabel(p, q);
 }
 
-export const MODE_LABEL = { avion: 'Avion', bateau: 'Bateau' } as const;
+/** Libellé d'un mode de transport, dans la langue affichée. */
+export const MODE_LABEL: Readonly<Record<'avion' | 'bateau', string>> = {
+  get avion() {
+    return tNow().pro.mode.avion;
+  },
+  get bateau() {
+    return tNow().pro.mode.bateau;
+  },
+};
+
+/** Mode en minuscules, pour une ligne (« avion »). Valeur inconnue : affichée telle quelle. */
+const modeWord = (mode: string) =>
+  mode === 'avion' || mode === 'bateau' || mode === 'standard' ? tNow().pro.modeLower[mode] : mode;
 
 /** Nom d'un produit suivi de son mode de transport : « Mangue · avion ». */
-export const nameWithMode = (p: Product) => (p.mode ? `${p.name} · ${p.mode}` : p.name);
+export const nameWithMode = (p: Product) => (p.mode ? `${p.name} · ${modeWord(p.mode)}` : p.name);
 
 /** Quantité minimale et maximale d'un produit dans une commande. */
 export const minQty = (p: Product) => p.min ?? p.step;
@@ -84,13 +125,13 @@ export const maxQty = (p: Product) => p.max ?? p.step * MAX_STEPS;
 const withTag = (p: Product, unit: string) => (p.priceTag ? `${unit} · ${p.priceTag}` : unit);
 
 export const unitShort = (p: Product) =>
-  withTag(p, p.shownUnit ?? (p.unit === 'kg' ? 'le kg' : p.unitLabel));
+  withTag(p, p.shownUnit ?? (p.unit === 'kg' ? tNow().misc.perKg : p.unitLabel));
 
 /** « la barquette de 250 g » → « la barquette » */
 export const unitTiny = (p: Product) =>
   withTag(
     p,
-    p.shownUnit ?? (p.unit === 'kg' ? 'le kg' : p.unitLabel.split(' ').slice(0, 2).join(' ')),
+    p.shownUnit ?? (p.unit === 'kg' ? tNow().misc.perKg : p.unitLabel.split(' ').slice(0, 2).join(' ')),
   );
 
 /**
@@ -99,7 +140,12 @@ export const unitTiny = (p: Product) =>
  */
 export const priceText = (p: Product) =>
   p.noPrice && (p.shownPrice ?? null) === null
-    ? 'Prix à confirmer'
+    ? // Pros : un prix laissé vide dans la tour se lit « Prix sur demande ».
+      p.pro && p.missing !== 'poids'
+      ? tNow().common.priceOnRequest
+      : p.pro
+        ? tNow().misc.priceToConfirm
+        : tNow().common.priceToComplete
     : money(p.shownPrice ?? p.price, p.currency);
 
 /** Libellé court pour les sélecteurs de quantité. */
@@ -111,7 +157,7 @@ export const linePrice = (p: Product, q: number) => (p.noPrice ? 0 : round2(p.pr
 
 /** Total d'une ligne en clair, ou « À confirmer » quand il ne peut pas être calculé. */
 export const lineTotalText = (p: Product, q: number) =>
-  p.noPrice ? 'À confirmer' : money(linePrice(p, q), p.currency);
+  p.noPrice ? tNow().checkout.toConfirm : money(linePrice(p, q), p.currency);
 
 export const isInSeason = (p: Product, m = currentMonth()) => p.season.includes(m);
 
@@ -137,33 +183,34 @@ export function formatDate(ts: number) {
   const d = new Date(ts);
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${hh}h${mm}`;
+  return tNow().misc.dateTime(d.getDate(), monthNames()[d.getMonth()], hh, mm);
 }
 
-/** Adresse internationale sur une ligne : rue, complément, code postal + ville, région, pays. */
+const addressParts = (a: Address, country: string) =>
+  [a.line, a.line2, [a.postal, a.city].filter(Boolean).join(' '), a.region, country].filter(Boolean).join(', ');
+
+/** Adresse internationale sur une ligne : rue, complément, code postal + ville, région, pays (affichage). */
 export function formatAddress(a: Address) {
-  return [
-    a.line,
-    a.line2,
-    [a.postal, a.city].filter(Boolean).join(' '),
-    a.region,
-    countryName(a.country),
-  ]
-    .filter(Boolean)
-    .join(', ');
+  return addressParts(a, countryName(a.country));
+}
+
+/** Même adresse, pays en français : la forme envoyée à notre équipe (jamais traduite). */
+export function formatAddressForTeam(a: Address) {
+  return addressParts(a, countryNameFr(a.country));
 }
 
 /** « 2026-11-18 » → « 18 novembre 2026 ». */
 export function formatDay(iso: string) {
   const [y, m, d] = iso.split('-').map((part) => parseInt(part, 10));
   if (!y || !m || !d) return '';
-  return `${d === 1 ? '1er' : d} ${MONTHS[m - 1]} ${y}`;
+  return tNow().misc.day(d, monthNames()[m - 1], y);
 }
 
 /** Durée d'une vidéo : 8 → « 0:08 ». */
 export const formatDuration = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
+// Accord en français : le nom de l'unité vient du catalogue (en français).
 const FEMININE = new Set(['pièce', 'botte', 'barquette', 'tête']);
 
 /**
@@ -171,32 +218,36 @@ const FEMININE = new Set(['pièce', 'botte', 'barquette', 'tête']);
  * panier », ou « … à votre demande » pour un professionnel.
  */
 export function addedMessage(p: Product, qty: number, pro: boolean) {
-  let done = 'ajouté';
-  if (p.unit !== 'kg') {
-    if (FEMININE.has(p.noun[0])) done += 'e';
-    if (qty > 1) done += 's';
-  }
-  return `${nameWithMode(p)}, ${qtyLabel(p, qty)} ${done} ${pro ? 'à votre demande' : 'au panier'}`;
+  const feminine = p.unit !== 'kg' && FEMININE.has(p.noun[0]);
+  const plural = p.unit !== 'kg' && qty > 1;
+  return tNow().cart.added(`${nameWithMode(p)}, ${qtyLabel(p, qty)}`, feminine, plural, pro);
 }
 
-/** Ligne d'une demande professionnelle, telle qu'elle a été envoyée : « Mangue · avion — 1 000 kg ». */
-export function requestLineText(l: OrderLine, fallbackName: string) {
+/** Ligne d'une demande, en deux parties : nom (et mode ou emballage), quantité (et prix à confirmer). */
+export function requestLineParts(l: OrderLine, fallbackName: string): [string, string] {
+  const t = tNow();
   const name = l.name ?? fallbackName;
-  const head = l.mode ? `${name} · ${l.mode}` : l.format ? `${name} · ${l.format}` : name;
+  const head = l.mode ? `${name} · ${modeWord(l.mode)}` : l.format ? `${name} · ${l.format}` : name;
   // Quantité telle qu'enregistrée à la commande (particuliers) ; sinon règles pro.
   const quantity =
     l.qtyText ??
     (l.unit === 'conteneur'
-      ? `${l.qty}\u00A0conteneur${l.qty > 1 ? 's' : ''}${l.kg ? ` (${kgText(l.kg)})` : ''}`
+      ? `${t.misc.containers(l.qty)}${l.kg ? ` (${kgText(l.kg)})` : ''}`
       : kgText(l.qty));
-  return `${head} — ${quantity}${l.priced === false ? ' · prix à confirmer' : ''}`;
+  return [head, `${quantity}${l.priced === false ? ` · ${t.pro.request.priceToConfirm}` : ''}`];
+}
+
+/** Ligne d'une demande professionnelle, telle qu'elle a été envoyée : « Mangue · avion — 1 000 kg ». */
+export function requestLineText(l: OrderLine, fallbackName: string) {
+  const [head, quantity] = requestLineParts(l, fallbackName);
+  return `${head} — ${quantity}`;
 }
 
 /** Règles de quantité des professionnels, en une ligne, d'après le catalogue. */
 export function proRulesText(rules: QuantityRules, modes: boolean) {
-  if (!modes) return `Minimum ${kgText(rules.standard.minKg)} par produit`;
-  const n = rules.bateau.minContainers;
-  return `Avion dès ${kgText(rules.avion.minKg)} · bateau dès ${n}\u00A0conteneur${n > 1 ? 's' : ''}`;
+  const t = tNow().misc;
+  if (!modes) return t.rulesStandard(kgText(rules.standard.minKg));
+  return t.rulesModes(kgText(rules.avion.minKg), t.containers(rules.bateau.minContainers));
 }
 
 /** Ce qui est déjà dans le panier (ou la demande) pour un produit : libellé de sa carte. */
@@ -207,16 +258,16 @@ export function inCartLabel(p: Product, cart: Record<string, number>) {
     ? []
     : Object.keys(cart).filter((k) => k.startsWith(`${p.id}:`) && cart[k] > 0);
   if (lines.length === 0 && packKeys.length === 0) return null;
-  const head = p.pro ? 'Demande' : 'Au panier';
+  const head = p.pro ? tNow().misc.inRequest : tNow().misc.inCart;
   const total = lines.length + packKeys.length;
-  if (total > 1) return `${head} · ${total} lignes`;
+  if (total > 1) return `${head} · ${tNow().misc.lines(total)}`;
   if (packKeys.length === 1) {
     const key = packKeys[0];
     const label = key.split(':')[1].replace('-', ' ');
     return `${head} · ${cart[key]} × ${label}`;
   }
   const l = lines[0];
-  return `${head} · ${qtyLabel(l, cart[l.id])}${l.mode ? ` ${l.mode}` : ''}`;
+  return `${head} · ${qtyLabel(l, cart[l.id])}${l.mode ? ` ${modeWord(l.mode)}` : ''}`;
 }
 
 // ───────────── Emballages (formats)
@@ -227,13 +278,14 @@ export function inCartLabel(p: Product, cart: Record<string, number>) {
  */
 export function selectedFormat(p: Product, formats: Record<string, string>): ProductFormat | null {
   const id = formats[p.id];
-  if (!id) return null;
-  return (p.formats ?? []).find((f) => f.id === id) ?? null;
+  const found = id ? (p.formats ?? []).find((f) => f.id === id) : undefined;
+  if (found) return found;
+  // Produit emballé : jamais de « produit initial » ; l'emballage par défaut (le premier) est choisi.
+  return p.packed ? ((p.formats ?? [])[0] ?? null) : null;
 }
 
-/** Contenu total d'un nombre d'emballages : « 10 kg », « 400 g ». */
-export const contentsText = (grams: number) =>
-  grams >= 1000 ? kgText(grams / 1000) : `${grams}\u00A0g`;
+/** Contenu d'un ou plusieurs emballages : « 10 kg », « 1,5 kg », « 400 g ». */
+export { contentsText } from './weight';
 
 /**
  * État de diffusion d'une annonce : affichée seulement si l'équipe l'a activée ET si la

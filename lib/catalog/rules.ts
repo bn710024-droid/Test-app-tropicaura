@@ -6,6 +6,8 @@ import type {
   Visibility,
   WholesaleOffer,
 } from './schema';
+import { tNow } from '../i18n';
+import { MVP_ALL_COUNTRIES } from '../config';
 
 /**
  * Règles de quantité et de prix des offres professionnelles. Fonctions pures : elles ne
@@ -97,9 +99,10 @@ const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2
 
 /** « 1 500 kg », « 2 conteneurs ». */
 export function quantityText(line: Pick<Orderable, 'unit' | 'noun'>, qty: number) {
-  return line.unit === 'kg'
-    ? `${thousands(qty)}\u00A0kg`
-    : `${thousands(qty)}\u00A0${qty > 1 ? line.noun[1] : line.noun[0]}`;
+  if (line.unit === 'kg') return `${thousands(qty)}\u00A0kg`;
+  // Conteneurs : le mot vient de l'application, il suit la langue affichée.
+  if (line.noun[0] === 'conteneur') return tNow().product.containers(thousands(qty), qty);
+  return `${thousands(qty)}\u00A0${qty > 1 ? line.noun[1] : line.noun[0]}`;
 }
 
 /** Équivalent en kilos d'une quantité : pour un bateau, conteneurs × poids du conteneur. */
@@ -133,24 +136,23 @@ export function checkQuantity(
   current: number,
 ): { qty: number; note: string | null } {
   const say = (n: number) => quantityText(line, n);
-  const what = line.unit === 'kg' ? 'de kilos' : 'de conteneurs';
+  const t = tNow().product.check;
   if (!Number.isFinite(typed) || typed <= 0) {
     return {
       qty: current,
-      note: `Saisissez un nombre ${what} supérieur à zéro. La quantité reste à ${say(current)}.`,
+      note: line.unit === 'kg' ? t.zeroKg(say(current)) : t.zeroContainers(say(current)),
     };
   }
-  const by = line.mode ? ` par ${line.mode}` : '';
   if (typed < line.min) {
     return {
       qty: line.min,
-      note: `Le minimum${by} est de ${say(line.min)} : quantité portée à ${say(line.min)}.`,
+      note: t.belowMin(line.mode ?? '', say(line.min)),
     };
   }
   if (typed > line.max) {
     return {
       qty: line.max,
-      note: `L’application accepte jusqu’à ${say(line.max)} par ligne : quantité ramenée à ${say(line.max)}. Pour davantage, indiquez-le dans les précisions de votre demande.`,
+      note: t.aboveMax(say(line.max)),
     };
   }
   const qty = nearestValid(line, typed);
@@ -159,8 +161,8 @@ export function checkQuantity(
       qty,
       note:
         line.unit === 'kg'
-          ? `${say(typed)} n’est pas un palier de ${say(line.step)} : quantité arrondie à ${say(qty)}.`
-          : `Un conteneur ne se divise pas : quantité arrondie à ${say(qty)}.`,
+          ? t.notStep(say(typed), say(line.step), say(qty))
+          : t.wholeContainer(say(qty)),
     };
   }
   return { qty, note: null };
@@ -172,7 +174,8 @@ export function checkQuantity(
  *   peut pas confirmer l'éligibilité ; les produits monde / monde-sauf restent affichés
  *   (l'exclusion sera re-vérifiée dès que le pays sera connu, notamment à l'adresse).
  */
-export function visibleIn(v: Visibility, country: string | null): boolean {
+export function visibleIn(v: Visibility, country: string | null, allCountries = MVP_ALL_COUNTRIES): boolean {
+  if (allCountries) return true;
   if (v.mode === 'pays') return !!country && v.countries.includes(country);
   if (v.mode === 'monde_sauf') return !country || !v.countries.includes(country);
   return true;

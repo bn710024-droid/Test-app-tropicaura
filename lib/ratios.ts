@@ -43,3 +43,9 @@ export const RATIO: Record<string, number> = {
   raisin: 1.436,
   tomate: 1.285,
 };
+
+/**
+ * Proportion de la photo d'un produit : celle envoyée par la tour (nouveau produit, ou photo
+ * remplacée), sinon celle de la photo d'origine, sinon carrée.
+ */
+export const ratioOf = (p: { id: string; ratio?: number }) => p.ratio ?? RATIO[p.id] ?? 1;

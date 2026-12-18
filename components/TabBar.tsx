@@ -8,38 +8,42 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { TabId } from '../lib/store';
-import { C, F, R, shadow } from '../lib/theme';
+import { C, F, R, V, shadow } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
+import { useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
+import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
+/** `label` : clé du nom de l'onglet dans le dictionnaire, remplacée par le nom traduit à l'affichage. */
 type Tab = { id: TabId; label: string; icon: IconName; iconOff: IconName; width: number };
+type TabLabel = keyof ReturnType<typeof useT>['t']['home']['tabs'];
 
-const HOME: Tab = { id: 'home', label: 'Marché', icon: 'home', iconOff: 'home-outline', width: 56 };
-const FAVORITES: Tab = {
-  id: 'favorites',
-  label: 'Favoris',
-  icon: 'heart',
-  iconOff: 'heart-outline',
-  width: 54,
+const HOME: Tab = { id: 'home', label: 'market', icon: 'home', iconOff: 'home-outline', width: 56 };
+const VIDEOS: Tab = {
+  id: 'videos',
+  label: 'videos',
+  icon: 'play-circle',
+  iconOff: 'play-circle-outline',
+  width: 48,
 };
 const ORDERS: Tab = {
   id: 'orders',
-  label: 'Commandes',
+  label: 'orders',
   icon: 'receipt',
   iconOff: 'receipt-outline',
   width: 84,
 };
 const PROFILE: Tab = {
   id: 'profile',
-  label: 'Profil',
+  label: 'profile',
   icon: 'person',
   iconOff: 'person-outline',
   width: 42,
@@ -48,8 +52,8 @@ const PROFILE: Tab = {
 /** Particuliers : un panier que l'on paie. */
 const RETAIL_TABS: Tab[] = [
   HOME,
-  FAVORITES,
-  { id: 'cart', label: 'Panier', icon: 'bag-handle', iconOff: 'bag-handle-outline', width: 50 },
+  VIDEOS,
+  { id: 'cart', label: 'cart', icon: 'bag-handle', iconOff: 'bag-handle-outline', width: 50 },
   ORDERS,
   PROFILE,
 ];
@@ -57,15 +61,15 @@ const RETAIL_TABS: Tab[] = [
 /** Professionnels : des demandes envoyées à l'équipe, puis des commandes prises en charge. */
 const PRO_TABS: Tab[] = [
   HOME,
-  FAVORITES,
+  VIDEOS,
   {
     id: 'requests',
-    label: 'Demandes',
+    label: 'requests',
     icon: 'document-text',
     iconOff: 'document-text-outline',
     width: 74,
   },
-  ORDERS,
+  { ...ORDERS, label: 'tracking', width: 46 },
   PROFILE,
 ];
 
@@ -124,8 +128,9 @@ function TabItem({
   progress,
   jump,
   active,
+  pro,
   badge,
-  badgeNoun,
+  badgeLabel,
   metrics: m,
   onPress,
 }: {
@@ -136,20 +141,33 @@ function TabItem({
   progress: SharedValue<number>;
   jump: SharedValue<TabJump | null>;
   active: boolean;
+  /** Espace Pros : pastille dorée. */
+  pro: boolean;
   badge: number;
-  badgeNoun: [string, string];
+  badgeLabel: (n: number) => string;
   metrics: Metrics;
   onPress: () => void;
 }) {
   const reduced = useReducedMotion();
   // Largeur réelle du libellé, mesurée une fois : il n'est jamais coupé.
   const [measured, setMeasured] = useState<number | null>(null);
-  const textW = measured ?? estimate(tab, m.font);
+  // Jamais plus étroit que l'estimation : une mesure prise avant le chargement de la police
+  // (plus étroite) coupait « Marché » en « Marc… ».
+  const textW = Math.max(measured ?? 0, estimate(tab, m.font));
   const labelW = m.padL + textW + m.padR;
 
   const open = useDerivedValue(() => tabOpen(index, progress.value, jump.value, count));
   const press = useSharedValue(1);
   const pop = useSharedValue(1);
+
+  // Onglet du panier (ou de la demande) : c'est là que tombent les produits ajoutés, et l'icône
+  // rebondit à leur arrivée (lib/cartDrop.tsx).
+  const isCart = tab.id === 'cart' || tab.id === 'requests';
+  const dropTarget = useCartTarget(isCart);
+  useOnCartLand(() => {
+    if (!isCart || reduced) return;
+    pop.value = withSequence(withTiming(1.3, { duration: 120 }), spring(1, { damping: 8, stiffness: 260 }));
+  });
 
   // Petit rebond de l'icône quand le bouton devient l'onglet courant (appui ou glissement).
   const mounted = useRef(false);
@@ -161,7 +179,7 @@ function TabItem({
     if (!active || reduced) return;
     pop.value = withSequence(
       withTiming(1.16, { duration: 110 }),
-      withSpring(1, { damping: 9, stiffness: 260 }),
+      spring(1, { damping: 9, stiffness: 260 }),
     );
   }, [active, reduced, pop]);
 
@@ -196,7 +214,7 @@ function TabItem({
         if (active && !reduced) {
           pop.value = withSequence(
             withTiming(1.2, { duration: 100 }),
-            withSpring(1, { damping: 9, stiffness: 260 }),
+            spring(1, { damping: 9, stiffness: 260 }),
           );
         }
         onPress();
@@ -205,13 +223,13 @@ function TabItem({
         press.value = withTiming(0.9, { duration: 80 });
       }}
       onPressOut={() => {
-        press.value = withSpring(1, { damping: 11, stiffness: 320 });
+        press.value = spring(1, { damping: 11, stiffness: 320 });
       }}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       aria-selected={active}
       accessibilityLabel={
-        badge ? `${tab.label}, ${badge} ${badgeNoun[badge > 1 ? 1 : 0]}` : tab.label
+        badge ? `${tab.label}, ${badgeLabel(badge)}` : tab.label
       }
     >
       <Animated.View
@@ -221,8 +239,8 @@ function TabItem({
           itemStyle,
         ]}
       >
-        <View style={disc}>
-          <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, discStyle]} />
+        <View ref={dropTarget} collapsable={false} style={disc}>
+          <Animated.View style={[styles.iconLayer, styles.iconDisc, disc, pro && { backgroundColor: C.star }, tab.id === 'videos' && { backgroundColor: V.sun }, discStyle]} />
           <Animated.View style={[styles.iconLayer, offStyle]}>
             <Ionicons name={tab.iconOff} size={20} color={C.textDim} />
           </Animated.View>
@@ -230,15 +248,15 @@ function TabItem({
             <Ionicons name={tab.icon} size={20} color={C.onLeaf} />
           </Animated.View>
           {badge > 0 && (
-            <View style={[styles.badge, active && styles.badgeOn]}>
-              <Text style={[styles.badgeText, active && { color: C.leaf }]}>
+            <View style={[styles.badge, tab.id === 'videos' && { backgroundColor: V.sun }, active && styles.badgeOn, active && tab.id === 'videos' && { borderColor: V.sun, backgroundColor: C.onLeaf }]}>
+              <Text style={[styles.badgeText, active && { color: tab.id === 'videos' ? V.sun : C.leaf }]}>
                 {badge > 9 ? '9+' : badge}
               </Text>
             </View>
           )}
         </View>
         <Animated.View style={[styles.labelClip, clipStyle]} testID={`tab-label-${tab.id}`}>
-          <Animated.View style={[{ width: labelW, paddingLeft: m.padL }, textStyle]}>
+          <Animated.View style={[{ width: labelW, paddingStart: m.padL }, textStyle]}>
             <Text style={[styles.label, { width: textW, fontSize: m.font }]} numberOfLines={1}>
               {tab.label}
             </Text>
@@ -275,12 +293,15 @@ export function TabBar({
   jump: SharedValue<TabJump | null>;
   onChange: (t: TabId) => void;
   cartCount: number;
-  /** Vidéos de l'équipe pas encore regardées : compteur posé sur Favoris. */
+  /** Vidéos de l'équipe pas encore regardées : compteur posé sur Vidéos. */
   newVideos: number;
   pro: boolean;
 }) {
   const { bottom, width } = useFrame();
-  const tabs = pro ? PRO_TABS : RETAIL_TABS;
+  // Le compteur du panier change quand le produit tombe dans l'onglet, pas avant.
+  const shownCart = useLandedValue(cartCount);
+  const { t } = useT();
+  const tabs = (pro ? PRO_TABS : RETAIL_TABS).map((x) => ({ ...x, label: t.home.tabs[x.label as TabLabel] }));
   const metrics = metricsFor(width, tabs);
   return (
     <View style={styles.host}>
@@ -297,29 +318,26 @@ export function TabBar({
         ]}
         accessibilityRole="tablist"
       >
-        {tabs.map((t, i) => (
+        {tabs.map((tb, i) => (
           <TabItem
-            key={t.id}
-            tab={t}
+            key={tb.id}
+            tab={tb}
             index={i}
             count={tabs.length}
             progress={progress}
             jump={jump}
-            active={tab === t.id}
+            active={tab === tb.id}
+            pro={pro}
             metrics={metrics}
             badge={
-              t.id === 'favorites'
+              tb.id === 'videos'
                 ? newVideos
-                : t.id === 'cart' || t.id === 'requests'
-                  ? cartCount
+                : tb.id === 'cart' || tb.id === 'requests'
+                  ? shownCart
                   : 0
             }
-            badgeNoun={
-              t.id === 'favorites'
-                ? ['nouvelle vidéo', 'nouvelles vidéos']
-                : ['article', 'articles']
-            }
-            onPress={() => onChange(t.id)}
+            badgeLabel={tb.id === 'videos' ? t.home.badge.newVideos : t.home.badge.items}
+            onPress={() => onChange(tb.id)}
           />
         ))}
       </View>
@@ -332,13 +350,13 @@ export const TAB_BAR_SPACE = 104;
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     bottom: 0,
     alignItems: 'center',
     pointerEvents: 'box-none',
   },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
+  fade: { position: 'absolute', start: 0, end: 0, bottom: 0, pointerEvents: 'none' },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -355,8 +373,8 @@ const styles = StyleSheet.create({
   iconLayer: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     bottom: 0,
     borderRadius: 20,
     alignItems: 'center',
@@ -367,7 +385,7 @@ const styles = StyleSheet.create({
   label: { color: C.text, fontFamily: F.bold },
   measure: {
     position: 'absolute',
-    left: 0,
+    start: 0,
     top: 0,
     width: 240,
     flexDirection: 'row',
@@ -378,7 +396,7 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     top: 0,
-    right: -2,
+    end: -2,
     minWidth: 18,
     height: 18,
     borderRadius: 9,

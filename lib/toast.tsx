@@ -5,8 +5,10 @@ import { Image } from 'expo-image';
 import type { Photo } from './data';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from '../components/Tap';
+import { useStore } from './store';
 import { C, F, R, shadow } from './theme';
 import { DESKTOP_BAR, useFrame } from './useFrame';
+import { mirror } from './rtl';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Toast = {
@@ -26,6 +28,8 @@ type ShowOptions = {
 };
 
 const Ctx = createContext<(message: string, options?: ShowOptions) => void>(() => {});
+/** Retire le message affiché (ex. en ouvrant le Panier : il ne chevauche pas son titre). */
+const HideCtx = createContext<() => void>(() => {});
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
@@ -52,13 +56,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     },
     [],
   );
+  const hide = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    setToast(null);
+  }, []);
 
   // Écran étroit : le bouton passe sous le message plutôt que de l'écraser.
+  const { isPro } = useStore();
   const stacked = !!toast?.action && width < 360;
 
   return (
     <Ctx.Provider value={show}>
-      {children}
+      <HideCtx.Provider value={hide}>{children}</HideCtx.Provider>
       <View style={[styles.host, { top: desktop ? DESKTOP_BAR + 18 : top + 58 }]}>
         {toast && (
           <Animated.View
@@ -78,7 +87,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     contentFit="contain"
                     accessible={false}
                   />
-                  <View style={styles.check}>
+                  <View style={[styles.check, isPro && { backgroundColor: C.star }]}>
                     <Ionicons name="checkmark" size={11} color={C.onLeaf} />
                   </View>
                 </View>
@@ -103,12 +112,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   scaleTo={0.92}
                   accessibilityRole="button"
                   accessibilityLabel={toast.action.label}
-                  style={styles.action}
+                  style={[styles.action, isPro && { backgroundColor: C.star }]}
                 >
                   <Text style={styles.actionText} numberOfLines={1}>
                     {toast.action.label}
                   </Text>
-                  <Ionicons name="arrow-forward" size={14} color={C.onLeaf} />
+                  <Ionicons style={mirror()} name="arrow-forward" size={14} color={C.onLeaf} />
                 </Pressable>
               </Animated.View>
             )}
@@ -120,12 +129,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useToast = () => useContext(Ctx);
+export const useHideToast = () => useContext(HideCtx);
 
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    start: 14,
+    end: 14,
     alignItems: 'center',
     pointerEvents: 'box-none',
     zIndex: 50,
@@ -139,17 +149,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.lineStrong,
     borderRadius: 24,
-    paddingLeft: 10,
-    paddingRight: 10,
+    paddingStart: 10,
+    paddingEnd: 10,
     paddingVertical: 9,
   },
-  toastStacked: { flexDirection: 'column', alignItems: 'stretch', paddingRight: 12 },
-  main: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4 },
-  thumb: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: -4 },
+  toastStacked: { flexDirection: 'column', alignItems: 'stretch', paddingEnd: 12 },
+  main: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingStart: 4 },
+  thumb: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginStart: -4 },
   thumbImage: { width: 38, height: 38 },
   check: {
     position: 'absolute',
-    right: -4,
+    end: -4,
     bottom: -4,
     width: 18,
     height: 18,
@@ -166,7 +176,7 @@ const styles = StyleSheet.create({
     fontFamily: F.semi,
     fontSize: 14,
     lineHeight: 19,
-    paddingRight: 4,
+    paddingEnd: 4,
   },
   action: {
     minHeight: 40,

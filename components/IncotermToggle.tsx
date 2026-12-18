@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  optionOn: { backgroundColor: C.leaf },
+  optionOn: { backgroundColor: C.star },
   text: { color: C.textDim, fontFamily: F.bold, fontSize: 14, letterSpacing: 0.4 },
   textOn: { color: C.onLeaf, fontFamily: F.heavy },
 });

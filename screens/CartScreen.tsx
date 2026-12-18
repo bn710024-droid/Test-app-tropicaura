@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { BumpText } from '../components/Motion';
+import { BumpText, RollingAmount } from '../components/Motion';
 import { Pressable } from '../components/Tap';
 import { useNavigation } from '@react-navigation/native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { PromoProgressRow, WasPrice } from '../components/PromoBits';
 import { PrimaryButton } from '../components/Buttons';
 import { EmptyState } from '../components/EmptyState';
 import { PAGE_SCROLL } from '../components/PageSwipe';
@@ -25,26 +26,36 @@ import {
   unitTiny,
 } from '../lib/format';
 import type { Nav } from '../lib/navigation';
-import { useStore } from '../lib/store';
-import { C, F, PAD, R } from '../lib/theme';
-import { useToast } from '../lib/toast';
+import { useStore, useTab } from '../lib/store';
+import { TEAM_ENDPOINT } from '../lib/config';
+import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
+import { useHideToast, useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 export function CartScreen() {
+  // Panier (ou demande) ouvert : le message « ajouté » se retire, il ne chevauche pas le titre.
+  const hideToast = useHideToast();
+  const openTab = useTab();
+  useEffect(() => {
+    if (openTab === 'cart') hideToast();
+  }, [openTab, hideToast]);
   const nav = useNavigation<Nav>();
-  const { cartLines, totalsByCurrency, byId, setQty, setTab } = useStore();
+  const { cartLines, totalsByCurrency, byId, setQty, setTab, promoProgress, clientCurrency } = useStore();
+  const progress = cartLines.length > 0 ? promoProgress() : [];
   const toast = useToast();
   const { bottom, width } = useFrame();
+  const { t } = useT();
   // Écran étroit : l'unité figure déjà sous le nom (« 0,60 € la pièce »), on ne la répète pas.
   const narrow = width < 360;
 
   const remove = (id: string, qty: number) => {
     const p = byId[id];
     setQty(id, 0);
-    toast(`${p.name} retiré du panier`, {
+    toast(t.cart.removed(p.name), {
       icon: 'trash-outline',
       tint: C.textDim,
-      action: { label: 'Annuler', onPress: () => setQty(id, qty) },
+      action: { label: t.cart.undo, onPress: () => setQty(id, qty) },
     });
   };
 
@@ -58,11 +69,13 @@ export function CartScreen() {
       ListHeaderComponent={
         <View>
           <TabHeader
-            title="Mon"
-            accent="panier"
+            poster
+            title={t.cart.titleTop}
+            accent={t.cart.titleAccent}
+            scene="panier"
             subtitle={
               cartLines.length > 0
-                ? `${cartLines.length} produit${cartLines.length > 1 ? 's' : ''} prêt${cartLines.length > 1 ? 's' : ''} à partir`
+                ? t.cart.ready(cartLines.length)
                 : undefined
             }
           />
@@ -72,7 +85,7 @@ export function CartScreen() {
         // Chaque ligne porte déjà son prix et ses règles : produit initial, ou produit
         // + emballage (id « produit:emballage ») — les deux ne sont jamais mélangés.
         const p = byId[item.id];
-        const baseId = p.id.split(':')[0];
+        const openLine = () => (p.box ? nav.navigate('Box', { id: p.id }) : nav.navigate('Product', { id: p.id.split(':')[0] }));
         const atMin = item.qty <= minQty(p);
         return (
           <Animated.View
@@ -82,24 +95,24 @@ export function CartScreen() {
             style={styles.line}
           >
             <Pressable
-              onPress={() => nav.navigate('Product', { id: baseId })}
+              onPress={openLine}
               accessibilityRole="button"
-              accessibilityLabel={`Voir la fiche ${p.name}`}
+              accessibilityLabel={t.cart.seeProduct(p.name)}
               style={({ pressed }) => [styles.art, pressed && { opacity: 0.75 }]}
             >
               <Glow color={p.tint} width={84} opacity={0.6} />
               <Image
                 source={p.image}
-                style={styles.image}
-                contentFit="contain"
+                style={[styles.image, !!p.box && styles.photo]}
+                contentFit={p.box ? 'cover' : 'contain'}
                 accessible={false}
               />
             </Pressable>
             <View style={styles.info}>
               <Pressable
-                onPress={() => nav.navigate('Product', { id: baseId })}
+                onPress={openLine}
                 accessibilityRole="button"
-                accessibilityLabel={`${p.name}${p.formatLabel ? `, emballage ${p.formatLabel}` : ''}, ${lineTotalText(p, item.qty)}. Voir la fiche`}
+                accessibilityLabel={t.cart.lineLabel(p.name, p.formatLabel ?? '', lineTotalText(p, item.qty))}
                 style={({ pressed }) => [styles.infoTop, pressed && { opacity: 0.7 }]}
               >
                 <View style={{ flex: 1 }}>
@@ -108,7 +121,7 @@ export function CartScreen() {
                   </Text>
                   <Text style={styles.meta} numberOfLines={1}>
                     {p.formatLabel ? `${p.formatLabel} · ` : ''}
-                    {priceText(p)} {unitTiny(p)}
+                    {priceText(p)} {unitTiny(p)} <WasPrice product={p} />
                   </Text>
                 </View>
                 <BumpText value={lineTotalText(p, item.qty)} style={styles.lineTotal}>
@@ -139,28 +152,36 @@ export function CartScreen() {
       ListFooterComponent={
         cartLines.length > 0 ? (
           <View style={styles.footer}>
+            {progress.length > 0 && (
+              <View style={styles.offers}>
+                {progress.map((x) => (
+                  <PromoProgressRow key={x.promo.id} x={x} currency={clientCurrency} />
+                ))}
+              </View>
+            )}
             <View style={styles.summary}>
               {/* Un sous-total par devise : jamais de somme entre devises différentes. */}
-              {totalsByCurrency.map((t) => (
-                <View key={t.currency} style={styles.sumRow}>
+              {totalsByCurrency.map((tot) => (
+                <View key={tot.currency} style={styles.sumRow}>
                   <Text style={styles.sumLabel}>
-                    Sous-total{totalsByCurrency.length > 1 ? ` · ${t.currency}` : ''}
+                    {totalsByCurrency.length > 1 ? t.cart.subtotalIn(tot.currency) : t.cart.subtotal}
                   </Text>
-                  <BumpText value={t.amount} style={styles.totalValue}>
-                    {money(t.amount, t.currency)}
+                  <BumpText value={tot.amount} style={styles.totalValue}>
+                    <RollingAmount value={tot.amount} format={(v) => money(v, tot.currency)} />
                   </BumpText>
                 </View>
               ))}
               <Text style={styles.sumNote}>
-                Avec ou sans transport : vous choisissez à l’étape suivante.
+                {t.cart.transportNext}
+                {TEAM_ENDPOINT ? ` ${t.cart.teamSees}` : ''}
               </Text>
             </View>
             <PrimaryButton
-              label="Commander"
+              label={t.cart.order}
               trailing={
                 totalsByCurrency.length === 1
                   ? money(totalsByCurrency[0].amount, totalsByCurrency[0].currency)
-                  : 'Plusieurs devises'
+                  : t.cart.severalCurrencies
               }
               onPress={() => nav.navigate('Checkout')}
               style={{ marginTop: 16 }}
@@ -170,12 +191,11 @@ export function CartScreen() {
       }
       ListEmptyComponent={
         <EmptyState
-          title="Votre panier est vide"
-          body="Un kilo de pommes, une botte de carottes, un bouquet de basilic : commencez par ce qui vous fait envie."
-          cta="Parcourir l’étal"
+          title={t.cart.emptyTitle}
+          body={t.cart.emptyBody}
+          cta={t.cart.emptyCta}
           onPress={() => setTab('home')}
-          image={require('../assets/produce/carotte.webp')}
-          tint="#B5622A"
+          bare
         />
       }
     />
@@ -190,13 +210,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     padding: 10,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
   },
   art: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   image: { width: 70, height: 70 },
-  info: { flex: 1, justifyContent: 'space-between', paddingVertical: 2, paddingRight: 4 },
+  photo: { borderRadius: 14 },
+  info: { flex: 1, justifyContent: 'space-between', paddingVertical: 2, paddingEnd: 4 },
   infoTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   infoBottom: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   name: { color: C.text, fontFamily: F.bold, fontSize: 16, lineHeight: 21 },
@@ -211,10 +232,11 @@ const styles = StyleSheet.create({
   qtyNoun: { flexShrink: 1, color: C.textDim, fontFamily: F.semi, fontSize: 13 },
 
   footer: { paddingHorizontal: PAD, marginTop: 8 },
+  offers: { gap: 10, marginBottom: 12 },
   summary: {
     padding: 18,
     borderRadius: R.lg,
-    backgroundColor: C.surface,
+    backgroundColor: SCENE_CARD,
     borderWidth: 1,
     borderColor: C.line,
     gap: 12,

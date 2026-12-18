@@ -1,3 +1,5 @@
+import { langNow, localeNow, tNow } from './i18n';
+
 export type Country = { code: string; name: string };
 
 /** Pays et territoires (codes ISO 3166-1, noms français), triés par ordre alphabétique. */
@@ -252,19 +254,60 @@ const NAME: Record<string, string> = Object.fromEntries(COUNTRIES.map((c) => [c.
 export const isCountry = (code: string | null | undefined): code is string =>
   !!code && code in NAME;
 
-export const countryName = (code: string) => NAME[code] ?? code;
+/** Nom français du pays : la forme envoyée à notre équipe (jamais traduite). */
+export const countryNameFr = (code: string) => NAME[code] ?? code;
+
+const displayCache: Record<string, Intl.DisplayNames | null> = {};
+
+/** Noms de pays dans la langue affichée ; absent (ancien moteur) : `null`, le français s'affiche. */
+function regionNames(): Intl.DisplayNames | null {
+  const locale = localeNow();
+  if (!(locale in displayCache)) {
+    try {
+      displayCache[locale] = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames([locale], { type: 'region' }) : null;
+    } catch {
+      displayCache[locale] = null;
+    }
+  }
+  return displayCache[locale];
+}
+
+/** Nom du pays dans la langue affichée (à l'écran seulement). */
+export const countryName = (code: string) => {
+  if (langNow() === 'fr' || !code) return countryNameFr(code);
+  try {
+    const name = regionNames()?.of(code);
+    return name && name !== code ? name : countryNameFr(code);
+  } catch {
+    return countryNameFr(code);
+  }
+};
+
+/** Liste des pays pour un sélecteur, noms dans la langue affichée, triés selon cette langue. */
+export function countryList(): Country[] {
+  if (langNow() === 'fr') return COUNTRIES;
+  const locale = localeNow();
+  return COUNTRIES.map((c) => ({ code: c.code, name: countryName(c.code) })).sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+/** Nom d'une zone de transport dans la langue affichée (« Europe », « Reste du monde »…). */
+export const zoneName = (zone: Pick<TransportZone, 'id' | 'label'>) => {
+  const zones = tNow().checkout.zones as Record<string, string>;
+  return zones[zone.id] ?? zone.label;
+};
 
 // ───────────── Transport au départ du Sénégal
-// Barème d'exemple, forfaitaire par zone de destination : à remplacer par vos tarifs réels.
+// Forfait par zone de destination, en euros. Réglé dans la tour (Réglages › Transport) et publié
+// dans le catalogue ; tant qu'il ne l'est pas, le barème d'exemple ci-dessous s'applique.
 
-export type TransportZone = { id: string; label: string; fee: number };
+export type TransportZone = { id: string; label: string; fee: number | null; currency: string };
 
-const SENEGAL: TransportZone = { id: 'sn', label: 'Sénégal', fee: 6 };
-const WEST_AFRICA: TransportZone = { id: 'ao', label: 'Afrique de l’Ouest', fee: 24 };
-const AFRICA: TransportZone = { id: 'af', label: 'Afrique', fee: 36 };
-const EUROPE: TransportZone = { id: 'eu', label: 'Europe', fee: 48 };
-const NORTH_AMERICA: TransportZone = { id: 'na', label: 'Amérique du Nord', fee: 62 };
-const WORLD: TransportZone = { id: 'monde', label: 'Reste du monde', fee: 78 };
+const SENEGAL: TransportZone = { id: 'sn', label: 'Sénégal', fee: 6, currency: 'EUR' };
+const WEST_AFRICA: TransportZone = { id: 'ao', label: 'Afrique de l’Ouest', fee: 24, currency: 'EUR' };
+const AFRICA: TransportZone = { id: 'af', label: 'Afrique', fee: 36, currency: 'EUR' };
+const EUROPE: TransportZone = { id: 'eu', label: 'Europe', fee: 48, currency: 'EUR' };
+const NORTH_AMERICA: TransportZone = { id: 'na', label: 'Amérique du Nord', fee: 62, currency: 'EUR' };
+const WORLD: TransportZone = { id: 'monde', label: 'Reste du monde', fee: 78, currency: 'EUR' };
 
 const set = (codes: string) => new Set(codes.split(' '));
 
@@ -277,7 +320,10 @@ const IN_EUROPE = set(
 );
 const IN_NORTH_AMERICA = set('US CA MX');
 
-export function transportZone(country: string): TransportZone {
+/** Forfaits publiés par la tour, par zone, avec leur devise (euro, ou franc CFA en Afrique de l'Ouest). */
+export type TransportFees = Readonly<Record<string, { XOF: number | null; EUR: number | null; USD: number | null }>>;
+
+function zoneOf(country: string): TransportZone {
   if (country === 'SN') return SENEGAL;
   if (IN_WEST_AFRICA.has(country)) return WEST_AFRICA;
   if (IN_AFRICA.has(country)) return AFRICA;
@@ -286,4 +332,23 @@ export function transportZone(country: string): TransportZone {
   return WORLD;
 }
 
-export const transportFee = (country: string) => transportZone(country).fee;
+/**
+ * Forfait vers ce pays, dans la devise du client (celle de son compte). `fee: null` : tarif à
+ * confirmer (aucun montant réglé dans cette devise). Sans forfaits publiés : le barème d'exemple,
+ * en euros seulement.
+ */
+export function transportZone(
+  country: string,
+  fees?: TransportFees | null,
+  currency: string = 'EUR',
+): TransportZone {
+  const zone = zoneOf(country);
+  if (fees) {
+    const own = fees[zone.id] as Record<string, number | null> | undefined;
+    return { ...zone, fee: own?.[currency] ?? null, currency };
+  }
+  return { ...zone, fee: currency === 'EUR' ? zone.fee : null, currency };
+}
+
+export const transportFee = (country: string, fees?: TransportFees | null, currency?: string) =>
+  transportZone(country, fees, currency).fee;

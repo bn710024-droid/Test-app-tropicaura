@@ -2,7 +2,10 @@ import React from 'react';
 import { ActivityIndicator, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
+import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -28,6 +31,7 @@ export function PrimaryButton({
   loadingLabel,
   style,
 }: PrimaryProps) {
+  const { isPro } = useStore();
   const shown = loading ? (loadingLabel ?? label) : label;
   return (
     <PressableScale
@@ -38,10 +42,10 @@ export function PrimaryButton({
       accessibilityState={{ disabled: !!disabled || !!loading, busy: !!loading }}
       aria-busy={!!loading}
       accessibilityLabel={trailing && !loading ? `${shown}, ${trailing}` : shown}
-      style={[styles.primary, disabled && { opacity: 0.4 }, loading && { opacity: 0.85 }, style]}
+      style={[styles.primary, isPro && styles.primaryPro, disabled && { opacity: 0.4 }, loading && { opacity: 0.85 }, style]}
     >
       <View style={styles.primaryLeft}>
-        {icon && !loading && <Ionicons name={icon} size={19} color={C.onLeaf} />}
+        {icon && !loading && <Ionicons style={mirror(icon)} name={icon} size={19} color={C.onLeaf} />}
         <Text style={styles.primaryText}>{shown}</Text>
       </View>
       {loading ? (
@@ -53,7 +57,7 @@ export function PrimaryButton({
           <Text style={styles.trailingText}>{trailing}</Text>
         </View>
       ) : (
-        <Ionicons name="arrow-forward" size={19} color={C.onLeaf} />
+        <Ionicons style={mirror()} name="arrow-forward" size={19} color={C.onLeaf} />
       )}
     </PressableScale>
   );
@@ -75,7 +79,7 @@ export function GhostButton({ label, onPress, icon, style }: GhostProps) {
       accessibilityLabel={label}
       style={[styles.ghost, style]}
     >
-      {icon && <Ionicons name={icon} size={17} color={C.text} />}
+      {icon && <Ionicons style={mirror(icon)} name={icon} size={17} color={C.text} />}
       <Text style={styles.ghostText}>{label}</Text>
     </PressableScale>
   );
@@ -86,23 +90,29 @@ type RoundProps = {
   onPress: () => void;
   label: string;
   badge?: number;
+  /** Ce que compte la pastille, en toutes lettres (« 3 articles ») ; par défaut, des articles. */
+  badgeLabel?: (n: number) => string;
+  /** Pastille rouge : quelque chose attend d'être lu. */
+  alert?: boolean;
   size?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-export function RoundButton({ icon, onPress, label, badge, size = 46, style }: RoundProps) {
+export function RoundButton({ icon, onPress, label, badge, badgeLabel, alert, size = 46, style }: RoundProps) {
+  const { t } = useT();
+  const count = badgeLabel ?? t.home.badge.items;
   return (
     <PressableScale
       onPress={onPress}
       scaleTo={0.92}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge} article${badge > 1 ? 's' : ''}` : label}
+      accessibilityLabel={badge ? `${label}, ${count(badge)}` : label}
       style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, style]}
     >
-      <Ionicons name={icon} size={21} color={C.text} />
+      <Ionicons style={mirror(icon)} name={icon} size={21} color={C.text} />
       {!!badge && (
-        <View style={styles.badge}>
+        <View style={[styles.badge, alert && styles.badgeAlert]}>
           <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
         </View>
       )}
@@ -119,12 +129,14 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: C.leaf,
     borderRadius: R.pill,
-    paddingLeft: 24,
-    paddingRight: 8,
+    paddingStart: 24,
+    paddingEnd: 8,
     paddingVertical: 8,
   },
   spinner: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   primaryLeft: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
+  // Espace Pros : doré, comme dans la tour.
+  primaryPro: { backgroundColor: C.star },
   primaryText: { color: C.onLeaf, fontFamily: F.heavy, fontSize: 16 },
   trailing: {
     backgroundColor: C.onLeaf,
@@ -161,7 +173,7 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     top: -3,
-    right: -3,
+    end: -3,
     minWidth: 20,
     height: 20,
     borderRadius: 10,
@@ -172,5 +184,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: C.bg,
   },
+  badgeAlert: { backgroundColor: C.heart },
   badgeText: { color: C.onLeaf, fontFamily: F.heavy, fontSize: 10.5, lineHeight: 13 },
 });

@@ -1,3 +1,4 @@
+import { TEST_TOOLS } from '../lib/config';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -17,13 +18,17 @@ import { GhostButton, PrimaryButton, RoundButton } from '../components/Buttons';
 import { Field } from '../components/Field';
 import { TextInput } from '../components/Input';
 import { WelcomeStory } from '../components/WelcomeStory';
-import { COUNTRIES, countryName } from '../lib/countries';
+import { play } from '../lib/sounds';
+import { countryList, countryName } from '../lib/countries';
 import { normalize } from '../lib/format';
 import { isEmail, isPhone } from '../lib/identity';
-import { ACTIVITY_LABEL, AccountType, Activity, useStore } from '../lib/store';
+import { AccountType, Activity, useStore } from '../lib/store';
+import { useT } from '../lib/i18n';
+import { LanguageChips, LanguagePill } from '../components/LanguageChoice';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
+import { mirror } from '../lib/rtl';
 
 type Mode = 'welcome' | 'signup' | 'signin';
 type Errors = Partial<
@@ -33,29 +38,23 @@ type Errors = Partial<
 /** Étapes de l'inscription : 1 type, 2 informations, 3 connexion, 4 recommandation. */
 type Step = 1 | 2 | 3 | 4;
 type Method = 'tel' | 'email';
-const STEP_TITLE: Record<Step, string> = {
-  1: 'Vous êtes',
-  2: 'Vos informations',
-  3: 'Choix de connexion',
-  4: 'Recommandation',
-};
+const STEPS = 4;
 
 /** Barre de progression : un segment par étape, rempli au fur et à mesure. */
 function Progress({ step }: { step: Step }) {
+  const { t } = useT();
   return (
     <View
       style={styles.progressWrap}
       accessible
-      accessibilityLabel={`Étape ${step} sur 4 : ${STEP_TITLE[step]}`}
+      accessibilityLabel={t.auth.progress(step, STEPS, t.auth.steps[step])}
     >
       <View style={styles.progressRow}>
         {([1, 2, 3, 4] as Step[]).map((s) => (
           <View key={s} style={[styles.progressSeg, s <= step && styles.progressSegOn]} />
         ))}
       </View>
-      <Text style={styles.progressText}>
-        Étape {step} sur 4
-      </Text>
+      <Text style={styles.progressText}>{t.auth.stepOf(step, STEPS)}</Text>
     </View>
   );
 }
@@ -87,7 +86,7 @@ function TypeCard({
       style={({ pressed }) => [styles.type, selected && styles.typeOn, pressed && { opacity: 0.7 }]}
     >
       <View style={[styles.typeIcon, selected && { backgroundColor: C.leaf }]}>
-        <Ionicons name={icon} size={19} color={selected ? C.onLeaf : C.textDim} />
+        <Ionicons style={mirror(icon)} name={icon} size={19} color={selected ? C.onLeaf : C.textDim} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.typeTitle}>{title}</Text>
@@ -105,6 +104,7 @@ function TypeCard({
 /** Inscription et connexion : la porte d'entrée de l'application. */
 export function AuthScreen() {
   const { signUp, signIn } = useStore();
+  const { t, lang } = useT();
   const { top, bottom, width, height } = useFrame();
   // Écran peu haut : l'histoire se resserre pour que les deux boutons restent visibles.
   const compact = height < 720;
@@ -140,14 +140,14 @@ export function AuthScreen() {
   /** Valide l'étape « Vos informations » (nom, téléphone, pays obligatoires ; e-mail facultatif). */
   const validateInfo = () => {
     const next: Errors = {};
-    if (name.trim().length < 2) next.name = 'Indiquez votre nom.';
+    if (name.trim().length < 2) next.name = t.auth.errors.name;
     if (!isPhone(phone))
-      next.phone = 'Indiquez un numéro avec l’indicatif du pays, par exemple +221 77 123 45 67.';
-    if (!country) next.country = 'Choisissez votre pays : les offres et produits en dépendent.';
+      next.phone = t.auth.errors.phone;
+    if (!country) next.country = t.auth.errors.country;
     if (email.trim() && !isEmail(email))
-      next.email = 'Cette adresse semble incomplète. Corrigez-la ou laissez le champ vide.';
-    if (type === 'pro' && whatsapp.trim() && !isPhone(whatsapp))
-      next.whatsapp = 'Ce numéro semble incomplet. Corrigez-le ou laissez le champ vide.';
+      next.email = t.auth.errors.email;
+    if (type === 'pro' && !isPhone(whatsapp))
+      next.whatsapp = t.auth.errors.whatsapp;
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -164,7 +164,7 @@ export function AuthScreen() {
     }
     if (step === 3) {
       if (method === 'email' && !isEmail(email.trim())) {
-        setErrors({ email: 'Indiquez une adresse e-mail valide pour cette connexion.' });
+        setErrors({ email: t.auth.errors.loginEmail });
         return;
       }
       setErrors({});
@@ -185,7 +185,7 @@ export function AuthScreen() {
       return;
     }
     if (method === 'email' && !isEmail(email.trim())) {
-      setErrors({ email: 'Indiquez une adresse e-mail valide pour cette connexion.' });
+      setErrors({ email: t.auth.errors.loginEmail });
       setStep(3);
       return;
     }
@@ -199,29 +199,31 @@ export function AuthScreen() {
       company: pro ? company : '',
       activity: pro ? activity : null,
       country,
+      lang,
     });
     if (!result.ok) return setErrors({ form: result.error });
     success();
+    play('welcome');
   };
 
   const shareWhatsapp = () => {
-    const text =
-      'Découvre Primeur : fruits et légumes du Sénégal, séchés et transformés, livrés à domicile.';
+    const text = t.auth.shareText;
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => {});
   };
 
   const connect = async () => {
     if (busy) return;
     if (!isEmail(identifier) && !isPhone(identifier)) {
-      return setErrors({
-        identifier: 'Indiquez l’adresse e-mail ou le numéro de téléphone de votre compte.',
-      });
+      return setErrors({ identifier: t.auth.errors.identifier });
     }
     setBusy(true);
     const result = await signIn(identifier);
     setBusy(false);
     if (!result.ok) setErrors({ form: result.error });
-    else success();
+    else {
+      success();
+      play('welcome');
+    }
   };
 
   if (mode === 'welcome') {
@@ -239,8 +241,9 @@ export function AuthScreen() {
           entering={FadeInDown.delay(150).duration(420)}
           style={[styles.actions, { paddingBottom: bottom + 12 }]}
         >
-          <PrimaryButton label="Créer mon compte" onPress={() => go('signup')} />
-          <GhostButton label="J’ai déjà un compte" onPress={() => go('signin')} />
+          <PrimaryButton label={t.common.createAccount} onPress={() => go('signup')} />
+          <GhostButton label={t.auth.haveAccount} onPress={() => go('signin')} />
+          <LanguagePill />
         </Animated.View>
       </View>
     );
@@ -254,11 +257,11 @@ export function AuthScreen() {
       <View style={[styles.header, { paddingTop: top + 4 }]}>
         <RoundButton
           icon="chevron-back"
-          label="Retour"
+          label={t.common.back}
           onPress={() => (signup && step > 1 ? setStep((step - 1) as Step) : go('welcome'))}
         />
         <Text style={styles.headerTitle} accessibilityRole="header">
-          {signup ? STEP_TITLE[step] : 'Me connecter'}
+          {signup ? t.auth.steps[step] : t.auth.signInTitle}
         </Text>
         <View style={{ width: 46 }} />
       </View>
@@ -276,11 +279,14 @@ export function AuthScreen() {
             <Animated.View key={step} entering={FadeInDown.duration(380)}>
               {step === 1 && (
                 <>
-              <Text style={styles.section}>Vous êtes</Text>
+              <Text style={styles.section}>{t.auth.language}</Text>
+              <LanguageChips pro={type === 'pro'} />
+              <Text style={styles.methodNote}>{t.auth.languageHint}</Text>
+              <Text style={styles.section}>{t.auth.youAre}</Text>
               <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
                 <TypeCard
-                  title="Particulier"
-                  detail="Vous commandez pour vous ou vos proches, au prix particulier."
+                  title={t.auth.particulier}
+                  detail={t.auth.particulierDetail}
                   icon="person-outline"
                   selected={type === 'particulier'}
                   onPress={() => {
@@ -290,8 +296,8 @@ export function AuthScreen() {
                   }}
                 />
                 <TypeCard
-                  title="Professionnel"
-                  detail="Grossiste, importateur… Achat en gros par avion ou par bateau, prix EXW ou FOB."
+                  title={t.auth.pro}
+                  detail={t.auth.proDetail}
                   icon="briefcase-outline"
                   selected={type === 'pro'}
                   onPress={() => {
@@ -308,7 +314,7 @@ export function AuthScreen() {
                 <>
               {type === 'pro' && (
                 <>
-                  <Text style={styles.section}>Votre activité</Text>
+                  <Text style={styles.section}>{t.auth.activity}</Text>
                   <View accessibilityRole="radiogroup" style={styles.chips}>
                     {ACTIVITIES.map((a) => {
                       const on = a === activity;
@@ -328,7 +334,7 @@ export function AuthScreen() {
                           ]}
                         >
                           <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                            {ACTIVITY_LABEL[a]}
+                            {t.auth.activities[a]}
                           </Text>
                         </Pressable>
                       );
@@ -338,10 +344,10 @@ export function AuthScreen() {
               )}
 
               <Text style={styles.section}>
-                {type === 'pro' ? 'Pour vous recontacter' : 'Vos informations'}
+                {type === 'pro' ? t.auth.contactSection : t.auth.infoSection}
               </Text>
               <Field
-                label="Votre nom"
+                label={t.auth.name}
                 value={name}
                 onChangeText={edit(setName)}
                 error={errors.name}
@@ -354,7 +360,7 @@ export function AuthScreen() {
               {type === 'pro' ? (
                 <>
                   <Field
-                    label="Société"
+                    label={t.auth.company}
                     optional
                     value={company}
                     onChangeText={edit(setCompany)}
@@ -362,9 +368,13 @@ export function AuthScreen() {
                     maxLength={60}
                   />
                   <Field
-                    label="Téléphone"
+                    label={t.auth.phone}
                     value={phone}
-                    onChangeText={edit(setPhone)}
+                    // Le plus souvent, c'est le même numéro : WhatsApp le reprend tant qu'on n'y a pas touché.
+                    onChangeText={edit((v: string) => {
+                      setPhone(v);
+                      if (whatsapp === phone) setWhatsapp(v);
+                    })}
                     error={errors.phone}
                     placeholder="+221 77 123 45 67"
                     keyboardType="phone-pad"
@@ -373,12 +383,11 @@ export function AuthScreen() {
                     maxLength={24}
                   />
                   <Field
-                    label="WhatsApp"
-                    optional
+                    label={t.auth.whatsapp}
                     value={whatsapp}
                     onChangeText={edit(setWhatsapp)}
                     error={errors.whatsapp}
-                    placeholder="Si différent du téléphone"
+                    placeholder={t.auth.whatsappPlaceholder}
                     keyboardType="phone-pad"
                     maxLength={24}
                     returnKeyType="done"
@@ -387,11 +396,11 @@ export function AuthScreen() {
               ) : (
                 <>
                   <Field
-                    label="Numéro de téléphone"
+                    label={t.auth.phoneNumber}
                     value={phone}
                     onChangeText={edit(setPhone)}
                     error={errors.phone}
-                    hint="Il vous servira à retrouver votre compte et à être rappelé."
+                    hint={t.auth.phoneHint}
                     placeholder="+221 77 123 45 67"
                     keyboardType="phone-pad"
                     autoComplete="tel"
@@ -399,12 +408,12 @@ export function AuthScreen() {
                     maxLength={24}
                   />
                   <Field
-                    label="E-mail"
+                    label={t.auth.email}
                     optional
                     value={email}
                     onChangeText={edit(setEmail)}
                     error={errors.email}
-                    placeholder="nom@exemple.com"
+                    placeholder={t.auth.emailPlaceholder}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -416,7 +425,7 @@ export function AuthScreen() {
               )}
 
               {/* Pays obligatoire : particulier comme professionnel. */}
-              <Text style={styles.countryLabel}>Pays</Text>
+              <Text style={styles.countryLabel}>{t.auth.country}</Text>
               <Pressable
                 onPress={() => {
                   tick();
@@ -424,13 +433,13 @@ export function AuthScreen() {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  country ? `Pays : ${countryName(country)}. Modifier` : 'Choisir votre pays'
+                  country ? t.auth.countryChosen(countryName(country)) : t.auth.chooseCountry
                 }
                 style={({ pressed }) => [styles.countryPicker, pressed && { opacity: 0.7 }]}
               >
                 <Ionicons name="globe-outline" size={18} color={C.textDim} />
                 <Text style={[styles.countryValue, !country && styles.countryPlaceholder]} numberOfLines={1}>
-                  {country ? countryName(country) : 'Choisir votre pays'}
+                  {country ? countryName(country) : t.auth.chooseCountry}
                 </Text>
                 <Ionicons
                   name={picking ? 'chevron-up' : 'chevron-down'}
@@ -445,20 +454,20 @@ export function AuthScreen() {
                     focusRing={false}
                     value={countryQuery}
                     onChangeText={setCountryQuery}
-                    placeholder="Rechercher un pays"
+                    placeholder={t.auth.searchCountry}
                     placeholderTextColor={C.textFaint}
                     style={styles.countrySearch}
                     autoCorrect={false}
                     autoCapitalize="none"
                     returnKeyType="done"
-                    accessibilityLabel="Rechercher un pays"
+                    accessibilityLabel={t.auth.searchCountry}
                   />
                   <ScrollView
                     style={{ maxHeight: 240 }}
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                   >
-                    {COUNTRIES.filter((c) => normalize(c.name).includes(normalize(countryQuery))).map(
+                    {countryList().filter((c) => normalize(c.name).includes(normalize(countryQuery))).map(
                       (c) => {
                         const on = c.code === country;
                         return (
@@ -490,16 +499,12 @@ export function AuthScreen() {
 
               {step === 3 && (
                 <>
-                  <Text style={styles.section}>Choix de connexion</Text>
-                  <Text style={styles.lead}>
-                    Comment retrouverez-vous votre compte ? Aucun SMS payant : la connexion se
-                    fait avec votre numéro ou votre e-mail. Apple et Google s’ajouteront dès que
-                    ces services seront configurés.
-                  </Text>
+                  <Text style={styles.section}>{t.auth.steps[3]}</Text>
+                  <Text style={styles.lead}>{t.auth.loginIntro}</Text>
                   <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
                     <TypeCard
-                      title="Numéro de téléphone"
-                      detail={`Votre compte est retrouvé avec le ${phone}`}
+                      title={t.auth.loginPhone}
+                      detail={t.auth.loginPhoneDetail(phone)}
                       icon="call-outline"
                       selected={method === 'tel'}
                       onPress={() => {
@@ -508,8 +513,8 @@ export function AuthScreen() {
                       }}
                     />
                     <TypeCard
-                      title="Adresse e-mail (Gmail)"
-                      detail="Avec votre e-mail — aucun frais de SMS."
+                      title={t.auth.loginEmail}
+                      detail={t.auth.loginEmailDetail}
                       icon="mail-outline"
                       selected={method === 'email'}
                       onPress={() => {
@@ -520,13 +525,11 @@ export function AuthScreen() {
                     <Pressable
                       onPress={() => {
                         tick();
-                        setMethodNote(
-                          'La connexion Apple est préparée : elle s’activera dès que le service sera configuré, sans frais de SMS.',
-                        );
+                        setMethodNote(t.auth.appleNote);
                       }}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: false }}
-                      accessibilityLabel="Compte Apple — bientôt, service à configurer"
+                      accessibilityLabel={t.auth.appleLabel}
                       style={({ pressed }) => [
                         styles.type,
                         styles.typeSoon,
@@ -537,23 +540,21 @@ export function AuthScreen() {
                         <Ionicons name="logo-apple" size={19} color={C.textDim} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.typeTitle}>Compte Apple</Text>
-                        <Text style={styles.typeDetail}>
-                          Préparé, non connecté : s’activera dès que le service Apple sera configuré.
-                        </Text>
+                        <Text style={styles.typeTitle}>{t.auth.appleTitle}</Text>
+                        <Text style={styles.typeDetail}>{t.auth.appleDetail}</Text>
                       </View>
                       <View style={styles.soonBadge}>
-                        <Text style={styles.soonBadgeText}>Bientôt</Text>
+                        <Text style={styles.soonBadgeText}>{t.auth.soon}</Text>
                       </View>
                     </Pressable>
                   </View>
                   {method === 'email' && (
                     <Field
-                      label="Votre e-mail"
+                      label={t.auth.yourEmail}
                       value={email}
                       onChangeText={edit(setEmail)}
                       error={errors.email}
-                      placeholder="nom@exemple.com"
+                      placeholder={t.auth.emailPlaceholder}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -568,35 +569,29 @@ export function AuthScreen() {
 
               {step === 4 && (
                 <>
-                  <Text style={styles.section}>Recommandez Primeur</Text>
-                  <Text style={styles.lead}>
-                    Dernière étape, facultative : faites découvrir Primeur à vos proches sur
-                    WhatsApp — gratuit, aucun SMS.
-                  </Text>
+                  <Text style={styles.section}>{t.auth.shareTitle}</Text>
+                  <Text style={styles.lead}>{t.auth.shareIntro}</Text>
                   <Pressable
                     onPress={shareWhatsapp}
                     accessibilityRole="button"
-                    accessibilityLabel="Partager Primeur sur WhatsApp"
+                    accessibilityLabel={t.auth.shareLabel}
                     style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.8 }]}
                   >
                     <Ionicons name="logo-whatsapp" size={18} color={C.onLeaf} />
-                    <Text style={styles.shareText}>Partager sur WhatsApp</Text>
+                    <Text style={styles.shareText}>{t.auth.shareButton}</Text>
                   </Pressable>
                 </>
               )}
             </Animated.View>
           ) : (
             <>
-              <Text style={styles.lead}>
-                Retrouvez vos favoris, votre panier et vos commandes avec l’identifiant de votre
-                compte.
-              </Text>
+              <Text style={styles.lead}>{t.auth.signInLead}</Text>
               <Field
-                label="E-mail ou numéro de téléphone"
+                label={t.auth.identifier}
                 value={identifier}
                 onChangeText={edit(setIdentifier)}
                 error={errors.identifier}
-                placeholder="nom@exemple.com ou +221 77 123 45 67"
+                placeholder={t.auth.identifierPlaceholder}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -607,29 +602,25 @@ export function AuthScreen() {
               <View style={styles.soonRow}>
                 <View style={styles.soonChip}>
                   <Ionicons name="logo-apple" size={13} color={C.textFaint} />
-                  <Text style={styles.soonChipText}>Apple — bientôt</Text>
+                  <Text style={styles.soonChipText}>{t.auth.appleSoon}</Text>
                 </View>
                 <View style={styles.soonChip}>
                   <Ionicons name="logo-google" size={13} color={C.textFaint} />
-                  <Text style={styles.soonChipText}>Google — bientôt</Text>
+                  <Text style={styles.soonChipText}>{t.auth.googleSoon}</Text>
                 </View>
               </View>
-              <Text style={styles.methodNote}>
-                Numéro de téléphone ou e-mail : aucun SMS payant. Les connexions Apple et Google
-                s’ajouteront ici dès que ces services seront configurés.
-              </Text>
+              <Text style={styles.methodNote}>{t.auth.signInNote}</Text>
             </>
           )}
 
           {!!errors.form && <ErrorText style={styles.formError}>{errors.form}</ErrorText>}
 
+          {TEST_TOOLS && (
           <View style={styles.notice}>
             <Ionicons name="phone-portrait-outline" size={17} color={C.textDim} />
-            <Text style={styles.noticeText}>
-              Prototype sans serveur : votre compte et vos données sont enregistrés sur cet appareil
-              uniquement, sans mot de passe ni code de vérification pour l’instant.
-            </Text>
+            <Text style={styles.noticeText}>{t.auth.prototypeNotice}</Text>
           </View>
+          )}
 
           <Pressable
             onPress={() => go(signup ? 'signin' : 'signup')}
@@ -637,14 +628,14 @@ export function AuthScreen() {
             style={({ pressed }) => [styles.switch, pressed && { opacity: 0.6 }]}
           >
             <Text style={styles.switchText}>
-              {signup ? 'J’ai déjà un compte : me connecter' : 'Pas encore de compte : m’inscrire'}
+              {signup ? t.auth.toSignIn : t.auth.toSignUp}
             </Text>
           </Pressable>
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: bottom + 4 }]}>
           <PrimaryButton
-            label={signup ? (step < 4 ? 'Continuer' : 'Entrer dans l’application') : 'Me connecter'}
+            label={signup ? (step < STEPS ? t.common.continue : t.auth.enter) : t.auth.signInTitle}
             onPress={signup ? next : connect}
             disabled={busy}
           />

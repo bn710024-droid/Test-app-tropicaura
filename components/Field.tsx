@@ -4,6 +4,7 @@ import { ErrorText } from './Motion';
 import { TextInput } from './Input';
 import { KeepsOwnSwipes } from './PageSwipe';
 import { C, F, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
 
 type Props = React.ComponentProps<typeof TextInput> & {
   label: string;
@@ -15,18 +16,19 @@ type Props = React.ComponentProps<typeof TextInput> & {
 
 /** Champ de formulaire : libellé visible, aide éventuelle, erreur sous le champ. */
 export function Field({ label, optional, error, hint, containerStyle, ...input }: Props) {
+  const { t } = useT();
   return (
     <View style={containerStyle}>
       <Text style={styles.label}>
         {label}
-        {optional ? <Text style={styles.optional}> · facultatif</Text> : null}
+        {optional ? <Text style={styles.optional}> · {t.checkout.optionalTag}</Text> : null}
       </Text>
       <KeepsOwnSwipes>
         <TextInput
           placeholderTextColor={C.textFaint}
           style={[styles.input, !!error && { borderColor: C.danger }]}
           returnKeyType="next"
-          accessibilityLabel={optional ? `${label}, facultatif` : label}
+          accessibilityLabel={optional ? t.pro.request.optionalLabel(label) : label}
           {...input}
         />
       </KeepsOwnSwipes>

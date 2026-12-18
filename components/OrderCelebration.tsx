@@ -6,16 +6,16 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
+  withDelay,  withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Glow } from './Glow';
 import type { Photo } from '../lib/data';
-import { RATIO } from '../lib/ratios';
+import { ratioOf } from '../lib/ratios';
 import { C, F } from '../lib/theme';
+import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 /** Un produit de la commande. `image` vaut null quand sa photo n'est plus disponible. */
 export type CelebrationItem = { id: string; name: string; image: Photo | null; tint: string };
@@ -138,7 +138,7 @@ function Mini({
     // Les miniatures partent du symbole l'une après l'autre et se posent avec un léger rebond.
     enter.value = withDelay(
       300 + index * 75,
-      withSpring(1, { damping: 12, stiffness: 110, mass: 0.9 }),
+      spring(1, { damping: 12, stiffness: 110, mass: 0.9 }),
     );
   }, [enter, index, reduced]);
 
@@ -179,7 +179,7 @@ function Mini({
   const { item } = entry;
   const missing = !item.image || failed;
   // Même « poids » à l'œil pour toutes les silhouettes : un citron large, un ananas haut.
-  const ratio = missing ? 0.8 : (RATIO[item.id] ?? 1);
+  const ratio = missing ? 0.8 : ratioOf(item);
   const w = Math.min(s * 1.35, s * Math.sqrt(ratio));
   const h = Math.min(s * 1.35, w / ratio);
 
@@ -237,14 +237,15 @@ export function OrderCelebration({
   const haloH = height + 48;
 
   const pop = useSharedValue(reduced ? 1 : 0);
+  const { t } = useT();
   const check = useSharedValue(reduced ? 1 : 0);
   const sparks = useSharedValue(0);
   const clock = useSharedValue(reduced ? 1 : 0);
 
   useEffect(() => {
     if (reduced) return;
-    pop.value = withSpring(1, { damping: 11, stiffness: 150 });
-    check.value = withDelay(140, withSpring(1, { damping: 9, stiffness: 200 }));
+    pop.value = spring(1, { damping: 11, stiffness: 150 });
+    check.value = withDelay(140, spring(1, { damping: 9, stiffness: 200 }));
     sparks.value = withDelay(
       220,
       withTiming(1, { duration: 1000, easing: Easing.out(Easing.cubic) }),
@@ -266,14 +267,7 @@ export function OrderCelebration({
   }));
 
   const names = [...new Set(items.map((i) => i.name).filter(Boolean))];
-  const label =
-    names.length === 0
-      ? 'Commande enregistrée'
-      : `Commande enregistrée. ${names.length > 1 ? 'Produits' : 'Produit'} : ${
-          names.length > 3
-            ? `${names.slice(0, 3).join(', ')} et ${names.length - 3} autre${names.length > 4 ? 's' : ''}`
-            : names.join(', ')
-        }`;
+  const label = t.checkout.celebration(names.slice(0, 3), Math.max(0, names.length - 3));
 
   return (
     <View
