@@ -11,10 +11,18 @@ import { normalize } from '../../lib/format';
 import { tick } from '../../lib/haptics';
 import { C, F, MAX_WIDTH, R, V } from '../../lib/theme';
 import { useFrame } from '../../lib/useFrame';
+import { tNow, useT } from '../../lib/i18n';
 import { TOPICS, type TeamVideo, type Topic, mediaSource } from '../../lib/videos';
 
 export type TopicFilter = Topic | 'tout';
-export const FILTERS: { id: TopicFilter; label: string }[] = [{ id: 'tout', label: 'Tout' }, ...TOPICS];
+/** « Tout », puis les catégories ; les noms suivent la langue affichée. */
+const ALL = {
+  id: 'tout' as const,
+  get label() {
+    return tNow().videos.all;
+  },
+};
+export const FILTERS: { id: TopicFilter; label: string }[] = [ALL, ...TOPICS];
 const GAP = 10;
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
@@ -38,6 +46,7 @@ export function VideoSearch({
   onPick: (id: string) => void;
 }) {
   const { top, bottom, width } = useFrame();
+  const { t } = useT();
   const [query, setQuery] = useState('');
   useSheetSound(visible);
   const found = useMemo(() => {
@@ -61,25 +70,25 @@ export function VideoSearch({
                 focusRing={false}
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Mangue, recette, séchage…"
+                placeholder={t.videos.searchPlaceholder}
                 placeholderTextColor={C.textFaint}
                 style={styles.input}
                 returnKeyType="search"
                 autoCorrect={false}
                 autoCapitalize="none"
-                accessibilityLabel="Rechercher une vidéo"
+                accessibilityLabel={t.videos.searchLabel}
               />
               {!!query && (
-                <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Effacer la recherche">
+                <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel={t.videos.clearSearch}>
                   <Ionicons name="close-circle" size={21} color={C.textDim} />
                 </Pressable>
               )}
             </View>
-            <Pressable onPress={onClose} scaleTo={0.94} accessibilityRole="button" accessibilityLabel="Fermer la recherche" style={styles.close}>
+            <Pressable onPress={onClose} scaleTo={0.94} accessibilityRole="button" accessibilityLabel={t.videos.closeSearch} style={styles.close}>
               <Ionicons name="close" size={25} color={C.text} />
             </Pressable>
           </View>
-          <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel="Catégorie">
+          <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel={t.videos.category}>
             {FILTERS.map((f) => {
               const on = f.id === topic;
               return (
@@ -106,12 +115,12 @@ export function VideoSearch({
             {found.length === 0 && (
               <View style={styles.none}>
                 <Ionicons name="film-outline" size={34} color={V.sun} />
-                <Text style={styles.noneTitle}>Aucune vidéo ici pour l’instant</Text>
-                <Text style={styles.noneText}>{query ? 'Essayez un autre mot.' : 'Les prochaines arrivent bientôt.'}</Text>
+                <Text style={styles.noneTitle}>{t.videos.noneHere}</Text>
+                <Text style={styles.noneText}>{query ? t.videos.tryOther : t.videos.nextSoon}</Text>
               </View>
             )}
             {found.map((v) => (
-              <Pressable key={v.id} onPress={() => onPick(v.id)} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Lire la vidéo : ${v.title}`} style={{ width: cardW }}>
+              <Pressable key={v.id} onPress={() => onPick(v.id)} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={t.videos.play(v.title)} style={{ width: cardW }}>
                 <View style={[styles.poster, { height: Math.round(cardW * 1.45) }]}>
                   <Image source={mediaSource(v.poster)} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} accessible={false} />
                   <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={styles.shade} />

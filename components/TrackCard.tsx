@@ -10,6 +10,7 @@ import { TEST_TOOLS } from '../lib/config';
 import { TrackView, useStore } from '../lib/store';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -52,6 +53,8 @@ export function TrackCard({
   // Écran étroit : quatre libellés ne tiennent plus sous les barres, on résume en une ligne.
   const narrow = useFrame().width < 360;
   const { baseById } = useStore();
+  const { t } = useT();
+  const k = t.orders.card;
   // Une photo par produit, même s'il figure sur plusieurs lignes (avion et bateau).
   const productIds = [...new Set(lineIds.map((id) => id.split(':')[0]))];
   const shown = productIds.slice(0, 5);
@@ -87,7 +90,7 @@ export function TrackCard({
       </View>
 
       {!view.cancelled && (
-        <View accessible accessibilityLabel={`Suivi : ${view.label}`}>
+        <View accessible accessibilityLabel={k.tracking(view.label)}>
           <View style={styles.steps}>
             {view.steps.map((label, i) => {
               const reached = i < view.done;
@@ -115,9 +118,7 @@ export function TrackCard({
           </View>
           {narrow && (
             <Text style={styles.stepCaption}>
-              {view.done === 0
-                ? `Prochaine étape : ${view.steps[0].toLowerCase()}`
-                : `Étape ${view.done} sur ${view.steps.length} · ${view.steps[view.done - 1]}`}
+              {view.done === 0 ? k.nextStep(view.steps[0]) : k.stepOf(view.done, view.steps.length, view.steps[view.done - 1])}
             </Text>
           )}
         </View>
@@ -160,7 +161,7 @@ export function TrackCard({
               scaleTo={0.9}
               onPress={() => onOpenProduct(id)}
               accessibilityRole="button"
-              accessibilityLabel={`Voir la fiche ${p.name}`}
+              accessibilityLabel={t.cart.seeProduct(p.name)}
               style={({ pressed }) => [styles.thumb, pressed && { opacity: 0.6 }]}
             >
               <Image
@@ -208,14 +209,14 @@ export function TrackCard({
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
               >
-                <Text style={[styles.link, { color: C.danger }]}>Confirmer l’annulation</Text>
+                <Text style={[styles.link, { color: C.danger }]}>{k.confirmCancel}</Text>
               </Pressable>
               <Pressable
                 onPress={() => setConfirming(false)}
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
               >
-                <Text style={styles.link}>Garder la demande</Text>
+                <Text style={styles.link}>{k.keep}</Text>
               </Pressable>
             </>
           ) : (
@@ -224,7 +225,7 @@ export function TrackCard({
               accessibilityRole="button"
               style={({ pressed }) => [styles.linkHit, pressed && { opacity: 0.6 }]}
             >
-              <Text style={styles.link}>Annuler la demande</Text>
+              <Text style={styles.link}>{k.cancel}</Text>
             </Pressable>
           )}
         </View>
@@ -234,11 +235,11 @@ export function TrackCard({
         <Pressable
           onPress={onTest}
           accessibilityRole="button"
-          accessibilityLabel="Mode test : simuler l’étape suivante"
+          accessibilityLabel={t.orders.testNext}
           style={({ pressed }) => [styles.test, pressed && { opacity: 0.6 }]}
         >
           <Ionicons name="flask-outline" size={15} color={C.textDim} />
-          <Text style={styles.testText}>Mode test · simuler l’étape suivante</Text>
+          <Text style={styles.testText}>{k.testNext}</Text>
         </Pressable>
       )}
     </View>

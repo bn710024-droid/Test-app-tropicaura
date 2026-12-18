@@ -18,29 +18,32 @@ import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 import { useCartTarget, useLandedValue, useOnCartLand } from '../lib/cartDrop';
 import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
+/** `label` : clé du nom de l'onglet dans le dictionnaire, remplacée par le nom traduit à l'affichage. */
 type Tab = { id: TabId; label: string; icon: IconName; iconOff: IconName; width: number };
+type TabLabel = keyof ReturnType<typeof useT>['t']['home']['tabs'];
 
-const HOME: Tab = { id: 'home', label: 'Marché', icon: 'home', iconOff: 'home-outline', width: 56 };
+const HOME: Tab = { id: 'home', label: 'market', icon: 'home', iconOff: 'home-outline', width: 56 };
 const VIDEOS: Tab = {
   id: 'videos',
-  label: 'Vidéos',
+  label: 'videos',
   icon: 'play-circle',
   iconOff: 'play-circle-outline',
   width: 48,
 };
 const ORDERS: Tab = {
   id: 'orders',
-  label: 'Commandes',
+  label: 'orders',
   icon: 'receipt',
   iconOff: 'receipt-outline',
   width: 84,
 };
 const PROFILE: Tab = {
   id: 'profile',
-  label: 'Profil',
+  label: 'profile',
   icon: 'person',
   iconOff: 'person-outline',
   width: 42,
@@ -50,7 +53,7 @@ const PROFILE: Tab = {
 const RETAIL_TABS: Tab[] = [
   HOME,
   VIDEOS,
-  { id: 'cart', label: 'Panier', icon: 'bag-handle', iconOff: 'bag-handle-outline', width: 50 },
+  { id: 'cart', label: 'cart', icon: 'bag-handle', iconOff: 'bag-handle-outline', width: 50 },
   ORDERS,
   PROFILE,
 ];
@@ -61,12 +64,12 @@ const PRO_TABS: Tab[] = [
   VIDEOS,
   {
     id: 'requests',
-    label: 'Demandes',
+    label: 'requests',
     icon: 'document-text',
     iconOff: 'document-text-outline',
     width: 74,
   },
-  { ...ORDERS, label: 'Suivi', width: 46 },
+  { ...ORDERS, label: 'tracking', width: 46 },
   PROFILE,
 ];
 
@@ -127,7 +130,7 @@ function TabItem({
   active,
   pro,
   badge,
-  badgeNoun,
+  badgeLabel,
   metrics: m,
   onPress,
 }: {
@@ -141,7 +144,7 @@ function TabItem({
   /** Espace Pros : pastille dorée. */
   pro: boolean;
   badge: number;
-  badgeNoun: [string, string];
+  badgeLabel: (n: number) => string;
   metrics: Metrics;
   onPress: () => void;
 }) {
@@ -226,7 +229,7 @@ function TabItem({
       accessibilityState={{ selected: active }}
       aria-selected={active}
       accessibilityLabel={
-        badge ? `${tab.label}, ${badge} ${badgeNoun[badge > 1 ? 1 : 0]}` : tab.label
+        badge ? `${tab.label}, ${badgeLabel(badge)}` : tab.label
       }
     >
       <Animated.View
@@ -297,7 +300,8 @@ export function TabBar({
   const { bottom, width } = useFrame();
   // Le compteur du panier change quand le produit tombe dans l'onglet, pas avant.
   const shownCart = useLandedValue(cartCount);
-  const tabs = pro ? PRO_TABS : RETAIL_TABS;
+  const { t } = useT();
+  const tabs = (pro ? PRO_TABS : RETAIL_TABS).map((x) => ({ ...x, label: t.home.tabs[x.label as TabLabel] }));
   const metrics = metricsFor(width, tabs);
   return (
     <View style={styles.host}>
@@ -314,30 +318,26 @@ export function TabBar({
         ]}
         accessibilityRole="tablist"
       >
-        {tabs.map((t, i) => (
+        {tabs.map((tb, i) => (
           <TabItem
-            key={t.id}
-            tab={t}
+            key={tb.id}
+            tab={tb}
             index={i}
             count={tabs.length}
             progress={progress}
             jump={jump}
-            active={tab === t.id}
+            active={tab === tb.id}
             pro={pro}
             metrics={metrics}
             badge={
-              t.id === 'videos'
+              tb.id === 'videos'
                 ? newVideos
-                : t.id === 'cart' || t.id === 'requests'
+                : tb.id === 'cart' || tb.id === 'requests'
                   ? shownCart
                   : 0
             }
-            badgeNoun={
-              t.id === 'videos'
-                ? ['nouvelle vidéo', 'nouvelles vidéos']
-                : ['article', 'articles']
-            }
-            onPress={() => onChange(t.id)}
+            badgeLabel={tb.id === 'videos' ? t.home.badge.newVideos : t.home.badge.items}
+            onPress={() => onChange(tb.id)}
           />
         ))}
       </View>

@@ -1,4 +1,5 @@
 import { CONTROL_TOWER, VIDEOS_ENDPOINT } from './config';
+import { tNow } from './i18n';
 
 /**
  * Vidéos publiées par l'équipe, visibles dans l'onglet Vidéos.
@@ -18,11 +19,24 @@ export const mediaSource = (media: Media) =>
 export type PublicComment = { id: string; name: string; text: string };
 
 export type Topic = 'recolte' | 'recette' | 'coulisses';
-export const TOPICS: { id: Topic; label: string }[] = [
-  { id: 'recolte', label: 'Récoltes' },
-  { id: 'recette', label: 'Recettes' },
-  { id: 'coulisses', label: 'Coulisses' },
-];
+/** Le nom de chaque catégorie est relu à chaque affichage : il suit la langue choisie. */
+const topic = (id: Topic) => ({
+  id,
+  get label() {
+    return tNow().videos.topics[id];
+  },
+});
+export const TOPICS: { id: Topic; label: string }[] = [topic('recolte'), topic('recette'), topic('coulisses')];
+
+/** Exemple embarqué : titre et description sont relus à chaque affichage (ils suivent la langue). */
+type DemoId = keyof ReturnType<typeof tNow>['videos']['demo'];
+function demo(v: Omit<TeamVideo, 'title' | 'description'> & { id: DemoId }): TeamVideo {
+  const id = v.id;
+  return Object.defineProperties({ ...v } as TeamVideo, {
+    title: { enumerable: true, get: () => tNow().videos.demo[id].title },
+    description: { enumerable: true, get: () => tNow().videos.demo[id].description },
+  });
+}
 
 export type TeamVideo = {
   id: string;
@@ -45,10 +59,8 @@ export type TeamVideo = {
 
 /** Exemples embarqués : ils tiennent lieu de publications tant que l'outil de l'équipe n'existe pas. */
 export const DEMO_VIDEOS: TeamVideo[] = [
-  {
+  demo({
     id: 'mangue-campagne',
-    title: 'Mangue du Sénégal : la campagne arrive',
-    description: 'Kent et Keitt, récoltées de mai à octobre. Rendez-vous dès mai.',
     publishedAt: '2026-11-18',
     durationSec: 8,
     source: require('../assets/videos/mangue-campagne.mp4'),
@@ -57,11 +69,9 @@ export const DEMO_VIDEOS: TeamVideo[] = [
     productIds: ['mangue', 'mangue-sechee'],
     audience: 'tous',
     demo: true,
-  },
-  {
+  }),
+  demo({
     id: 'commander',
-    title: 'Commander en trois temps',
-    description: 'Choisir ses produits, décider du transport, suivre sa commande.',
     publishedAt: '2026-11-12',
     durationSec: 8,
     source: require('../assets/videos/commander.mp4'),
@@ -69,22 +79,18 @@ export const DEMO_VIDEOS: TeamVideo[] = [
     topic: 'coulisses',
     audience: 'particulier',
     demo: true,
-  },
-  {
+  }),
+  demo({
     id: 'pro-exw-fob',
-    title: 'EXW ou FOB : à vous de choisir',
-    description: 'Les deux prix de l’espace professionnel, dès 500 kg par produit.',
     publishedAt: '2026-11-12',
     durationSec: 8,
     source: require('../assets/videos/pro-exw-fob.mp4'),
     poster: require('../assets/videos/pro-exw-fob.webp'),
     audience: 'pro',
     demo: true,
-  },
-  {
+  }),
+  demo({
     id: 'melon-campagne',
-    title: 'Melon du Sénégal : pleine récolte dès février',
-    description: 'La campagne du melon s’étend de février à mai.',
     publishedAt: '2026-10-30',
     durationSec: 8,
     source: require('../assets/videos/melon-campagne.mp4'),
@@ -93,7 +99,7 @@ export const DEMO_VIDEOS: TeamVideo[] = [
     productIds: ['melon'],
     audience: 'tous',
     demo: true,
-  },
+  }),
 ];
 
 /** Vidéos visibles pour un type de compte, de la plus récente à la plus ancienne. */
@@ -126,7 +132,7 @@ type Published = {
 export const readComments = (raw: unknown): PublicComment[] =>
   (Array.isArray(raw) ? raw : []).flatMap((c: Record<string, unknown> | null) =>
     typeof c?.id === 'string' && typeof c.text === 'string' && c.text
-      ? [{ id: c.id, name: typeof c.name === 'string' && c.name ? c.name : 'Client', text: c.text }]
+      ? [{ id: c.id, name: typeof c.name === 'string' && c.name ? c.name : tNow().videos.client, text: c.text }]
       : [],
   );
 
@@ -146,7 +152,7 @@ export async function fetchTeamVideos(space: 'b2c' | 'b2b' = 'b2c'): Promise<Tea
       .filter((v) => typeof v.id === 'string' && typeof v.videoUrl === 'string')
       .map((v) => ({
         id: v.id as string,
-        title: typeof v.title === 'string' ? v.title : 'Vidéo',
+        title: typeof v.title === 'string' ? v.title : tNow().videos.untitled,
         description: typeof v.description === 'string' ? v.description : '',
         publishedAt: typeof v.publishedAt === 'string' ? v.publishedAt.slice(0, 10) : '',
         durationSec: typeof v.durationSec === 'number' ? v.durationSec : 0,

@@ -8,6 +8,7 @@ import type { Product, ProductFormat } from '../lib/data';
 import { contentsText, money, priceText } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { tick } from '../lib/haptics';
+import { useT } from '../lib/i18n';
 
 type Props = {
   product: Product;
@@ -26,6 +27,7 @@ type Props = {
 export function FormatPicker({ product, selected, onSelect }: Props) {
   // Position du doigt ou de la souris à l'appui : un relâché ailleurs est un glisser, pas un choix.
   const downX = useRef(0);
+  const { t } = useT();
   const formats = product.formats ?? [];
   if (formats.length === 0) return null;
   const scroll = formats.length >= 2;
@@ -35,7 +37,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
       <View style={styles.head}>
         <Ionicons name="cube-outline" size={17} color={C.leaf} />
         <Text style={styles.title} accessibilityRole="header">
-          Choisissez votre format
+          {t.product.formats.title}
         </Text>
         <View style={styles.rule} />
       </View>
@@ -47,7 +49,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
         style={scroll && styles.bleed}
         contentContainerStyle={[styles.row, scroll ? styles.bleedRow : styles.rowFill]}
         accessibilityRole="radiogroup"
-        accessibilityLabel={`Formats disponibles pour ${product.name}`}
+        accessibilityLabel={t.product.formats.available(product.name)}
       >
         {/* Produit frais : le produit initial reste accessible (kilo ou pièce). Produit emballé :
             il n'y a que ses emballages. */}
@@ -65,7 +67,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
           accessibilityRole="radio"
           accessibilityState={{ selected: !selected }}
           aria-checked={!selected}
-          accessibilityLabel={`Produit initial, ${product.unitLabel}, ${priceText(product)}`}
+          accessibilityLabel={`${t.product.formats.initial}, ${product.unitLabel}, ${priceText(product)}`}
           style={[styles.card, scroll && styles.cardScroll, !selected && styles.cardOn]}
         >
           <View style={styles.art}>
@@ -82,14 +84,14 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
           </View>
           <View style={styles.texts}>
             <Text style={styles.label} numberOfLines={1}>
-              Produit initial
+              {t.product.formats.initial}
             </Text>
             <Text style={styles.detail} numberOfLines={1}>
               {product.unitLabel}
             </Text>
             <Text style={styles.price} numberOfLines={1}>
               {priceText(product)}
-              {product.unit === 'kg' ? <Text style={styles.per}> / kg</Text> : null}
+              {product.unit === 'kg' ? <Text style={styles.per}>{t.product.formats.perKg}</Text> : null}
             </Text>
           </View>
         </PressableScale>
@@ -115,9 +117,13 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               aria-checked={on}
-              accessibilityLabel={`${f.label}${f.detail ? ` ${f.detail}` : ''}${
-                f.grams ? `, contient ${contentsText(f.grams)}` : ''
-              }${f.price === null ? ', prix à compléter' : `, ${money(f.price, f.currency)} par ${f.noun[0]}`}`}
+              accessibilityLabel={[
+                `${f.label}${f.detail ? ` ${f.detail}` : ''}`,
+                f.grams ? t.product.contains(contentsText(f.grams)) : '',
+                f.price === null ? t.product.formats.priceToComplete : t.product.formats.pricePer(money(f.price, f.currency), f.noun[0]),
+              ]
+                .filter(Boolean)
+                .join(', ')}
               style={[styles.card, scroll && styles.cardScroll, on && styles.cardOn]}
             >
               <View style={styles.art}>
@@ -149,7 +155,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
                 )}
                 {f.price === null ? (
                   <Text style={styles.missing} numberOfLines={1}>
-                    Prix à compléter
+                    {t.common.priceToComplete}
                   </Text>
                 ) : (
                   <Text style={styles.price} numberOfLines={1}>
@@ -170,7 +176,7 @@ export function FormatPicker({ product, selected, onSelect }: Props) {
         <View style={styles.demo}>
           <Ionicons name="information-circle-outline" size={14} color={C.textFaint} />
           <Text style={styles.demoText}>
-            Formats et prix de démonstration : à remplacer par les données du catalogue réel.
+            {t.product.formats.demoNote}
           </Text>
         </View>
       )}

@@ -16,6 +16,7 @@ import { play } from '../../lib/sounds';
 import { spring } from '../../lib/spring';
 import { C, F, R, V } from '../../lib/theme';
 import { TeamVideo, mediaSource } from '../../lib/videos';
+import { useT } from '../../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const LEAF = require('../../assets/decor/leaf.webp');
@@ -74,6 +75,7 @@ type Props = {
 
 /** Une vidéo plein écran : le nom, le titre et le produit en bas à gauche, quatre gestes à droite. */
 export const ReelItem = memo(function ReelItem({ video, products, width, height, bottomSpace, playing, small, muted, liked, commentCount, onMute, onWatched, onLike, onComments, onProducts }: Props) {
+  const { t } = useT();
   const [paused, setPaused] = useState(false);
   const [status, setStatus] = useState<PlayerStatus>('loading');
   const [firstFrame, setFirstFrame] = useState(false);
@@ -159,7 +161,7 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
           <ReelPlayer key={attempt} video={video} muted={muted} paused={paused} onStatus={setStatus} onFirstFrame={() => setFirstFrame(true)} onTime={onTime} onBlocked={onBlocked} />
         )}
         {/* Toute la vidéo est le bouton lecture / pause. */}
-        <Pressable feedback="none" onPress={tap} accessibilityRole="button" accessibilityLabel={`${paused ? 'Lire' : 'Mettre en pause'} la vidéo : ${video.title}`} style={StyleSheet.absoluteFill} />
+        <Pressable feedback="none" onPress={tap} accessibilityRole="button" accessibilityLabel={paused ? t.videos.play(video.title) : t.videos.pause(video.title)} style={StyleSheet.absoluteFill} />
         <View style={[styles.center, styles.untouchable]}>
           {playing && status === 'loading' && !firstFrame && <ActivityIndicator size="large" color={V.sun} />}
           {paused && status !== 'error' && <Ionicons name="play" size={76} color="rgba(255,255,255,0.82)" />}
@@ -172,8 +174,8 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
         {status === 'error' && (
           <View style={styles.center}>
             <View style={styles.errorBox} accessibilityRole="alert">
-              <Text style={styles.errorTitle}>Lecture impossible</Text>
-              <Text style={styles.errorText}>La vidéo ne s’est pas chargée. Vérifiez votre connexion, puis réessayez.</Text>
+              <Text style={styles.errorTitle}>{t.videos.cannotPlay}</Text>
+              <Text style={styles.errorText}>{t.videos.loadFailed}</Text>
               <Pressable
                 onPress={() => {
                   setStatus('loading');
@@ -183,7 +185,7 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
                 accessibilityRole="button"
                 style={styles.retry}
               >
-                <Text style={styles.retryText}>Réessayer</Text>
+                <Text style={styles.retryText}>{t.videos.retry}</Text>
               </Pressable>
             </View>
           </View>
@@ -194,11 +196,11 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
       <View style={[styles.overlay, small ? styles.untouchable : styles.through, small && styles.gone]}>
         <LinearGradient colors={['rgba(12,8,4,0)', 'rgba(12,8,4,0.62)', 'rgba(12,8,4,0.9)']} locations={[0, 0.55, 1]} style={[styles.scrim, { height: bottomSpace + 260 }]} />
         <View style={[styles.actions, { bottom: bottomSpace + (products.length ? 96 : 24) }]}>
-          <Action icon={liked ? 'heart' : 'heart-outline'} a11y={liked ? 'Retirer mon J’aime' : 'J’aime cette vidéo'} tint={liked ? C.heart : C.text} selected={liked} bump={likeBump} onPress={() => like()} />
-          <Action icon="chatbubble-outline" label={commentCount > 0 ? String(commentCount) : undefined} a11y={commentCount > 0 ? `Commentaires, ${commentCount}` : 'Commentaires, écrire le premier'} onPress={() => onComments(video.id)} />
+          <Action icon={liked ? 'heart' : 'heart-outline'} a11y={liked ? t.videos.unlike : t.videos.likeVideo} tint={liked ? C.heart : C.text} selected={liked} bump={likeBump} onPress={() => like()} />
+          <Action icon="chatbubble-outline" label={commentCount > 0 ? String(commentCount) : undefined} a11y={commentCount > 0 ? t.videos.commentsCount(commentCount) : t.videos.commentFirst} onPress={() => onComments(video.id)} />
           <Action
             icon="arrow-redo-outline"
-            a11y="Partager cette vidéo (WhatsApp, autres applications)"
+            a11y={t.videos.share}
             onPress={() => {
               tick('send');
               shareVideo(video);
@@ -206,7 +208,7 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
           />
           <Action
             icon={muted ? 'volume-mute-outline' : 'volume-high-outline'}
-            a11y={muted ? 'Activer le son' : 'Couper le son'}
+            a11y={muted ? t.videos.unmute : t.videos.mute}
             onPress={() => {
               tick();
               onMute(!muted);
@@ -230,7 +232,7 @@ export const ReelItem = memo(function ReelItem({ video, products, width, height,
                 <Text style={[styles.description, cut && !long && { flexShrink: 1 }]} numberOfLines={long ? 5 : 1}>
                   {video.description}
                 </Text>
-                {cut && !long && <Text style={styles.more}>plus</Text>}
+                {cut && !long && <Text style={styles.more}>{t.videos.more}</Text>}
               </Pressable>
             )}
           </View>

@@ -9,31 +9,34 @@ import { NotificationsCard } from '../components/NotificationsCard';
 import { PAGE_SCROLL } from '../components/PageSwipe';
 import { TabHeader } from '../components/TabHeader';
 import { Pressable } from '../components/Tap';
-import { byDay, timeLabel } from '../lib/inbox';
+import { byDay, timeLabel } from '../lib/sharedWords';
 import type { Nav } from '../lib/navigation';
 import { useStore, type TabId } from '../lib/store';
 import { C, F, PAD, R, V } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { useInbox, type InboxMessage } from '../lib/useInbox';
 import { want } from '../lib/wanted';
+import { useT } from '../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 /** Pastille posée sur l'image : on sait d'un coup d'œil de quoi parle le message. */
-const KIND: Record<InboxMessage['kind'], { icon: IconName; bg: string; ink: string; label: string }> = {
-  commande: { icon: 'receipt', bg: C.leaf, ink: C.onLeaf, label: 'Commande' },
-  offre: { icon: 'pricetag', bg: C.star, ink: C.onLeaf, label: 'Offre' },
-  video: { icon: 'play', bg: V.sun, ink: V.onSun, label: 'Vidéo' },
-  photo: { icon: 'image', bg: V.sun, ink: V.onSun, label: 'Photo' },
+const KIND: Record<InboxMessage['kind'], { icon: IconName; bg: string; ink: string }> = {
+  commande: { icon: 'receipt', bg: C.leaf, ink: C.onLeaf },
+  offre: { icon: 'pricetag', bg: C.star, ink: C.onLeaf },
+  video: { icon: 'play', bg: V.sun, ink: V.onSun },
+  photo: { icon: 'image', bg: V.sun, ink: V.onSun },
 };
 
 function Row({ message: m, time, fresh, onPress }: { message: InboxMessage; time: string; fresh: boolean; onPress: () => void }) {
   const kind = KIND[m.kind];
+  const { t } = useT();
+  const n = t.profile.notifications;
   return (
     <Pressable
       onPress={onPress}
       scaleTo={0.98}
       accessibilityRole="button"
-      accessibilityLabel={[fresh ? 'Non lu' : '', kind.label, m.title, m.body, time].filter(Boolean).join('. ')}
+      accessibilityLabel={[fresh ? n.unread : '', n.kinds[m.kind], m.title, m.body, time].filter(Boolean).join('. ')}
       style={[styles.row, fresh && styles.rowFresh]}
     >
       <View>
@@ -64,6 +67,8 @@ function Row({ message: m, time, fresh, onPress }: { message: InboxMessage; time
 export function NotificationsScreen() {
   const nav = useNavigation<Nav>();
   const { setTab, isPro } = useStore();
+  const { t } = useT();
+  const n = t.profile.notifications;
   const { top, bottom } = useFrame();
   const { messages, box, unread, readAll } = useInbox();
   // Ouvrir la page les marque comme lus ; leur point rouge reste le temps de la visite.
@@ -93,9 +98,9 @@ export function NotificationsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView style={PAGE_SCROLL} contentContainerStyle={{ paddingBottom: bottom + 40 }} showsVerticalScrollIndicator={false}>
-        <TabHeader poster title="Notifications" scene="notifications" />
+        <TabHeader poster title={n.title} scene="notifications" />
         {days.length === 0 ? (
-          <EmptyState bare title="Rien de nouveau" body="Les étapes de vos commandes, les offres et les nouvelles vidéos arriveront ici." cta={isPro ? 'Parcourir le catalogue' : 'Parcourir l’étal'} onPress={() => leave('home')} />
+          <EmptyState bare title={n.emptyTitle} body={n.emptyBody} cta={isPro ? n.browseCatalog : n.browseStall} onPress={() => leave('home')} />
         ) : (
           days.map((d, i) => (
             <View key={d.key} style={[styles.day, i === 0 && !isPro && { marginTop: -56 }]}>
@@ -111,7 +116,7 @@ export function NotificationsScreen() {
         <NotificationsCard style={styles.settings} />
       </ScrollView>
       <View style={[styles.close, { top: top + 12 }]}>
-        <RoundButton icon="close" label="Fermer les notifications" onPress={() => nav.goBack()} style={styles.closeGlass} />
+        <RoundButton icon="close" label={n.close} onPress={() => nav.goBack()} style={styles.closeGlass} />
       </View>
     </View>
   );

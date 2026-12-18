@@ -3,6 +3,7 @@ import { refreshPush } from '../lib/push';
 import { play } from '../lib/sounds';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/toast';
+import { useT } from '../lib/i18n';
 
 /**
  * Ce que l'application dit d'elle-même, sans qu'un écran s'en occupe :
@@ -13,6 +14,7 @@ import { useToast } from '../lib/toast';
 export function LiveSignals() {
   const { account, cart, orders, requests, isPro, promoProgress, setTab } = useStore();
   const toast = useToast();
+  const { t } = useT();
   const who = account?.id ?? '';
 
   // Panier : comparé à l'état d'avant. Un autre compte, ou un panier vidé d'un coup (commande), ne sonne pas.
@@ -42,8 +44,8 @@ export function LiveSignals() {
     const last = moved[0]?.notices?.at(-1);
     if (!last) return;
     play('notice', false);
-    toast(last.title, { icon: 'notifications', action: { label: 'Suivre', onPress: () => setTab('orders') } });
-  }, [who, orders, requests, isPro, toast, setTab]);
+    toast(last.title, { icon: 'notifications', action: { label: t.home.follow, onPress: () => setTab('orders') } });
+  }, [who, orders, requests, isPro, toast, setTab, t]);
 
   // Notifications du téléphone : la tour garde la bonne adresse de cet appareil.
   const type = account?.type ?? '';

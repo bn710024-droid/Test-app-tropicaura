@@ -5,6 +5,7 @@ import { Pressable } from './Tap';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, F, R } from '../lib/theme';
 import { tick } from '../lib/haptics';
+import { useT } from '../lib/i18n';
 
 type Props = {
   label: string;
@@ -31,6 +32,7 @@ export function Stepper({
   style,
 }: Props) {
   const btn = compact ? 34 : 40;
+  const { t } = useT();
   return (
     <View style={[styles.root, compact && styles.rootCompact, style]}>
       <Pressable
@@ -42,7 +44,7 @@ export function Stepper({
         disabled={!canMinus}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel={minusRemoves ? 'Retirer du panier' : 'Diminuer la quantité'}
+        accessibilityLabel={minusRemoves ? t.cart.stepper.remove : t.cart.stepper.decrease}
         style={({ pressed }) => [
           styles.btn,
           { width: btn, height: btn, borderRadius: btn / 2 },
@@ -78,7 +80,7 @@ export function Stepper({
         disabled={!canPlus}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel="Augmenter la quantité"
+        accessibilityLabel={t.cart.stepper.increase}
         style={({ pressed }) => [
           styles.btn,
           styles.btnPlus,

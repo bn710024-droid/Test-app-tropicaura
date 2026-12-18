@@ -8,6 +8,7 @@ import { tick } from '../lib/haptics';
 import { campaignSlide, promoSlide, slideTime, type HeroSlide } from '../lib/heroSlides';
 import type { Promo } from '../lib/promotions';
 import { C, CLIP, F, PAD, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
 import { PressableScale } from './PressableScale';
 import { Pressable } from './Tap';
 
@@ -47,6 +48,7 @@ function Photo({ slide, index, height }: { slide: HeroSlide; index: number; heig
 }
 
 function Poster({ slide, index, width, height, now, scrollX, onPress }: { slide: HeroSlide; index: number; width: number; height: number; now: number; scrollX: SharedValue<number>; onPress?: () => void }) {
+  const { t } = useT();
   const bare = !slide.title && !slide.cta;
   const time = slideTime(slide, now);
   const near = [(index - 0.6) * width, index * width, (index + 0.6) * width];
@@ -57,7 +59,7 @@ function Poster({ slide, index, width, height, now, scrollX, onPress }: { slide:
       onPress={onPress}
       accessible={bare}
       accessibilityRole={onPress ? 'button' : 'image'}
-      accessibilityLabel={bare ? slide.body || 'Annonce' : undefined}
+      accessibilityLabel={bare ? slide.body || t.home.hero.announcement : undefined}
       style={{ width, height, overflow: 'hidden' }}
     >
       {/* Photo et voiles se fondent ensemble dans la page : aucune ligne sous l'affiche. */}
@@ -99,11 +101,12 @@ function Poster({ slide, index, width, height, now, scrollX, onPress }: { slide:
 }
 
 function Segment({ index, total, width, scrollX, onPress }: { index: number; total: number; width: number; scrollX: SharedValue<number>; onPress: () => void }) {
+  const { t } = useT();
   const near = [(index - 1) * width, index * width, (index + 1) * width];
   // Largeur fixe, remplissage en transparence : rien ne pousse les voisins.
   const on = useAnimatedStyle(() => ({ opacity: interpolate(scrollX.value, near, [0, 1, 0], Extrapolation.CLAMP) }));
   return (
-    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityLabel={`Afficher la campagne ${index + 1} sur ${total}`} style={styles.segmentHit}>
+    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityLabel={t.home.hero.showCampaign(index + 1, total)} style={styles.segmentHit}>
       <View style={styles.segment}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.segmentOn, on]} />
       </View>
@@ -125,9 +128,12 @@ export function HomeHero({ width, height, onOpen, campaigns, products, promos = 
   onPromo?: (id: string) => void;
   onBox: (id: string) => void;
 }) {
+  // Les boutons par défaut des affiches suivent la langue affichée.
+  const { lang } = useT();
   const slides = useMemo(
     () => [...promos.map((p) => promoSlide(p, currency)), ...campaigns.map((c, i) => campaignSlide(c, products, i)).filter((s): s is HeroSlide => !!s)],
-    [campaigns, products, promos, currency],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [campaigns, products, promos, currency, lang],
   );
   const ref = useRef<ScrollView>(null);
   const scrollX = useSharedValue(0);

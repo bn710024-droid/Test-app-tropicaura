@@ -23,6 +23,7 @@ import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick, warn } from '../lib/haptics';
 import { play } from '../lib/sounds';
+import { useT } from '../lib/i18n';
 
 const NOTE_MAX = 140;
 const MOPED_DARK = require('../assets/icons/moped-outline-fonce.png');
@@ -86,6 +87,8 @@ function Option({
 
 export function CheckoutScreen() {
   const nav = useNavigation<Nav>();
+  const { t } = useT();
+  const k = t.checkout;
   const only = useRoute<RouteProp<RootStackParamList, 'Checkout'>>().params?.only;
   const {
     account,
@@ -175,7 +178,7 @@ export function CheckoutScreen() {
   const mixed = singleCur === null || feeUnknown || (transportCost > 0 && feeCurrency !== singleCur);
   const goods = totalsByCurrency.find((t) => t.currency === singleCur)?.amount ?? 0;
   const payable = mixed ? 0 : round2(goods + transportCost);
-  const totalText = mixed ? 'À confirmer' : money(payable, singleCur ?? undefined);
+  const totalText = mixed ? k.toConfirm : money(payable, singleCur ?? undefined);
   // Sénégal : livraison à domicile par nos livreurs (moto), coordonnée par notre équipe.
   const homeSN = country === 'SN';
   // Europe : GP — seules les modalités réellement configurées sont présentées.
@@ -209,11 +212,11 @@ export function CheckoutScreen() {
     const tel = phone.trim();
     const other = otherPhone.trim();
     const next: typeof errors = {};
-    if (!tel) next.phone = 'Un numéro est nécessaire pour la confirmation et la livraison.';
-    else if (!isPhone(tel)) next.phone = 'Ce numéro semble incomplet. Ajoutez l’indicatif du pays.';
+    if (!tel) next.phone = k.errPhoneMissing;
+    else if (!isPhone(tel)) next.phone = k.errPhoneIncomplete;
     if (forOther) {
-      if (!other) next.otherPhone = 'Le numéro de votre proche est nécessaire pour la livraison.';
-      else if (!isPhone(other)) next.otherPhone = 'Ce numéro semble incomplet. Ajoutez l’indicatif du pays.';
+      if (!other) next.otherPhone = k.errOtherMissing;
+      else if (!isPhone(other)) next.otherPhone = k.errPhoneIncomplete;
     }
     setErrors(next);
     if (next.phone) setEditPhone(true);
@@ -265,9 +268,9 @@ export function CheckoutScreen() {
 
   const header = (
     <View style={[styles.header, { paddingTop: top + 4 }]}>
-      <RoundButton icon="close" label="Fermer" onPress={() => nav.goBack()} />
+      <RoundButton icon="close" label={t.common.close} onPress={() => nav.goBack()} />
       <Text style={styles.headerTitle} accessibilityRole="header">
-        Votre commande
+        {k.title}
       </Text>
       <View style={{ width: 46 }} />
     </View>
@@ -279,9 +282,9 @@ export function CheckoutScreen() {
         <Backdrop />
         {header}
         <EmptyState
-          title="Rien à commander"
-          body="Votre panier est vide. Ajoutez quelques produits avant de passer commande."
-          cta="Parcourir l’étal"
+          title={k.emptyTitle}
+          body={k.emptyBody}
+          cta={t.cart.emptyCta}
           onPress={() => {
             setTab('home');
             nav.popToTop();
@@ -292,15 +295,15 @@ export function CheckoutScreen() {
   }
 
   const position = {
-    locating: { icon: 'navigate-outline', title: 'Recherche de votre position…', detail: 'Le livreur viendra là où vous êtes.' },
+    locating: { icon: 'navigate-outline', title: k.pos.locating, detail: k.pos.comeToYou },
     ok: {
       icon: 'location',
-      title: 'Livraison à votre position',
-      detail: `Position enregistrée pour le livreur${coords?.accuracy ? ` (précision ± ${Math.round(coords.accuracy)} m)` : ''}. Pas besoin d’adresse.`,
+      title: k.pos.atPosition,
+      detail: k.pos.saved(coords?.accuracy ? Math.round(coords.accuracy) : null),
     },
-    denied: { icon: 'location-outline', title: 'Position non partagée', detail: 'Pas grave : le livreur vous appellera pour vous trouver.' },
-    unavailable: { icon: 'location-outline', title: 'Position introuvable pour le moment', detail: 'Pas grave : le livreur vous appellera pour vous trouver.' },
-    idle: { icon: 'navigate-outline', title: 'Livraison à votre position', detail: 'Le livreur viendra là où vous êtes.' },
+    denied: { icon: 'location-outline', title: k.pos.notShared, detail: k.pos.willCall },
+    unavailable: { icon: 'location-outline', title: k.pos.notFound, detail: k.pos.willCall },
+    idle: { icon: 'navigate-outline', title: k.pos.atPosition, detail: k.pos.comeToYou },
   }[locState] as { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; detail: string };
 
   return (
@@ -320,23 +323,23 @@ export function CheckoutScreen() {
           {multi && (
             <>
               <Text style={[styles.section, { marginTop: 8 }]} accessibilityRole="header">
-                Que commandez-vous maintenant ?
+                {k.whichNow}
               </Text>
               <Text style={styles.sectionHint}>
-                Votre panier a des prix en {currencies.map(curName).join(' et en ')}. Une commande se paie dans une seule devise : l’autre partie reste dans votre panier pour une seconde commande.
+                {k.multiHint(currencies.map(curName))}
               </Text>
               <View accessibilityRole="radiogroup" style={[styles.group, { marginTop: 12 }]}>
-                {totalsByCurrency.map((t) => {
-                  const n = cartLines.filter((l) => lineCur(l.id) === t.currency).length;
+                {totalsByCurrency.map((tot) => {
+                  const n = cartLines.filter((l) => lineCur(l.id) === tot.currency).length;
                   return (
                     <Option
-                      key={t.currency}
-                      title={`Les produits en ${curName(t.currency)}`}
-                      detail={`${n} produit${n > 1 ? 's' : ''}`}
-                      price={money(t.amount, t.currency)}
+                      key={tot.currency}
+                      title={k.productsIn(curName(tot.currency))}
+                      detail={k.nProducts(n)}
+                      price={money(tot.amount, tot.currency)}
                       icon="bag-handle-outline"
-                      selected={chosenCur === t.currency}
-                      onPress={() => setPayCur(t.currency)}
+                      selected={chosenCur === tot.currency}
+                      onPress={() => setPayCur(tot.currency)}
                     />
                   );
                 })}
@@ -344,27 +347,21 @@ export function CheckoutScreen() {
             </>
           )}
           <Text style={[styles.section, { marginTop: multi ? 26 : 8 }]} accessibilityRole="header">
-            Livraison
+            {k.delivery}
           </Text>
           <View accessibilityRole="radiogroup" style={styles.group}>
             <Option
-              title="Avec transport"
-              detail={
-                homeSN
-                  ? 'Livraison à domicile par nos livreurs (moto)'
-                  : destination
-                    ? `Nous expédions du Sénégal jusqu’à vous · ${destination}`
-                    : 'Nous expédions du Sénégal jusqu’à vous'
-              }
-              price={fee == null ? (country ? 'Tarif à confirmer' : 'Tarif selon le pays de destination') : `+ ${money(fee, feeCurrency)}`}
+              title={k.withTransport}
+              detail={homeSN ? k.homeSN : k.weShip(destination)}
+              price={fee == null ? (country ? k.rateToConfirm : k.rateByCountry) : `+ ${money(fee, feeCurrency)}`}
               icon={homeSN ? 'moto' : 'airplane-outline'}
               selected={transport}
               onPress={() => setTransport(true)}
             />
             <Option
-              title="Sans transport"
-              detail="Vous venez chercher la commande à notre entrepôt"
-              price="Aucun frais de transport"
+              title={k.withoutTransport}
+              detail={k.pickupDetail}
+              price={k.noTransportFee}
               icon="cube-outline"
               selected={!transport}
               onPress={() => setTransport(false)}
@@ -372,7 +369,7 @@ export function CheckoutScreen() {
           </View>
           {!transport && (
             <Text style={styles.hint}>
-              L’adresse et les horaires de l’entrepôt, au Sénégal, vous sont donnés à la validation.
+              {k.warehouseHint}
             </Text>
           )}
 
@@ -386,8 +383,8 @@ export function CheckoutScreen() {
                 <Text style={styles.optionDetail}>{position.detail}</Text>
               </View>
               {(locState === 'ok' || locState === 'denied' || locState === 'unavailable') && (
-                <Pressable onPress={sharePosition} accessibilityRole="button" accessibilityLabel={locState === 'ok' ? 'Mettre à jour ma position' : 'Réessayer de trouver ma position'} hitSlop={8}>
-                  <Text style={styles.edit}>{locState === 'ok' ? 'Mettre à jour' : 'Réessayer'}</Text>
+                <Pressable onPress={sharePosition} accessibilityRole="button" accessibilityLabel={locState === 'ok' ? k.pos.updateLabel : k.pos.retryLabel} hitSlop={8}>
+                  <Text style={styles.edit}>{locState === 'ok' ? k.pos.update : k.pos.retry}</Text>
                 </Pressable>
               )}
             </View>
@@ -396,46 +393,46 @@ export function CheckoutScreen() {
             <TextInput
               value={landmark}
               onChangeText={setLandmark}
-              placeholder="Quartier ou repère (facultatif)"
+              placeholder={k.landmarkPlaceholder}
               placeholderTextColor={C.textFaint}
               style={[styles.input, { marginTop: 10 }]}
               maxLength={120}
-              accessibilityLabel="Quartier ou repère, facultatif"
+              accessibilityLabel={k.landmarkLabel}
             />
           )}
 
           {transport && forOther && (
             <View style={{ marginTop: 14 }}>
-              <Text style={styles.fieldLabel}>Numéro de votre proche</Text>
+              <Text style={styles.fieldLabel}>{k.otherPhone}</Text>
               <TextInput
                 value={otherPhone}
                 onChangeText={(t) => {
                   setOtherPhone(t);
                   setErrors((e) => ({ ...e, otherPhone: undefined }));
                 }}
-                placeholder="Avec l’indicatif du pays"
+                placeholder={k.withCountryCode}
                 placeholderTextColor={C.textFaint}
                 style={[styles.input, !!errors.otherPhone && { borderColor: C.danger }]}
                 keyboardType="phone-pad"
                 maxLength={24}
-                accessibilityLabel="Numéro de votre proche"
+                accessibilityLabel={k.otherPhone}
               />
               {!!errors.otherPhone && <ErrorText style={styles.error}>{errors.otherPhone}</ErrorText>}
               <Text style={styles.fieldLabel}>
-                Lien de localisation<Text style={styles.optional}> · facultatif</Text>
+                {k.locLink}<Text style={styles.optional}> · {k.optionalTag}</Text>
               </Text>
               <TextInput
                 value={locLink}
                 onChangeText={setLocLink}
-                placeholder="Lien Google Maps, ou laissez vide"
+                placeholder={k.locLinkPlaceholder}
                 placeholderTextColor={C.textFaint}
                 style={styles.input}
                 autoCapitalize="none"
                 autoCorrect={false}
                 maxLength={300}
-                accessibilityLabel="Lien de localisation du proche"
+                accessibilityLabel={k.locLinkLabel}
               />
-              <Text style={styles.hint}>Sans lien, notre livreur appelle votre proche pour le trouver.</Text>
+              <Text style={styles.hint}>{k.locLinkHint}</Text>
             </View>
           )}
 
@@ -450,24 +447,23 @@ export function CheckoutScreen() {
                 accessibilityRole="button"
                 hitSlop={6}
               >
-                <Text style={styles.link}>{forOther ? 'Finalement, c’est pour moi' : 'C’est pour un proche ?'}</Text>
+                <Text style={styles.link}>{forOther ? k.forMeAfterAll : k.forOther}</Text>
               </Pressable>
-              <Pressable onPress={() => setSheet(true)} accessibilityRole="button" hitSlop={6} accessibilityLabel={address ? `Adresse : ${formatAddress(address)}. Modifier` : 'Ajouter une adresse, facultatif'}>
+              <Pressable onPress={() => setSheet(true)} accessibilityRole="button" hitSlop={6} accessibilityLabel={address ? k.addressEdit(formatAddress(address)) : k.addAddressLabel}>
                 <Text style={styles.link} numberOfLines={1}>
-                  {address ? `Adresse : ${formatAddress(address)}` : 'Ajouter une adresse'}
+                  {address ? k.address(formatAddress(address)) : k.addAddress}
                 </Text>
               </Pressable>
             </View>
           )}
           {transport && gp && (
             <Text style={styles.hint}>
-              Livraison via GP · {destination} : {gp.options.map((o) => (o === 'domicile' ? 'à domicile' : 'jusqu’à l’aéroport')).join(' ou ')}.
-              Notre équipe vous confirme le tarif et le délai.
+              {k.gp(destination, gp.options.includes('domicile'), gp.options.some((o) => o !== 'domicile'))}
             </Text>
           )}
           {transport && !gp && europe && (
             <Text style={styles.hint}>
-              Livraison en Europe via GP : notre équipe vous contacte pour préciser la remise (à domicile ou à l’aéroport).
+              {k.gpEurope}
             </Text>
           )}
 
@@ -477,7 +473,7 @@ export function CheckoutScreen() {
             }}
           >
             <Text style={styles.section} accessibilityRole="header">
-              Votre numéro
+              {k.yourNumber}
             </Text>
             {editPhone ? (
               <TextInput
@@ -486,7 +482,7 @@ export function CheckoutScreen() {
                   setPhone(t);
                   setErrors((e) => ({ ...e, phone: undefined }));
                 }}
-                placeholder="Avec l’indicatif du pays"
+                placeholder={k.withCountryCode}
                 placeholderTextColor={C.textFaint}
                 style={[styles.input, !!errors.phone && { borderColor: C.danger }]}
                 keyboardType="phone-pad"
@@ -494,13 +490,13 @@ export function CheckoutScreen() {
                 textContentType="telephoneNumber"
                 returnKeyType="done"
                 maxLength={24}
-                accessibilityLabel="Téléphone ou WhatsApp"
+                accessibilityLabel={k.phoneLabel}
               />
             ) : (
               <Pressable
                 onPress={() => setEditPhone(true)}
                 accessibilityRole="button"
-                accessibilityLabel={`Téléphone : ${phone}. Modifier`}
+                accessibilityLabel={k.phoneEdit(phone)}
                 style={({ pressed }) => [styles.option, styles.phoneRow, pressed && { opacity: 0.7 }]}
               >
                 <View style={styles.optionIcon}>
@@ -508,16 +504,16 @@ export function CheckoutScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.optionTitle}>{phone}</Text>
-                  <Text style={styles.optionDetail}>Pour la confirmation et le livreur</Text>
+                  <Text style={styles.optionDetail}>{k.phoneFor}</Text>
                 </View>
-                <Text style={styles.edit}>Modifier</Text>
+                <Text style={styles.edit}>{t.common.edit}</Text>
               </Pressable>
             )}
             {!!errors.phone && <ErrorText style={styles.error}>{errors.phone}</ErrorText>}
           </View>
 
           <Text style={styles.section} accessibilityRole="header">
-            Paiement
+            {k.payment}
           </Text>
           <View accessibilityRole="radiogroup" style={styles.group}>
             {payments.map((p) => (
@@ -538,7 +534,7 @@ export function CheckoutScreen() {
             <>
               <View style={styles.noteHead}>
                 <Text style={[styles.section, { marginTop: 0, marginBottom: 0 }]} accessibilityRole="header">
-                  {transport ? 'Un mot pour le livreur' : 'Un mot pour notre équipe'}
+                  {transport ? k.noteCourier : k.noteTeam}
                 </Text>
                 <Text style={styles.counter}>
                   {note.length}/{NOTE_MAX}
@@ -547,37 +543,37 @@ export function CheckoutScreen() {
               <TextInput
                 value={note}
                 onChangeText={setNote}
-                placeholder={transport ? 'Portail, étage, repère…' : 'Nom de votre transporteur, date d’enlèvement souhaitée…'}
+                placeholder={transport ? k.noteCourierPlaceholder : k.noteTeamPlaceholder}
                 placeholderTextColor={C.textFaint}
                 style={styles.note}
                 multiline
                 autoFocus
                 maxLength={NOTE_MAX}
                 textAlignVertical="top"
-                accessibilityLabel={transport ? 'Instructions pour le livreur, facultatif' : 'Message pour notre équipe, facultatif'}
+                accessibilityLabel={transport ? k.noteCourierLabel : k.noteTeamLabel}
               />
             </>
           ) : (
             <Pressable onPress={() => setNoteOpen(true)} accessibilityRole="button" hitSlop={6} style={styles.addNote}>
               <Ionicons name="add" size={18} color={C.leaf} />
-              <Text style={styles.link}>{transport ? 'Ajouter un mot pour le livreur' : 'Ajouter un mot pour notre équipe'}</Text>
+              <Text style={styles.link}>{transport ? k.addNoteCourier : k.addNoteTeam}</Text>
             </Pressable>
           )}
 
           <View style={styles.summary}>
             {totalsByCurrency.length > 0 ? (
-              totalsByCurrency.filter((t) => !chosenCur || t.currency === chosenCur).map((t) => (
-                <View key={t.currency} style={styles.sumRow}>
+              totalsByCurrency.filter((tot) => !chosenCur || tot.currency === chosenCur).map((tot) => (
+                <View key={tot.currency} style={styles.sumRow}>
                   <Text style={styles.sumLabel} numberOfLines={1}>
-                    Produits{multi ? ` en ${curName(t.currency)}` : ''}
+                    {multi ? k.productsIn(curName(tot.currency)) : k.products}
                   </Text>
-                  <Text style={styles.sumValue}>{money(t.amount, t.currency)}</Text>
+                  <Text style={styles.sumValue}>{money(tot.amount, tot.currency)}</Text>
                 </View>
               ))
             ) : (
               <View style={styles.sumRow}>
                 <Text style={styles.sumLabel}>
-                  Produits · {cartLines.length} article{cartLines.length > 1 ? 's' : ''}
+                  {k.productsCount(cartLines.length)}
                 </Text>
                 <Text style={styles.sumValue}>{money(goods, singleCur ?? undefined)}</Text>
               </View>
@@ -589,36 +585,35 @@ export function CheckoutScreen() {
                 style={styles.sumRow}
               >
                 <Text style={styles.sumLabel} numberOfLines={1}>
-                  Transport{destination ? ` · ${destination}` : ''}
+                  {destination ? k.transportTo(destination) : k.transport}
                 </Text>
                 {shipFree && <Text style={styles.sumWas}>{money(fee ?? 0, feeCurrency)}</Text>}
                 <Text style={[styles.sumValue, fee == null && styles.sumMuted, shipFree && styles.sumFree]}>
-                  {fee == null ? (country ? 'À confirmer' : 'Selon le pays') : shipFree ? 'Offert' : money(fee, feeCurrency)}
+                  {fee == null ? (country ? k.toConfirm : k.byCountry) : shipFree ? k.free : money(fee, feeCurrency)}
                 </Text>
               </Animated.View>
             )}
             {gains.gifts.map((g) => (
               <View key={g.promoId} style={styles.sumRow}>
                 <Text style={styles.sumLabel} numberOfLines={2}>
-                  Cadeau · {g.qty > 1 ? `${g.qty} × ` : ''}{g.name}{g.label ? ` (${g.label})` : ''}
+                  {k.gift(g.qty, g.name, g.label ?? '')}
                 </Text>
-                <Text style={[styles.sumValue, styles.sumFree]}>Offert</Text>
+                <Text style={[styles.sumValue, styles.sumFree]}>{k.free}</Text>
               </View>
             ))}
             <View style={styles.divider} />
             <View style={styles.sumRow}>
               <Text style={styles.totalLabel}>
-                {transport ? 'Total à payer' : 'Total sans transport'}
+                {transport ? k.totalToPay : k.totalNoTransport}
               </Text>
               <BumpText value={payable} style={styles.totalValue}>
                 {totalText}
               </BumpText>
             </View>
-            {saved > 0 && !mixed && <Text style={[styles.sumNote, styles.sumFree]}>Vous économisez {money(saved + (shipFree ? (fee ?? 0) : 0), singleCur ?? undefined)} avec les offres en cours.</Text>}
+            {saved > 0 && !mixed && <Text style={[styles.sumNote, styles.sumFree]}>{k.youSave(money(saved + (shipFree ? (fee ?? 0) : 0), singleCur ?? undefined))}</Text>}
             {mixed && (
               <Text style={styles.sumNote}>
-                Le transport{destination ? ` vers ${destination}` : ''} n’a pas encore de tarif dans cette devise : notre équipe vous
-                le confirme avant le paiement. Rien n’est inventé ni additionné entre devises.
+                {k.mixedNote(destination)}
               </Text>
             )}
           </View>
@@ -627,19 +622,19 @@ export function CheckoutScreen() {
             <Ionicons name="information-circle-outline" size={17} color={C.textDim} />
             <Text style={styles.demoText}>
               {TEAM_ENDPOINT
-                ? 'Aucun paiement n’est prélevé par l’application : notre équipe confirme la commande dès réception de votre paiement.'
-                : 'Application de démonstration : aucun paiement n’est prélevé, aucun message n’est réellement envoyé et aucune commande n’est transmise.'}
+                ? k.noCharge
+                : k.demo}
             </Text>
           </View>
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: bottom + 4 }]}>
           <PrimaryButton
-            label={mixed ? 'Envoyer la commande' : 'Payer et confirmer'}
+            label={mixed ? k.sendOrder : k.payConfirm}
             trailing={totalText}
             onPress={confirm}
             loading={busy}
-            loadingLabel={TEAM_ENDPOINT ? 'Envoi de la commande…' : 'Paiement simulé…'}
+            loadingLabel={TEAM_ENDPOINT ? k.sending : k.simulated}
           />
         </View>
       </KeyboardAvoidingView>

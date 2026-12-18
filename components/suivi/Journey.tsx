@@ -9,6 +9,8 @@
  * CSS (transform et opacity seulement) : fluides sur Safari iPhone, sans JavaScript à chaque image.
  */
 import React, { useEffect, useMemo } from 'react';
+import { tNow } from '../../lib/i18n';
+import { stampOf } from '../../lib/proTrack';
 
 export type JStage = 'vide' | 'attente' | 'confirmee' | 'preparation' | 'pret' | 'expediee' | 'livree' | 'annulee';
 export type JTransport = 'moto' | 'avion' | 'bateau';
@@ -187,13 +189,9 @@ function rng(seed: number) {
 
 /* ───────────── Ligne d'étapes : médaillons sur un fil lumineux ───────────── */
 
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-/** « 10 déc. · 14:32 » (heure de l'appareil), ou rien si la date est illisible. */
+/** « 10 déc. · 14:32 » (heure de l'appareil, mois dans la langue affichée), ou rien si la date est illisible. */
 function stamp(iso?: string) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return iso ? stampOf(iso) : '';
 }
 
 type RailProps = { width: number; variant: JVariant; rank: number; transport: JTransport; fonts: JourneyFonts; delay: number; images: JourneyImages; times?: JourneyTimes; medal: number };
@@ -220,7 +218,8 @@ function Rail({ width, variant, rank, transport, fonts, delay, images, times, me
   for (let k = 1; k <= N; k++) len += Math.hypot(width / N, yAt((width * k) / N) - yAt((width * (k - 1)) / N));
   len = Math.ceil(len) + 2;
   const keys: (keyof JourneyTimes)[] = ['confirmee', 'preparation', 'expediee', 'livree'];
-  const label = ['Validée', 'Préparation', transport === 'avion' ? 'En vol' : transport === 'bateau' ? 'En mer' : 'En route', 'Livrée'];
+  const steps = tNow().orders.track.step;
+  const label = [steps.confirmee, steps.preparation, transport === 'avion' ? steps.inFlight : transport === 'bateau' ? steps.atSea : steps.onTheWay, steps.livree];
   const medals = [images.medals.validee, images.medals.preparation, images.medals[transport], images.medals.livree];
   const id = `j-rail-${variant}`;
   const drawMs = 1300;
@@ -228,7 +227,7 @@ function Rail({ width, variant, rank, transport, fonts, delay, images, times, me
   const rowTop = Math.ceil(big + lift * 0.6 + (desktop ? 14 : 10));
   const h = Math.ceil(rowTop + labelSize * 1.25 + 5 + timeSize * 1.3);
   return (
-    <div data-rail style={{ position: 'relative', width, height: h, pointerEvents: 'none' }} aria-label={`Étape ${Math.max(0, rank) + 1} sur 4 : ${label[Math.max(0, rank)]}`}>
+    <div data-rail style={{ position: 'relative', width, height: h, pointerEvents: 'none' }} aria-label={tNow().orders.ui.railLabel(Math.max(0, rank) + 1, label[Math.max(0, rank)])}>
       <svg width={width} height={big + lift} viewBox={`0 0 ${width} ${big + lift}`} style={{ ...abs, left: 0, top: 0, overflow: 'visible', animation: anim('j-fade', 600, delay) }} aria-hidden>
         <defs>
           <filter id={`${id}-glow`} x="-10%" y="-400%" width="120%" height="900%">

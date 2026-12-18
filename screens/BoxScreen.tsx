@@ -10,21 +10,24 @@ import { EmptyState } from '../components/EmptyState';
 import { PageScene } from '../components/PageScene';
 import { Countdown } from '../components/PromoBits';
 import { Pressable } from '../components/Tap';
-import { boxAmount, boxWeight, type BoxItem } from '../lib/box';
+import { type BoxItem } from '../lib/box';
+import { boxAmount, boxWeight } from '../lib/sharedWords';
 import { money } from '../lib/format';
 import type { Nav, RootStackParamList } from '../lib/navigation';
 import { useStore } from '../lib/store';
 import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 const SCENE_H = 430;
 
 /** Un produit de la box : sa photo, sa quantité ; toucher montre sa fiche, sans rien y acheter. */
 function Item({ item, last, onOpen }: { item: BoxItem; last: boolean; onOpen?: () => void }) {
   const { byId } = useStore();
+  const { t } = useT();
   const p = byId[item.productId];
   return (
-    <Pressable scaleTo={0.985} disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : 'text'} accessibilityLabel={`${item.name}, ${boxAmount(item)}${onOpen ? '. Voir la fiche' : ''}`} style={[styles.item, last && { borderBottomWidth: 0 }]}>
+    <Pressable scaleTo={0.985} disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : 'text'} accessibilityLabel={onOpen ? t.home.box.itemOpen(`${item.name}, ${boxAmount(item)}`) : `${item.name}, ${boxAmount(item)}`} style={[styles.item, last && { borderBottomWidth: 0 }]}>
       <View style={styles.art}>{!!p && <Image source={p.image} style={styles.image} contentFit="contain" accessible={false} />}</View>
       <View style={{ flex: 1 }}>
         <Text style={styles.name} numberOfLines={1}>
@@ -48,13 +51,14 @@ export function BoxScreen() {
   const { id } = useRoute<RouteProp<RootStackParamList, 'Box'>>().params;
   const { byId, cart, addToCart } = useStore();
   const { top, bottom } = useFrame();
+  const { t } = useT();
   const p = byId[id];
-  const close = <RoundButton icon="close" label="Fermer" onPress={() => nav.goBack()} style={[styles.close, { top: top + 10 }]} />;
+  const close = <RoundButton icon="close" label={t.common.close} onPress={() => nav.goBack()} style={[styles.close, { top: top + 10 }]} />;
   if (!p?.box) {
     return (
       <View style={[styles.root, { paddingTop: top + 90 }]}>
         <Backdrop />
-        <EmptyState title="Cette box n’est plus proposée" body="D’autres arrivent : gardez un œil sur le marché." cta="Retour au marché" onPress={() => nav.popToTop()} />
+        <EmptyState title={t.home.box.endedTitle} body={t.home.box.endedBody} cta={t.home.promo.backToMarket} onPress={() => nav.popToTop()} />
         {close}
       </View>
     );
@@ -85,10 +89,10 @@ export function BoxScreen() {
         {!!details && <Text style={styles.details}>{details}</Text>}
         <View style={styles.sectionHead}>
           <Text style={styles.section} accessibilityRole="header">
-            Dans la box
+            {t.home.box.inTheBox}
           </Text>
           <Text style={styles.count}>
-            {items.length} produit{items.length > 1 ? 's' : ''}
+            {t.home.productCount(items.length)}
             {weight ? ` · ${weight}` : ''}
           </Text>
         </View>
@@ -100,7 +104,7 @@ export function BoxScreen() {
       </ScrollView>
       <View style={[styles.dock, { paddingBottom: bottom + 10 }]}>
         <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.fade} />
-        <PrimaryButton label="Commander" trailing={money(p.price, p.currency)} onPress={order} />
+        <PrimaryButton label={t.home.box.order} trailing={money(p.price, p.currency)} onPress={order} />
       </View>
       {close}
     </View>

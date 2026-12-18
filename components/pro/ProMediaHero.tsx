@@ -7,6 +7,7 @@ import { KeepsOwnSwipes } from '../PageSwipe';
 import { Pressable } from '../Tap';
 import type { ProMedia } from '../../lib/pro';
 import { C } from '../../lib/theme';
+import { tNow } from '../../lib/i18n';
 
 const THUMB_W = 88;
 const THUMB_H = 64;
@@ -24,7 +25,7 @@ function FullVideo({ url, onClose }: { url: string; onClose: () => void }) {
   return (
     <View style={styles.full}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer la vidéo" style={styles.close}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tNow().pro.media.closeVideo} style={styles.close}>
         <Ionicons name="close" size={22} color={C.text} />
       </Pressable>
     </View>
@@ -37,10 +38,10 @@ export function ProMediaHero({ media, height }: { media: ProMedia; height: numbe
   const src = pictureOf(media);
   return (
     <View style={[styles.hero, { height }]}>
-      {!!src && <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={media.caption || 'Photo du produit'} />}
+      {!!src && <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={media.caption || tNow().pro.media.productPhoto} />}
       <LinearGradient colors={['rgba(8,10,6,0.6)', 'rgba(8,10,6,0)', 'rgba(11,14,9,0)', C.bg]} locations={[0, 0.28, 0.55, 1]} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} />
       {media.kind === 'video' && (
-        <Pressable onPress={() => setPlaying(true)} accessibilityRole="button" accessibilityLabel={`Lire la vidéo${media.caption ? ` : ${media.caption}` : ''}`} style={styles.play}>
+        <Pressable onPress={() => setPlaying(true)} accessibilityRole="button" accessibilityLabel={tNow().pro.media.play(media.caption || '')} style={styles.play}>
           <Ionicons name="play" size={30} color="#1D1503" style={{ marginLeft: 4 }} />
         </Pressable>
       )}
@@ -61,7 +62,7 @@ export function ProFilmstrip({ media, index, onSelect }: { media: ProMedia[]; in
           const on = i === index;
           const src = pictureOf(m);
           return (
-            <Pressable key={`${i}-${m.url}`} onPress={() => onSelect(i)} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on} accessibilityLabel={`${m.kind === 'video' ? 'Vidéo' : 'Photo'} ${i + 1} sur ${media.length}${m.caption ? ` : ${m.caption}` : ''}`} style={[styles.thumb, on && styles.thumbOn]}>
+            <Pressable key={`${i}-${m.url}`} onPress={() => onSelect(i)} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on} accessibilityLabel={tNow().pro.media.item(m.kind === 'video', i + 1, media.length, m.caption || '')} style={[styles.thumb, on && styles.thumbOn]}>
               {!!src && <Image source={{ uri: src }} style={styles.thumbImg} resizeMode="cover" />}
               {m.kind === 'video' && <Ionicons name="play" size={20} color="#FFFFFF" style={styles.thumbPlay} />}
             </Pressable>

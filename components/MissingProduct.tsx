@@ -8,6 +8,7 @@ import { KeepsOwnSwipes } from './PageSwipe';
 import { success } from '../lib/haptics';
 import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
 
 /**
  * Produit introuvable : la recherche ne donne rien dans tout le catalogue. On demande au client
@@ -17,6 +18,7 @@ import { C, F, R } from '../lib/theme';
  */
 export function MissingProduct({ query }: { query: string }) {
   const { productRequest, requestProduct } = useStore();
+  const { t } = useT();
   const [text, setText] = useState(query);
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
 
@@ -74,7 +76,7 @@ export function MissingProduct({ query }: { query: string }) {
       </KeepsOwnSwipes>
       {state === 'failed' && (
         <ErrorText style={styles.error}>
-          Votre demande n’est pas partie. Vérifiez votre connexion, puis réessayez.
+          {t.home.missing.failed}
         </ErrorText>
       )}
       <PrimaryButton
@@ -82,7 +84,7 @@ export function MissingProduct({ query }: { query: string }) {
         onPress={send}
         disabled={!ready}
         loading={state === 'sending'}
-        loadingLabel="Envoi…"
+        loadingLabel={t.home.missing.sending}
         style={styles.button}
       />
     </View>

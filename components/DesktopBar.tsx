@@ -13,20 +13,22 @@ import { TabId, useStore, useTab } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 import { DESKTOP_BAR, useFrame } from '../lib/useFrame';
 import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-type Item = { id: TabId; label: string; icon: IconName; iconOff: IconName };
+type Item = { id: TabId; label: TabLabel; icon: IconName; iconOff: IconName };
+type TabLabel = keyof ReturnType<typeof useT>['t']['home']['tabs'];
 
 const RETAIL: Item[] = [
-  { id: 'home', label: 'Marché', icon: 'home', iconOff: 'home-outline' },
-  { id: 'videos', label: 'Vidéos', icon: 'play-circle', iconOff: 'play-circle-outline' },
-  { id: 'cart', label: 'Panier', icon: 'bag-handle', iconOff: 'bag-handle-outline' },
-  { id: 'orders', label: 'Commandes', icon: 'receipt', iconOff: 'receipt-outline' },
-  { id: 'profile', label: 'Profil', icon: 'person', iconOff: 'person-outline' },
+  { id: 'home', label: 'market', icon: 'home', iconOff: 'home-outline' },
+  { id: 'videos', label: 'videos', icon: 'play-circle', iconOff: 'play-circle-outline' },
+  { id: 'cart', label: 'cart', icon: 'bag-handle', iconOff: 'bag-handle-outline' },
+  { id: 'orders', label: 'orders', icon: 'receipt', iconOff: 'receipt-outline' },
+  { id: 'profile', label: 'profile', icon: 'person', iconOff: 'person-outline' },
 ];
 const PRO: Item[] = RETAIL.map((item) =>
   item.id === 'cart'
-    ? { id: 'requests', label: 'Demandes', icon: 'document-text', iconOff: 'document-text-outline' }
+    ? { id: 'requests', label: 'requests', icon: 'document-text', iconOff: 'document-text-outline' }
     : item,
 );
 
@@ -34,15 +36,17 @@ function Link({
   item,
   active,
   badge,
-  badgeNoun,
+  badgeLabel,
   onPress,
 }: {
   item: Item;
   active: boolean;
   badge: number;
-  badgeNoun: [string, string];
+  badgeLabel: (n: number) => string;
   onPress: () => void;
 }) {
+  const { t } = useT();
+  const label = t.home.tabs[item.label];
   const reduced = useReducedMotion();
   const on = useSharedValue(active ? 1 : 0);
   const hover = useSharedValue(0);
@@ -77,7 +81,7 @@ function Link({
       accessibilityState={{ selected: active }}
       aria-selected={active}
       accessibilityLabel={
-        badge ? `${item.label}, ${badge} ${badgeNoun[badge > 1 ? 1 : 0]}` : item.label
+        badge ? `${label}, ${badgeLabel(badge)}` : label
       }
     >
       <Animated.View style={[styles.link, tint]}>
@@ -86,7 +90,7 @@ function Link({
           size={18}
           color={active ? C.leaf : C.textDim}
         />
-        <Text style={[styles.linkText, active && styles.linkTextOn]}>{item.label}</Text>
+        <Text style={[styles.linkText, active && styles.linkTextOn]}>{label}</Text>
         {badge > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
@@ -106,6 +110,7 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
   const { account, isPro, cartCount, newVideoCount } = useStore();
   const tab = useTab();
   const { width } = useFrame();
+  const { t } = useT();
   const items = isPro ? PRO : RETAIL;
 
   return (
@@ -116,12 +121,12 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
           disabled={!account}
           feedback="none"
           accessibilityRole="link"
-          accessibilityLabel="Tropicaura, retour au marché"
+          accessibilityLabel={t.home.desktop.homeLabel}
           style={styles.brand}
         >
           <Text style={styles.wordmark}>Tropicaura</Text>
           <View style={styles.brandRule} />
-          <Text style={styles.strap}>Fruits & légumes</Text>
+          <Text style={styles.strap}>{t.home.desktop.strap}</Text>
         </Pressable>
 
         {account && (
@@ -138,11 +143,7 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
                       ? cartCount
                       : 0
                 }
-                badgeNoun={
-                  item.id === 'videos'
-                    ? ['nouvelle vidéo', 'nouvelles vidéos']
-                    : ['article', 'articles']
-                }
+                badgeLabel={item.id === 'videos' ? t.home.badge.newVideos : t.home.badge.items}
                 onPress={() => onNavigate?.(item.id)}
               />
             ))}
@@ -154,7 +155,7 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
             onPress={() => onNavigate?.('profile')}
             scaleTo={0.97}
             accessibilityRole="button"
-            accessibilityLabel={`Compte de ${account.name}, ${isPro ? 'professionnel' : 'particulier'}. Ouvrir le profil`}
+            accessibilityLabel={t.home.desktop.account(account.name, isPro)}
             style={styles.account}
           >
             <View style={styles.avatar}>
@@ -164,11 +165,11 @@ export function DesktopBar({ onNavigate }: { onNavigate?: (tab: TabId) => void }
               <Text style={styles.accountName} numberOfLines={1}>
                 {account.name}
               </Text>
-              <Text style={styles.accountType}>{isPro ? 'Professionnel' : 'Particulier'}</Text>
+              <Text style={styles.accountType}>{isPro ? t.home.desktop.pro : t.home.desktop.retail}</Text>
             </View>
           </Pressable>
         ) : (
-          <Text style={styles.origin}>Sénégal · Afrique · international</Text>
+          <Text style={styles.origin}>{t.home.desktop.origin}</Text>
         )}
       </View>
     </View>

@@ -5,6 +5,7 @@ import { Campaign } from './pro/Campaign';
 import { Certificates } from './pro/Certificates';
 import { C, F, R } from '../lib/theme';
 import { PRO_STATUS_LABEL, type ProSheetDoc } from '../lib/pro';
+import { useT } from '../lib/i18n';
 
 /** En tête de fiche pro : disponibilité (quand elle n'est pas immédiate) et campagne agricole. */
 export function ProSheetHead({ sheet }: { sheet: ProSheetDoc }) {
@@ -22,16 +23,18 @@ export function ProSheetHead({ sheet }: { sheet: ProSheetDoc }) {
 
 /** Suite de la fiche pro : le produit en clair, certificats, conditions de paiement, programme. Une case vide ne s'affiche pas. */
 export function ProSheetDetails({ sheet, onProgramme }: { sheet: ProSheetDoc; onProgramme: () => void }) {
+  const { t, fmt } = useT();
+  const k = t.pro.facts;
   const facts = (
     [
-      ['Variétés', sheet.varieties.join(', ')],
-      ['Calibres', sheet.calibres.join(', ')],
-      ['Conditionnement', sheet.packaging],
-      ['Qualité', sheet.quality],
-      ['Volume de la campagne', sheet.volume ? `${sheet.volume.amount.toLocaleString('fr-FR')} ${sheet.volume.unit}` : ''],
-      ['Port de départ', sheet.logistics.port],
-      ['Aéroport de départ', sheet.logistics.airport],
-      ['Station de conditionnement', sheet.logistics.station],
+      [k.varieties, sheet.varieties.join(', ')],
+      [k.calibres, sheet.calibres.join(', ')],
+      [k.packaging, sheet.packaging],
+      [k.quality, sheet.quality],
+      [k.volume, sheet.volume ? `${fmt.number(sheet.volume.amount, 2)} ${t.pro.programme.units[sheet.volume.unit] ?? sheet.volume.unit}` : ''],
+      [k.port, sheet.logistics.port],
+      [k.airport, sheet.logistics.airport],
+      [k.station, sheet.logistics.station],
     ] as [string, string][]
   ).filter(([, v]) => !!v);
   return (
@@ -39,7 +42,7 @@ export function ProSheetDetails({ sheet, onProgramme }: { sheet: ProSheetDoc; on
       {facts.length > 0 && (
         <View style={styles.block}>
           <Text style={styles.heading} accessibilityRole="header">
-            Le produit
+            {k.title}
           </Text>
           {facts.map(([k, v]) => (
             <View key={k} style={styles.kv}>
@@ -53,12 +56,12 @@ export function ProSheetDetails({ sheet, onProgramme }: { sheet: ProSheetDoc; on
       {!!sheet.terms && (
         <View style={styles.block}>
           <Text style={styles.heading} accessibilityRole="header">
-            Conditions de paiement
+            {t.pro.paymentTerms}
           </Text>
           <Text style={styles.terms}>{sheet.terms}</Text>
         </View>
       )}
-      {sheet.programmes && <GhostButton label="Faire un programme" icon="calendar-outline" onPress={onProgramme} style={{ marginTop: 24, alignSelf: 'stretch' }} />}
+      {sheet.programmes && <GhostButton label={t.pro.programme.title} icon="calendar-outline" onPress={onProgramme} style={{ marginTop: 24, alignSelf: 'stretch' }} />}
     </View>
   );
 }

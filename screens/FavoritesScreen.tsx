@@ -12,6 +12,7 @@ import { useStore } from '../lib/store';
 import { C, PAD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 const GAP = 12;
 
@@ -28,6 +29,7 @@ export function FavoritesScreen() {
     [setTab, nav],
   );
   const toast = useToast();
+  const { t } = useT();
   const { width, top, bottom } = useFrame();
   const cardW = Math.floor((width - PAD * 2 - GAP) / 2);
 
@@ -42,14 +44,14 @@ export function FavoritesScreen() {
     (id: string) => {
       const added = toggleFavorite(id);
       if (!added) {
-        toast('Retiré de vos favoris', {
+        toast(t.product.favRemoved, {
           icon: 'heart-dislike-outline',
           tint: C.textDim,
-          action: { label: 'Annuler', onPress: () => toggleFavorite(id) },
+          action: { label: t.common.cancel, onPress: () => toggleFavorite(id) },
         });
       }
     },
-    [toggleFavorite, toast],
+    [toggleFavorite, toast, t],
   );
 
   const onAdd = useCallback(
@@ -65,29 +67,27 @@ export function FavoritesScreen() {
       toast(addedMessage(added.product, added.qty, isPro), {
         image: added.product.image,
         action: {
-          label: isPro ? 'Voir la demande' : 'Voir le panier',
+          label: isPro ? t.product.seeRequest : t.product.seeCart,
           onPress: () => leave('cart'),
         },
       });
     },
-    [addStep, byId, open, isPro, toast, leave],
+    [addStep, byId, open, isPro, toast, leave, t],
   );
 
   const header = (
     <View>
       <TabHeader
         poster
-        title="Mes"
-        accent="favoris"
+        title={t.home.favoritesPage.title}
+        accent={t.home.favoritesPage.accent}
         scene="favoris"
         subtitle={
-          list.length > 0
-            ? `${list.length} produit${list.length > 1 ? 's' : ''} gardé${list.length > 1 ? 's' : ''} sous le coude`
-            : undefined
+          list.length > 0 ? t.home.favoritesPage.count(list.length) : undefined
         }
       />
       <View style={[styles.back, { top: top + 12 }]}>
-        <RoundButton icon="close" label="Fermer mes favoris" onPress={() => nav.goBack()} />
+        <RoundButton icon="close" label={t.home.favoritesPage.close} onPress={() => nav.goBack()} />
       </View>
     </View>
   );
@@ -118,9 +118,9 @@ export function FavoritesScreen() {
       ListEmptyComponent={
         <View style={{ marginTop: 34 }}>
           <EmptyState
-            title="Pas encore de favoris"
-            body="Touchez le cœur d’un produit pour le retrouver ici et le recommander en un geste."
-            cta={isPro ? 'Parcourir le catalogue' : 'Parcourir l’étal'}
+            title={t.home.noFavoritesTitle}
+            body={t.home.favoritesPage.emptyBody}
+            cta={isPro ? t.home.favoritesPage.browseCatalog : t.home.favoritesPage.browseStall}
             onPress={() => leave('home')}
             bare
           />

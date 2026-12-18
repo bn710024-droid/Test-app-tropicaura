@@ -6,6 +6,7 @@ import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { Pressable } from './Tap';
+import { useT } from '../lib/i18n';
 
 /** Interrupteur de l'application : 44 px de haut, même sur un petit écran. */
 export function SwitchRow({ title, detail, value, onChange, busy }: { title: string; detail?: string; value: boolean; onChange: (v: boolean) => void; busy?: boolean }) {
@@ -25,6 +26,7 @@ export function SwitchRow({ title, detail, value, onChange, busy }: { title: str
 function usePush() {
   const { account } = useStore();
   const toast = useToast();
+  const { t } = useT();
   const [state, setState] = useState<PushState | null>(null);
   const [prefs, setPrefs] = useState<PushPrefs>(() => readPrefs() ?? { orders: true, offers: true });
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ function usePush() {
         setState('eteint');
       } else {
         const result = await turnOn({ id: account.id, type: account.type, country: account.country }, next);
-        if (result === 'erreur') toast('Réglage non enregistré. Vérifiez votre connexion, puis réessayez.', { icon: 'alert-circle', tint: C.star });
+        if (result === 'erreur') toast(t.profile.notifications.saveError, { icon: 'alert-circle', tint: C.star });
         else {
           setState(result);
           if (result === 'allume') setPrefs(next);
@@ -52,7 +54,7 @@ function usePush() {
       }
       setBusy(false);
     },
-    [account, toast],
+    [account, toast, t],
   );
   return { state, prefs, busy, apply };
 }
@@ -60,32 +62,32 @@ function usePush() {
 /** Profil : notifications du téléphone. Les sons et les vibrations font partie de l'application : aucun réglage. */
 export function NotificationsCard({ style }: { style?: ViewStyle }) {
   const { isPro } = useStore();
+  const { t } = useT();
+  const n = t.profile.notifications;
   const { state, prefs, busy, apply } = usePush();
   const on = state === 'allume';
   if (!state || state === 'absent') return null;
   return (
     <View style={style}>
       <Text style={styles.head} accessibilityRole="header">
-        Notifications
+        {n.title}
       </Text>
       {state === 'installer' && (
         <View style={styles.hint}>
           <Ionicons name="share-outline" size={20} color={C.leaf} />
-          <Text style={styles.hintText}>
-            Sur iPhone, les notifications demandent l’application sur votre écran d’accueil : touchez Partager dans Safari, puis « Sur l’écran d’accueil ». Elle s’ouvre à part : vous y entrerez vos coordonnées une nouvelle fois.
-          </Text>
+          <Text style={styles.hintText}>{n.iphoneHint}</Text>
         </View>
       )}
       {state === 'refuse' && (
         <View style={styles.hint}>
           <Ionicons name="notifications-off-outline" size={20} color={C.star} />
-          <Text style={styles.hintText}>Les notifications sont bloquées dans les réglages de votre téléphone, pour ce navigateur. Autorisez-les là-bas pour les recevoir.</Text>
+          <Text style={styles.hintText}>{n.blockedHint}</Text>
         </View>
       )}
       {(on || state === 'eteint') && (
         <>
-          <SwitchRow title={isPro ? 'Suivi de mes demandes' : 'Suivi de mes commandes'} detail="À chaque étape, même application fermée." value={on && prefs.orders} busy={busy} onChange={(v) => apply({ orders: v, offers: on && prefs.offers })} />
-          <SwitchRow title="Offres et nouveautés" detail="Seulement les vraies bonnes affaires." value={on && prefs.offers} busy={busy} onChange={(v) => apply({ orders: on && prefs.orders, offers: v })} />
+          <SwitchRow title={isPro ? n.requestsTitle : n.ordersTitle} detail={n.ordersDetail} value={on && prefs.orders} busy={busy} onChange={(v) => apply({ orders: v, offers: on && prefs.offers })} />
+          <SwitchRow title={n.offersTitle} detail={n.offersDetail} value={on && prefs.offers} busy={busy} onChange={(v) => apply({ orders: on && prefs.orders, offers: v })} />
         </>
       )}
     </View>
@@ -95,11 +97,13 @@ export function NotificationsCard({ style }: { style?: ViewStyle }) {
 /** Après une commande : le seul moment où l'on propose les notifications, parce qu'elles servent tout de suite. */
 export function NotifyAfterOrder() {
   const { state, busy, apply } = usePush();
+  const { t } = useT();
+  const n = t.profile.notifications;
   if (state === 'allume') {
     return (
       <View style={[styles.offer, styles.offerOn]}>
         <Ionicons name="notifications" size={22} color={C.leaf} />
-        <Text style={[styles.title, { flex: 1 }]}>Vous serez prévenu à chaque étape.</Text>
+        <Text style={[styles.title, { flex: 1 }]}>{n.afterOrderOn}</Text>
       </View>
     );
   }
@@ -107,9 +111,9 @@ export function NotifyAfterOrder() {
   return (
     <View style={styles.offer}>
       <Ionicons name="notifications-outline" size={22} color={C.leaf} />
-      <Text style={[styles.title, { flex: 1 }]}>Être prévenu quand votre commande part ?</Text>
-      <Pressable disabled={busy} onPress={() => apply({ orders: true, offers: false })} accessibilityRole="button" accessibilityLabel="Me prévenir" style={[styles.yes, busy && { opacity: 0.6 }]}>
-        <Text style={styles.yesText}>Me prévenir</Text>
+      <Text style={[styles.title, { flex: 1 }]}>{n.afterOrderAsk}</Text>
+      <Pressable disabled={busy} onPress={() => apply({ orders: true, offers: false })} accessibilityRole="button" accessibilityLabel={n.notifyMe} style={[styles.yes, busy && { opacity: 0.6 }]}>
+        <Text style={styles.yesText}>{n.notifyMe}</Text>
       </Pressable>
     </View>
   );

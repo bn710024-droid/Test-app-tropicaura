@@ -4,6 +4,7 @@ import { Order, ProRequest, orderView, requestView, useStore } from '../store';
 import type { Follow } from '../transmission';
 import type { Ware } from './geometry';
 import { A } from './assets';
+import { useT } from '../i18n';
 
 const BOX = require('../../assets/suivi/v2/boite-fermee.webp');
 import { isFreshFruit, isLive, transportOf, type Step, type Transport } from './model';
@@ -52,7 +53,10 @@ function timesOf(createdAt: number, status: Step, statusAt: number, notices?: { 
 
 export function useOrderItems(): OrderItem[] {
   const { isPro, orders, requests, byId, baseById, account } = useStore();
+  // La langue fait partie des dépendances : les libellés se recalculent quand elle change.
+  const { t } = useT();
   return useMemo(() => {
+    const k = t.orders.facts;
     const product = (id: string) => baseById[id] ?? byId[id];
     const photo = (lineId: string, i: number) => {
       const [pid, fid] = lineId.split(':');
@@ -96,9 +100,9 @@ export function useOrderItems(): OrderItem[] {
           })),
           total: money(o.total, o.currency),
           facts: [
-            ['Paiement', o.payment || '—'],
-            ['Livraison', o.transport ? o.address : 'Enlèvement par vos soins'],
-            ...(o.transportCost > 0 ? ([['Transport', money(o.transportCost, o.currency)]] as [string, string][]) : []),
+            [k.payment, o.payment || '—'],
+            [k.delivery, o.transport ? o.address : k.ownPickup],
+            ...(o.transportCost > 0 ? ([[k.transport, money(o.transportCost, o.currency)]] as [string, string][]) : []),
           ],
           note: o.note,
           follow: o.follow,
@@ -129,11 +133,11 @@ export function useOrderItems(): OrderItem[] {
           transport: transportOf({ transport: r.follow?.transport, containers, country: account?.country }),
           delivered: true,
           thumb: wares[0]?.src ?? A.mangoes[0],
-          lines: r.lines.map((l) => ({ key: l.id, text: requestLineText(l, product(l.id.split(':')[0])?.name ?? l.name ?? l.id), amount: l.priced === false ? 'Prix à confirmer' : euro(l.price * l.qty) })),
+          lines: r.lines.map((l) => ({ key: l.id, text: requestLineText(l, product(l.id.split(':')[0])?.name ?? l.name ?? l.id), amount: l.priced === false ? t.misc.priceToConfirm : euro(l.price * l.qty) })),
           total: euro(r.subtotal),
           facts: [
-            ['Incoterm', r.incoterm],
-            ...(r.destination ? ([['Destination', r.destination]] as [string, string][]) : []),
+            [k.incoterm, r.incoterm],
+            ...(r.destination ? ([[k.destination, r.destination]] as [string, string][]) : []),
           ],
           note: r.note,
           follow: r.follow,
@@ -141,5 +145,5 @@ export function useOrderItems(): OrderItem[] {
           lineSet: r.lines,
         };
       });
-  }, [isPro, orders, requests, byId, baseById, account]);
+  }, [isPro, orders, requests, byId, baseById, account, t]);
 }

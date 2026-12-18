@@ -8,13 +8,13 @@ import { Comments } from './videos/Comments';
 import { HalfSheet } from './videos/HalfSheet';
 import { TAB_BAR_SPACE } from './TabBar';
 import { Pressable } from './Tap';
-import { formatDay } from '../lib/format';
 import { thump, tick } from '../lib/haptics';
 import { play } from '../lib/sounds';
 import type { PhotoPost } from '../lib/posts';
 import { useStore } from '../lib/store';
 import { C, F, PAD, R, V } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 const LEAF = require('../assets/decor/leaf.webp');
 
@@ -39,8 +39,11 @@ function Post({
   onLike: (id: string) => void;
   onComments: (id: string) => void;
 }) {
+  const { t, fmt } = useT();
   const [index, setIndex] = useState(0);
   const count = post.images.length;
+  const [y, m, d] = post.publishedAt.split('-').map((part) => parseInt(part, 10));
+  const day = y && m && d ? fmt.date(new Date(y, m - 1, d)) : '';
   const first = post.images[0];
   // La première photo donne son format à toute la publication, entre 4:5 et 1,91:1.
   const ratio =
@@ -57,7 +60,7 @@ function Post({
           <Text style={styles.author} numberOfLines={1}>
             Tropicaura
           </Text>
-          {!!post.publishedAt && <Text style={styles.date}>{formatDay(post.publishedAt)}</Text>}
+          {!!day && <Text style={styles.date}>{day}</Text>}
         </View>
       </View>
 
@@ -70,7 +73,7 @@ function Post({
           scrollEventThrottle={16}
           decelerationRate="fast"
           onScroll={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-          accessibilityLabel={count > 1 ? `${count} photos. Glissez de côté pour les voir.` : undefined}
+          accessibilityLabel={count > 1 ? t.videos.swipePhotos(count) : undefined}
         >
           {post.images.map((img, i) => (
             <Image
@@ -80,7 +83,7 @@ function Post({
               contentFit="cover"
               transition={200}
               priority={i === 0 ? 'high' : 'normal'}
-              accessibilityLabel={`Photo ${i + 1} sur ${count}`}
+              accessibilityLabel={t.videos.photoOf(i + 1, count)}
             />
           ))}
         </ScrollView>
@@ -105,23 +108,23 @@ function Post({
           }}
           scaleTo={0.9}
           accessibilityRole="button"
-          accessibilityLabel={liked ? 'Retirer mon J’aime' : 'J’aime cette publication'}
+          accessibilityLabel={liked ? t.videos.unlike : t.videos.likePost}
           accessibilityState={{ selected: liked }}
           aria-pressed={liked}
           style={[styles.action, liked && styles.actionOn]}
         >
           <Ionicons name={liked ? 'heart' : 'heart-outline'} size={20} color={liked ? C.heart : C.text} />
-          <Text style={styles.actionText}>J’aime</Text>
+          <Text style={styles.actionText}>{t.videos.like}</Text>
         </Pressable>
         <Pressable
           onPress={() => onComments(post.id)}
           scaleTo={0.9}
           accessibilityRole="button"
-          accessibilityLabel={commentCount > 0 ? `Commentaires, ${commentCount}` : 'Commenter cette publication'}
+          accessibilityLabel={commentCount > 0 ? t.videos.commentsCount(commentCount) : t.videos.commentPost}
           style={styles.action}
         >
           <Ionicons name="chatbubble-ellipses-outline" size={19} color={C.text} />
-          <Text style={styles.actionText}>{commentCount > 0 ? String(commentCount) : 'Commenter'}</Text>
+          <Text style={styles.actionText}>{commentCount > 0 ? String(commentCount) : t.videos.comment}</Text>
         </Pressable>
         {count > 1 && (
           <View style={styles.dots}>
@@ -152,6 +155,7 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 600 };
 export function PhotoPosts({ top }: { top: number }) {
   const { account, posts, likes, comments, markWatched, toggleLike, addComment, removeComment } = useStore();
   const { width, bottom } = useFrame();
+  const { t } = useT();
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const current = commentsFor ? posts.find((p) => p.id === commentsFor) : undefined;
 
@@ -173,7 +177,7 @@ export function PhotoPosts({ top }: { top: number }) {
         contentContainerStyle={{ paddingTop: top, paddingBottom: TAB_BAR_SPACE + bottom + 16 }}
         viewabilityConfig={VIEWABILITY}
         onViewableItemsChanged={onViewable}
-        accessibilityLabel="Photos de notre équipe"
+        accessibilityLabel={t.videos.teamPhotos}
         renderItem={({ item }) => (
           <Post
             post={item}
@@ -185,7 +189,7 @@ export function PhotoPosts({ top }: { top: number }) {
           />
         )}
       />
-      <HalfSheet visible={!!current} onClose={() => setCommentsFor(null)} title="Commentaires">
+      <HalfSheet visible={!!current} onClose={() => setCommentsFor(null)} title={t.videos.comments}>
         {current && (
           <Comments
             list={comments[current.id] ?? []}

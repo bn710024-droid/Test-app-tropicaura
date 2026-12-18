@@ -13,6 +13,7 @@ import { useStore, useTab } from '../lib/store';
 import { C, F, R, V } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { useWanted } from '../lib/wanted';
+import { useT } from '../lib/i18n';
 
 type Kind = 'videos' | 'photos';
 
@@ -22,6 +23,7 @@ export function VideosScreen() {
   const tab = useTab();
   const focused = useIsFocused();
   const { top } = useFrame();
+  const { t } = useT();
   const [kind, setKind] = useState<Kind>('videos');
   const [topic, setTopic] = useState<TopicFilter>('tout');
   const [searching, setSearching] = useState(false);
@@ -61,7 +63,7 @@ export function VideosScreen() {
       <View style={[styles.bar, { top: top + 4 }]}>
         <View style={styles.side}>
           {topic !== 'tout' && !photos && (
-            <Pressable onPress={all} hitSlop={6} scaleTo={0.94} accessibilityRole="button" accessibilityLabel={`Filtre ${topicLabel}, retirer`} style={styles.topic}>
+            <Pressable onPress={all} hitSlop={6} scaleTo={0.94} accessibilityRole="button" accessibilityLabel={t.videos.removeFilter(topicLabel ?? '')} style={styles.topic}>
               <Text style={styles.topicText}>{topicLabel}</Text>
               <Ionicons name="close" size={15} color={V.onSun} />
             </Pressable>
@@ -81,10 +83,10 @@ export function VideosScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 aria-selected={on}
-                accessibilityLabel={k === 'videos' ? 'Fil des vidéos' : 'Photos'}
+                accessibilityLabel={k === 'videos' ? t.videos.feedLabel : t.videos.photos}
                 style={styles.kind}
               >
-                <Text style={[styles.kindText, !on && styles.kindOff]}>{k === 'videos' ? 'Vidéos' : 'Photos'}</Text>
+                <Text style={[styles.kindText, !on && styles.kindOff]}>{k === 'videos' ? t.videos.videos : t.videos.photos}</Text>
                 <View style={[styles.line, !on && { opacity: 0 }]} />
               </Pressable>
             );
@@ -92,7 +94,7 @@ export function VideosScreen() {
         </View>
         <View style={[styles.side, { alignItems: 'flex-end' }]}>
           {!photos && videos.length > 0 && (
-            <Pressable onPress={() => setSearching(true)} scaleTo={0.88} accessibilityRole="button" accessibilityLabel="Rechercher et filtrer les vidéos" style={styles.search}>
+            <Pressable onPress={() => setSearching(true)} scaleTo={0.88} accessibilityRole="button" accessibilityLabel={t.videos.searchAndFilter} style={styles.search}>
               <Ionicons name="search" size={25} color={C.text} />
             </Pressable>
           )}

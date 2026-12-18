@@ -7,16 +7,13 @@ import { Pressable } from './Tap';
 import { C, F, R } from '../lib/theme';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/toast';
-import { countryName } from '../lib/countries';
+import { countryName, countryNameFr } from '../lib/countries';
+import { useT } from '../lib/i18n';
 import type { ProSheetDoc } from '../lib/pro';
 import type { ProgrammeInput } from '../lib/transmission';
 
 const UNITS: ProgrammeInput['unit'][] = ['kg', 'tonnes', 'conteneurs'];
-const FREQ: [ProgrammeInput['frequency'], string][] = [
-  ['hebdomadaire', 'Chaque semaine'],
-  ['mensuelle', 'Chaque mois'],
-  ['ponctuelle', 'Ponctuelle'],
-];
+const FREQ: ProgrammeInput['frequency'][] = ['hebdomadaire', 'mensuelle', 'ponctuelle'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function Chips<T extends string>({ label, options, value, onPick, multi }: { label: string; options: [T, string][]; value: T[]; onPick: (v: T) => void; multi?: boolean }) {
@@ -52,6 +49,10 @@ function Chips<T extends string>({ label, options, value, onPick, multi }: { lab
 export function ProgrammeSheet({ visible, onClose, productId, productName, sheet }: { visible: boolean; onClose: () => void; productId: string; productName: string; sheet: ProSheetDoc }) {
   const { account, sendProgramme } = useStore();
   const toast = useToast();
+  const { t } = useT();
+  const k = t.pro.programme;
+  // Pays du compte proposé dans la langue affichée ; laissé tel quel, il part en français à notre équipe.
+  const accountCountry = account?.country ? countryName(account.country) : '';
   const [calibres, setCalibres] = useState<string[]>([]);
   const [packaging, setPackaging] = useState(sheet.packaging);
   const [quantity, setQuantity] = useState('');
@@ -59,7 +60,7 @@ export function ProgrammeSheet({ visible, onClose, productId, productName, sheet
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [frequency, setFrequency] = useState<ProgrammeInput['frequency']>('hebdomadaire');
-  const [country, setCountry] = useState(account?.country ? countryName(account.country) : '');
+  const [country, setCountry] = useState(accountCountry);
   const [place, setPlace] = useState('');
   const [details, setDetails] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -68,11 +69,11 @@ export function ProgrammeSheet({ visible, onClose, productId, productName, sheet
   const submit = async () => {
     const qty = Number(quantity.replace(',', '.'));
     const e: Record<string, string> = {};
-    if (!(qty > 0)) e.quantity = 'Indiquez la quantité totale.';
-    if (!DAY.test(start)) e.start = 'Date de début au format AAAA-MM-JJ.';
-    if (end && !DAY.test(end)) e.end = 'Date de fin au format AAAA-MM-JJ.';
-    if (end && DAY.test(start) && DAY.test(end) && end < start) e.end = 'La fin doit suivre le début.';
-    if (!country.trim()) e.country = 'Indiquez le pays de destination.';
+    if (!(qty > 0)) e.quantity = k.errQty;
+    if (!DAY.test(start)) e.start = k.errStart;
+    if (end && !DAY.test(end)) e.end = k.errEndFormat;
+    if (end && DAY.test(start) && DAY.test(end) && end < start) e.end = k.errEnd;
+    if (!country.trim()) e.country = k.errCountry;
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     setBusy(true);
@@ -86,7 +87,10 @@ export function ProgrammeSheet({ visible, onClose, productId, productName, sheet
       start,
       end: end || null,
       frequency,
-      destination: { country: country.trim(), place: place.trim() },
+      destination: {
+        country: account?.country && country.trim() === accountCountry ? countryNameFr(account.country) : country.trim(),
+        place: place.trim(),
+      },
       details: details.trim(),
     });
     setBusy(false);
@@ -95,26 +99,26 @@ export function ProgrammeSheet({ visible, onClose, productId, productName, sheet
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Faire un programme">
+    <Sheet visible={visible} onClose={onClose} title={k.title}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <Text style={styles.intro}>{productName} · une quantité livrée dans le temps. Notre équipe vous contacte pour le mettre en place.</Text>
+        <Text style={styles.intro}>{k.intro(productName)}</Text>
         {sheet.calibres.length > 0 && (
-          <Chips label="Calibres" multi options={sheet.calibres.map((c) => [c, `Calibre ${c}`] as [string, string])} value={calibres} onPick={(c) => setCalibres((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c]))} />
+          <Chips label={k.calibres} multi options={sheet.calibres.map((c) => [c, k.calibre(c)] as [string, string])} value={calibres} onPick={(c) => setCalibres((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c]))} />
         )}
-        <Field label="Conditionnement" optional value={packaging} onChangeText={setPackaging} maxLength={120} containerStyle={styles.block} />
-        <Field label="Quantité totale" value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" error={errors.quantity} containerStyle={styles.block} />
-        <Chips label="Unité" options={UNITS.map((u) => [u, u] as [ProgrammeInput['unit'], string])} value={[unit]} onPick={setUnit} />
+        <Field label={k.packaging} optional value={packaging} onChangeText={setPackaging} maxLength={120} containerStyle={styles.block} />
+        <Field label={k.totalQty} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" error={errors.quantity} containerStyle={styles.block} />
+        <Chips label={k.unit} options={UNITS.map((u) => [u, k.units[u]] as [ProgrammeInput['unit'], string])} value={[unit]} onPick={setUnit} />
         <View style={styles.two}>
-          <Field label="Début" placeholder="AAAA-MM-JJ" value={start} onChangeText={setStart} maxLength={10} error={errors.start} containerStyle={styles.half} />
-          <Field label="Fin" optional placeholder="AAAA-MM-JJ" value={end} onChangeText={setEnd} maxLength={10} error={errors.end} containerStyle={styles.half} />
+          <Field label={k.start} placeholder={k.datePlaceholder} value={start} onChangeText={setStart} maxLength={10} error={errors.start} containerStyle={styles.half} />
+          <Field label={k.end} optional placeholder={k.datePlaceholder} value={end} onChangeText={setEnd} maxLength={10} error={errors.end} containerStyle={styles.half} />
         </View>
-        <Chips label="Fréquence" options={FREQ} value={[frequency]} onPick={setFrequency} />
+        <Chips label={k.frequency} options={FREQ.map((f) => [f, k.frequencies[f]] as [ProgrammeInput['frequency'], string])} value={[frequency]} onPick={setFrequency} />
         <View style={styles.two}>
-          <Field label="Pays de destination" value={country} onChangeText={setCountry} maxLength={60} error={errors.country} containerStyle={styles.half} />
-          <Field label="Port ou ville" optional value={place} onChangeText={setPlace} maxLength={80} containerStyle={styles.half} />
+          <Field label={k.country} value={country} onChangeText={setCountry} maxLength={60} error={errors.country} containerStyle={styles.half} />
+          <Field label={k.place} optional value={place} onChangeText={setPlace} maxLength={80} containerStyle={styles.half} />
         </View>
-        <Field label="Précisions" optional value={details} onChangeText={setDetails} multiline maxLength={600} containerStyle={styles.block} />
-        <PrimaryButton label="Envoyer le programme" onPress={submit} loading={busy} loadingLabel="Envoi…" style={styles.send} />
+        <Field label={k.details} optional value={details} onChangeText={setDetails} multiline maxLength={600} containerStyle={styles.block} />
+        <PrimaryButton label={k.send} onPress={submit} loading={busy} loadingLabel={k.sending} style={styles.send} />
       </ScrollView>
     </Sheet>
   );

@@ -25,7 +25,6 @@ import { FilterId, PRODUCT_BY_ID, Photo, Product } from '../lib/data';
 import type { Shelf } from '../lib/catalog/build';
 import { MissingProduct } from '../components/MissingProduct';
 import {
-  MONTHS,
   addedMessage,
   campaignActive,
   currentMonth,
@@ -45,6 +44,7 @@ import { useToast } from '../lib/toast';
 import { useInbox } from '../lib/useInbox';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
+import { useT } from '../lib/i18n';
 
 const GAP = 12;
 const LOGO_GAP = 10;
@@ -95,11 +95,12 @@ function photoSize(ratio: number) {
 }
 
 function SeasonCard({ product: p, onPress }: { product: Product; onPress: () => void }) {
+  const { t } = useT();
   return (
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${p.name} ${p.variety}, de saison, ${priceText(p)} ${unitTiny(p)}`}
+      accessibilityLabel={t.home.seasonCard(`${p.name} ${p.variety}`, `${priceText(p)} ${unitTiny(p)}`)}
       style={styles.seasonCard}
     >
       <View style={styles.seasonArt}>
@@ -154,6 +155,7 @@ export function HomeScreen() {
     setTab,
   } = useStore();
   const toast = useToast();
+  const { t, fmt } = useT();
   const { drop } = useCartDrop();
   const { unread } = useInbox();
   const { width, height, top, bottom, desktop, page } = useFrame();
@@ -166,6 +168,7 @@ export function HomeScreen() {
   const searchInput = useRef<RNTextInput>(null);
 
   const month = currentMonth();
+  const monthName = fmt.date(new Date(2000, month - 1, 1), { month: 'long' });
   // Téléphone : deux colonnes. Ordinateur : autant de colonnes que la page en accueille.
   const gap = desktop ? 18 : GAP;
   const cols = desktop ? Math.max(3, Math.floor((width - PAD * 2 + gap) / (232 + gap))) : 2;
@@ -195,9 +198,9 @@ export function HomeScreen() {
     () =>
       [
         ...shelves.slice(0, 1),
-        { id: 'favoris', label: 'Favoris', pro: false },
+        { id: 'favoris', label: t.home.favorites, pro: false },
         // Rayon « En promo » : tant qu'un produit est remisé, jamais vide.
-        ...(catalog.some((p) => p.promo) ? [{ id: 'promos', label: 'En promo', pro: false }] : []),
+        ...(catalog.some((p) => p.promo) ? [{ id: 'promos', label: t.home.onSale, pro: false }] : []),
         ...shelves.slice(1),
       ].filter(
         (f) =>
@@ -209,7 +212,7 @@ export function HomeScreen() {
             : // Pas de familles de produits dans l'espace professionnel.
               !isPro && catalog.some((p) => p.category === f.id)),
       ),
-    [catalog, isPro, shelves],
+    [catalog, isPro, shelves, t],
   );
 
   const list = useMemo(() => {
@@ -256,11 +259,11 @@ export function HomeScreen() {
   const onFav = useCallback(
     (id: string) => {
       const added = toggleFavorite(id);
-      if (added) toast('Ajouté à vos favoris', { icon: 'heart', tint: C.heart });
+      if (added) toast(t.product.favAdded, { icon: 'heart', tint: C.heart });
       // Dans le rayon Favoris, le produit disparaît aussitôt : on peut revenir en arrière.
-      else if (filter === 'favoris') toast('Retiré de vos favoris', { icon: 'heart-dislike-outline', tint: C.textDim, action: { label: 'Annuler', onPress: () => toggleFavorite(id) } });
+      else if (filter === 'favoris') toast(t.product.favRemoved, { icon: 'heart-dislike-outline', tint: C.textDim, action: { label: t.common.cancel, onPress: () => toggleFavorite(id) } });
     },
-    [toggleFavorite, toast, filter],
+    [toggleFavorite, toast, filter, t],
   );
 
   const onAdd = useCallback(
@@ -278,25 +281,25 @@ export function HomeScreen() {
       toast(addedMessage(added.product, added.qty, isPro), {
         image: added.product.image,
         action: {
-          label: isPro ? 'Voir la demande' : 'Voir le panier',
+          label: isPro ? t.product.seeRequest : t.product.seeCart,
           onPress: () => setTab('cart'),
         },
       });
     },
-    [addStep, byId, open, isPro, toast, setTab, drop],
+    [addStep, byId, open, isPro, toast, setTab, drop, t],
   );
 
   const activeFilter = filters.find((f) => f.id === filter) ?? shelves[0];
   const sectionTitle = searching
-    ? 'Résultats'
+    ? t.home.results
     : filter === 'tout'
       ? isPro
-        ? 'Catalogue professionnel'
-        : 'Tout l’étal'
+        ? t.home.proCatalog
+        : t.home.wholeStall
       : filter === 'saison'
-        ? `De saison en ${MONTHS[month - 1]}`
+        ? t.home.inSeasonIn(monthName)
         : filter === 'favoris'
-          ? 'Mes favoris'
+          ? t.home.myFavorites
         : activeFilter.label;
 
   const searchField = (
@@ -309,10 +312,10 @@ export function HomeScreen() {
         onChangeText={setQuery}
         placeholder={
           roomy && searchWide
-            ? 'Mangue, melon, Sénégal…'
+            ? t.home.searchLong
             : roomy || searchWide
-              ? 'Mangue, melon…'
-              : 'Rechercher'
+              ? t.home.searchShort
+              : t.common.search
         }
         placeholderTextColor={C.textFaint}
         style={styles.searchInput}
@@ -330,7 +333,7 @@ export function HomeScreen() {
         }}
         autoCorrect={false}
         autoCapitalize="none"
-        accessibilityLabel="Rechercher un fruit ou un légume"
+        accessibilityLabel={t.home.searchLabel}
       />
       {searching && (
         <Pressable
@@ -338,7 +341,7 @@ export function HomeScreen() {
           onPress={() => setQuery('')}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Effacer la recherche"
+          accessibilityLabel={t.home.clearSearch}
         >
           <Ionicons name="close-circle" size={21} color={C.textDim} />
         </Pressable>
@@ -367,7 +370,7 @@ export function HomeScreen() {
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`Rayon ${f.label}`}
+              accessibilityLabel={t.home.aisle(f.label)}
               style={({ pressed }) => [styles.filter, pressed && { opacity: 0.7 }]}
             >
               {f.id === 'favoris' ? (
@@ -439,7 +442,7 @@ export function HomeScreen() {
                 <View style={{ flex: 1 }} />
                 <RoundButton
                   icon="search"
-                  label="Ouvrir la recherche"
+                  label={t.home.openSearch}
                   onPress={() => {
                     tick();
                     searchOpenedAt.current = Date.now();
@@ -452,9 +455,9 @@ export function HomeScreen() {
             )}
             <RoundButton
               icon="notifications-outline"
-              label="Notifications"
+              label={t.home.notifications}
               badge={unread.length}
-              badgeNoun={['non lue', 'non lues']}
+              badgeLabel={t.home.badge.unread}
               alert
               onPress={() => nav.navigate('Notifications')}
               size={48}
@@ -464,7 +467,7 @@ export function HomeScreen() {
 
           {!searching && !hasHero && (
             <Text style={[styles.poster, isPro && { marginBottom: 14 }]} accessibilityRole="header">
-              LE MARCHÉ
+              {t.home.poster}
             </Text>
           )}
           {filtersList}
@@ -474,7 +477,7 @@ export function HomeScreen() {
       {isPro && !searching && (
         <View style={styles.proBar}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.proTitle}>Prix de gros</Text>
+            <Text style={styles.proTitle}>{t.home.wholesaleTitle}</Text>
             <Text style={styles.proHelp}>{proRulesText(rules, usesModes)}</Text>
             <Text style={styles.proHelp}>
               {incoterm} : {INCOTERM_SHORT[incoterm].toLowerCase()}
@@ -491,10 +494,10 @@ export function HomeScreen() {
         <View>
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle} accessibilityRole="header">
-              En ce moment
+              {t.home.rightNow}
             </Text>
             <View style={styles.monthChip}>
-              <Text style={styles.monthChipText}>{MONTHS[month - 1]}</Text>
+              <Text style={styles.monthChipText}>{monthName}</Text>
             </View>
           </View>
           <KeepsOwnSwipes>
@@ -515,7 +518,7 @@ export function HomeScreen() {
           {sectionTitle}
         </Text>
         <Text style={styles.count}>
-          {list.length} produit{list.length > 1 ? 's' : ''}
+          {t.home.productCount(list.length)}
         </Text>
       </View>
     </View>
@@ -551,15 +554,17 @@ export function HomeScreen() {
         ListEmptyComponent={
           <View style={{ marginTop: 30 }}>
             <EmptyState
-              title={filter === 'favoris' && !searching ? 'Pas encore de favoris' : 'Rien à ce nom-là'}
+              title={filter === 'favoris' && !searching ? t.home.noFavoritesTitle : t.home.nothingNamed}
               body={
                 searching
-                  ? `Aucun produit ne correspond à « ${query.trim()} »${filter === 'tout' ? '. Essayez un autre mot.' : ' dans ce rayon. Essayez un autre mot ou parcourez tout l’étal.'}`
+                  ? filter === 'tout'
+                    ? t.home.noMatch(query.trim())
+                    : t.home.noMatchInAisle(query.trim())
                   : filter === 'favoris'
-                    ? 'Touchez le cœur d’un produit pour le retrouver ici.'
-                    : 'Ce rayon est vide pour le moment.'
+                    ? t.home.favoritesHint
+                    : t.home.emptyAisle
               }
-              cta="Voir tout l’étal"
+              cta={t.home.seeWholeStall}
               onPress={() => {
                 setQuery('');
                 setFilter('tout');

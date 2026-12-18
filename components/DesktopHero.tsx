@@ -23,6 +23,7 @@ import { Pressable } from './Tap';
 import { ratioOf } from '../lib/ratios';
 import { useStore } from '../lib/store';
 import { C, CLIP, F, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
 
 const HEIGHT = 420;
 const AUTO_MS = 7000;
@@ -36,9 +37,12 @@ const AUTO_MS = 7000;
 export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: string) => void }) {
   // Annonces et produits publiés par la tour (comme le bandeau du téléphone).
   const { campaigns, byId } = useStore();
+  const { t, lang } = useT();
   const slides = useMemo(
     () => buildSlides(campaigns, byId).filter((s): s is typeof s & { id: string; back: Product } => !!s.id && !!s.back),
-    [campaigns, byId],
+    // Surtitres et boutons par défaut : ils suivent la langue affichée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [campaigns, byId, lang],
   );
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -138,7 +142,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
           {slide.back.origin}
         </Text>
         <Text style={[styles.place, { right: artW - (cx + rx) - 12, top: base + 12 }]}>
-          Votre table
+          {t.home.hero.yourTable}
         </Text>
         <Animated.View
           key={`img-${slide.id}`}
@@ -192,7 +196,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
             onPress={() => go(index - 1)}
             scaleTo={0.9}
             accessibilityRole="button"
-            accessibilityLabel="Campagne précédente"
+            accessibilityLabel={t.home.hero.prevCampaign}
             style={styles.arrow}
           >
             <Ionicons name="chevron-back" size={18} color={C.text} />
@@ -205,7 +209,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
               feedback="none"
               accessibilityRole="button"
               accessibilityState={{ selected: i === index }}
-              accessibilityLabel={`Afficher la campagne ${i + 1} sur ${slides.length}`}
+              accessibilityLabel={t.home.hero.showCampaign(i + 1, slides.length)}
               style={[styles.mark, i === index && styles.markOn]}
             />
           ))}
@@ -213,7 +217,7 @@ export function DesktopHero({ width, onOpen }: { width: number; onOpen: (id: str
             onPress={() => go(index + 1)}
             scaleTo={0.9}
             accessibilityRole="button"
-            accessibilityLabel="Campagne suivante"
+            accessibilityLabel={t.home.hero.nextCampaign}
             style={styles.arrow}
           >
             <Ionicons name="chevron-forward" size={18} color={C.text} />

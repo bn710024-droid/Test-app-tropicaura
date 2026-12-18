@@ -3,13 +3,15 @@ import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Product } from '../lib/data';
 import { money } from '../lib/format';
-import { leftText, progressText, promoTag, themeOf, type Promo, type PromoProgress } from '../lib/promotions';
+import { type Promo, type PromoProgress } from '../lib/promotions';
+import { leftText, progressText, promoTag, themeOf } from '../lib/sharedWords';
 import { C, F, R, SCENE_CARD } from '../lib/theme';
+import { tNow, useT } from '../lib/i18n';
 
 /** Surtitre d'une affiche : le temps fort, sauf s'il répète le nom de la promotion. */
 export const kickerOf = (p: Promo) => {
   const label = themeOf(p.theme).label;
-  return p.name.toLowerCase().includes(label.toLowerCase()) ? 'Offre à durée limitée' : label;
+  return p.name.toLowerCase().includes(label.toLowerCase()) ? tNow().home.promo.limitedOffer : label;
 };
 
 /** Étiquette « −20 % » posée sur la photo d'un produit remisé. */
@@ -24,9 +26,10 @@ export function PromoBadge({ product: p }: { product: Product }) {
 
 /** Prix normal, barré. */
 export function WasPrice({ product: p, style }: { product: Product; style?: TextStyle }) {
+  const { t } = useT();
   if (p.was === undefined) return null;
   return (
-    <Text style={[styles.was, style]} numberOfLines={1} accessibilityLabel={`au lieu de ${money(p.was, p.currency)}`}>
+    <Text style={[styles.was, style]} numberOfLines={1} accessibilityLabel={t.home.promo.wasPrice(money(p.was, p.currency))}>
       {money(p.was, p.currency)}
     </Text>
   );
@@ -34,6 +37,7 @@ export function WasPrice({ product: p, style }: { product: Product; style?: Text
 
 /** Compte à rebours, relu chaque demi-minute. */
 export function Countdown({ endsAt, color = C.text }: { endsAt: string | null; color?: string }) {
+  const { t } = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -43,7 +47,7 @@ export function Countdown({ endsAt, color = C.text }: { endsAt: string | null; c
   return (
     <View style={styles.clock}>
       <Ionicons name="time-outline" size={14} color={color} />
-      <Text style={styles.clockText}>Encore {leftText(endsAt, now)}</Text>
+      <Text style={styles.clockText}>{t.home.promo.left(leftText(endsAt, now))}</Text>
     </View>
   );
 }

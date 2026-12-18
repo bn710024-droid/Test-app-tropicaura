@@ -1,18 +1,27 @@
 /**
  * Suivi de commande : quelle scène, quel titre, quelles pastilles pour un statut.
- * Copie à l'identique du site (`site/src/lib/suivi/model.ts`).
+ * Copie du site (`site/src/lib/suivi/model.ts`) ; dans l'application, les libellés suivent la
+ * langue affichée (identifiants des statuts inchangés).
  */
+import { tNow } from '../i18n';
 
 export type Step = 'attente' | 'confirmee' | 'preparation' | 'expediee' | 'livree' | 'annulee';
 export type Transport = 'moto' | 'avion' | 'bateau';
 export type SceneId = 'S0' | 'S1' | 'S2' | 'S3A' | 'S3B' | 'S3C' | 'S4';
 
 /** Les 4 pastilles de la ligne d'étapes (l'attente de validation n'en a pas). */
-export const DOTS: { id: Step; label: string; icon: 'check' | 'box' | Transport | 'home' }[] = [
-  { id: 'confirmee', label: 'Validée', icon: 'check' },
-  { id: 'preparation', label: 'Préparation', icon: 'box' },
-  { id: 'expediee', label: 'En route', icon: 'moto' },
-  { id: 'livree', label: 'Livrée', icon: 'home' },
+const dot = (id: Step, key: 'confirmee' | 'preparation' | 'onTheWay' | 'livree', icon: 'check' | 'box' | Transport | 'home') => ({
+  id,
+  icon,
+  get label() {
+    return tNow().orders.track.step[key];
+  },
+});
+export const DOTS: readonly { readonly id: Step; readonly label: string; readonly icon: 'check' | 'box' | Transport | 'home' }[] = [
+  dot('confirmee', 'confirmee', 'check'),
+  dot('preparation', 'preparation', 'box'),
+  dot('expediee', 'onTheWay', 'moto'),
+  dot('livree', 'livree', 'home'),
 ];
 
 const FLOW: Step[] = ['attente', 'confirmee', 'preparation', 'expediee', 'livree'];
@@ -60,20 +69,21 @@ export function sceneOf(status: Step, transport: Transport): SceneSpec {
 
 /** Titre d'étape, affiché par l'application (jamais dans l'image). */
 export function stepTitle(status: Step, transport: Transport, pro: boolean): string {
+  const k = tNow().orders.title;
   switch (status) {
     case 'attente':
-      return pro ? 'Demande en cours' : 'En validation';
+      return pro ? k.requestPending : k.attente;
     case 'confirmee':
       // Mêmes mots que la ligne d'étapes (« Validée ») pour tous les clients.
-      return 'Commande validée';
+      return k.confirmee;
     case 'preparation':
-      return 'En préparation';
+      return k.preparation;
     case 'expediee':
-      return transport === 'moto' ? 'Votre livreur est en route' : transport === 'bateau' ? 'Votre commande est en mer' : 'Votre commande est en vol';
+      return transport === 'moto' ? k.moto : transport === 'bateau' ? k.bateau : k.avion;
     case 'livree':
-      return 'Commande livrée';
+      return k.livree;
     default:
-      return 'Commande annulée';
+      return k.annulee;
   }
 }
 

@@ -6,6 +6,7 @@ import { Pressable } from './Tap';
 import { C, F, MAX_WIDTH } from '../lib/theme';
 import { play } from '../lib/sounds';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 /** Une fenêtre qui s'ouvre ou se referme s'entend, très doucement. */
 export function useSheetSound(visible: boolean) {
@@ -30,6 +31,7 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const { bottom, height } = useFrame();
+  const { t } = useT();
   useSheetSound(visible);
   return (
     <Modal
@@ -48,7 +50,7 @@ export function Sheet({
           style={[StyleSheet.absoluteFill, styles.scrim]}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Fermer"
+          accessibilityLabel={t.common.close}
         />
         <Animated.View
           entering={SlideInDown.duration(260)}
@@ -64,7 +66,7 @@ export function Sheet({
               hitSlop={10}
               scaleTo={0.9}
               accessibilityRole="button"
-              accessibilityLabel="Fermer"
+              accessibilityLabel={t.common.close}
               style={styles.close}
             >
               <Ionicons name="close" size={20} color={C.text} />

@@ -16,6 +16,8 @@ import type {
 } from './schema';
 import { proOffersFor, proOffersOnRequest } from '../pro';
 import { SHOW_ALL_PRODUCTS } from '../config';
+import { langNow, tNow } from '../i18n';
+import { fr } from '../i18n/fr';
 
 /**
  * Du catalogue (données) aux produits affichés (écrans). C'est le seul endroit qui connaît les
@@ -60,23 +62,37 @@ function shelfImage(photo: { url: string } | { asset: string } | null | undefine
  */
 export function shelvesOf(doc: CatalogDocument): Shelf[] {
   if (!doc.categories || doc.categories.length === 0) {
-    return FILTERS.map((f) => ({ id: f.id, label: f.label, pro: true }));
+    return FILTERS.map((f) => named(f.id, '', { id: f.id, pro: true }));
   }
   return [
-    { id: 'tout', label: doc.filters?.all.label || 'Tout', ...shelfImage(doc.filters?.all.image), pro: true },
-    {
-      id: 'saison',
-      label: doc.filters?.season.label || 'De saison',
-      ...shelfImage(doc.filters?.season.image),
-      pro: true,
-    },
-    ...doc.categories.map((c) => ({
-      id: c.id,
-      label: c.label || CATEGORY_LABEL[c.id] || c.id,
-      ...shelfImage(c.image),
-      pro: c.pro,
-    })),
+    named('tout', doc.filters?.all.label, { id: 'tout', ...shelfImage(doc.filters?.all.image), pro: true }, doc.translations?.categories?.tout),
+    named('saison', doc.filters?.season.label, { id: 'saison', ...shelfImage(doc.filters?.season.image), pro: true }, doc.translations?.categories?.saison),
+    ...doc.categories.map((c) => named(c.id, c.label, { id: c.id, ...shelfImage(c.image), pro: c.pro }, doc.translations?.categories?.[c.id])),
   ];
+}
+
+type ShelfName = keyof ReturnType<typeof tNow>['home']['categories'];
+const isShelfName = (id: string): id is ShelfName => id in tNow().home.categories;
+
+/**
+ * Nom d'un rayon, relu à chaque affichage (il suit la langue choisie) :
+ *  - en français : le nom réglé dans la tour, sinon celui de l'application ;
+ *  - ailleurs : la traduction envoyée par la tour (saisie par l'équipe, ou nom par défaut traduit) ;
+ *    sinon, si l'équipe a gardé le nom d'origine, celui de l'application ; sinon le nom de l'équipe.
+ */
+function named(id: string, own: string | undefined, rest: Omit<Shelf, 'label'>, tr?: Partial<Record<string, string>>): Shelf {
+  return {
+    ...rest,
+    get label() {
+      const lang = langNow();
+      const local = isShelfName(id) ? tNow().home.categories[id] : undefined;
+      if (lang === 'fr') return own || local || CATEGORY_LABEL[id as CategoryId] || id;
+      const fromTower = tr?.[lang];
+      if (fromTower) return fromTower;
+      const keptDefault = !own || (isShelfName(id) && own === fr.home.categories[id]);
+      return (keptDefault ? local : own) || own || CATEGORY_LABEL[id as CategoryId] || id;
+    },
+  };
 }
 
 const FALLBACK_PHOTO: Photo = require('../../assets/decor/leaf.webp');

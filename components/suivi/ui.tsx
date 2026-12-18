@@ -11,6 +11,7 @@ import { DOTS, rankOf, telLink, waLink, type Step, type Transport } from '../../
 import { tick } from '../../lib/haptics';
 import { C, F, R } from '../../lib/theme';
 import { spring } from '../../lib/spring';
+import { localeNow, useT } from '../../lib/i18n';
 
 /**
  * Éléments de la page « Commande en cours » (§ 2.2 et § 5.1) : ligne d'étapes compacte, bloc
@@ -23,7 +24,7 @@ const hour = (iso?: string) => {
   if (Number.isNaN(d.getTime())) return '';
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   if (new Date().toDateString() === d.toDateString()) return time;
-  return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${time}`;
+  return `${d.toLocaleDateString(localeNow(), { day: 'numeric', month: 'short' })} ${time}`;
 };
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -33,14 +34,16 @@ const iconOf = (id: Step, transport: Transport): Icon =>
 /** 4 pastilles : l'étape en cours en cercle plein de 36 px avec son icône, les autres de 12 px. */
 export function StepDots({ status, transport, times }: { status: Step; transport: Transport; times: Partial<Record<Step, string>> }) {
   const reached = rankOf(status);
+  const { t } = useT();
+  const k = t.orders.ui;
   return (
-    <View style={styles.dots} accessibilityRole="list" accessibilityLabel="Étapes de la commande">
+    <View style={styles.dots} accessibilityRole="list" accessibilityLabel={k.steps}>
       {DOTS.map((d, i) => {
         const r = rankOf(d.id);
         const done = r <= reached;
         const current = r === reached;
         return (
-          <View key={d.id} style={styles.dot} accessibilityLabel={`${d.label}${current ? ', étape en cours' : done ? ', terminée' : ''}`}>
+          <View key={d.id} style={styles.dot} accessibilityLabel={k.dotLabel(d.label, current, done)}>
             {i > 0 && <View style={[styles.link, { backgroundColor: done ? C.leaf : 'rgba(255,255,255,0.12)' }]} />}
             <View style={styles.dotBox}>
               {current ? (
@@ -68,15 +71,17 @@ export function StepDots({ status, transport, times }: { status: Step; transport
 
 /** Bloc livreur (étape « En route » seulement). */
 export function CourierBlock({ courier, etaMin }: { courier: { name: string; phone: string }; etaMin?: number }) {
+  const { t } = useT();
+  const k = t.orders.ui;
   return (
     <View style={styles.card}>
-      <Text style={styles.over}>VOTRE LIVREUR</Text>
+      <Text style={styles.over}>{k.yourCourier}</Text>
       <Text style={styles.courier} numberOfLines={1}>
         {courier.name}
       </Text>
-      {etaMin ? <Text style={styles.eta}>Arrive dans ~{etaMin} min</Text> : null}
+      {etaMin ? <Text style={styles.eta}>{k.eta(etaMin)}</Text> : null}
       <View style={styles.row}>
-        <PrimaryButton label="Appeler" icon="call" onPress={() => Linking.openURL(telLink(courier.phone))} style={{ flex: 1 }} />
+        <PrimaryButton label={k.call} icon="call" onPress={() => Linking.openURL(telLink(courier.phone))} style={{ flex: 1 }} />
         <GhostButton label="WhatsApp" icon="logo-whatsapp" onPress={() => Linking.openURL(waLink(courier.phone))} style={{ flex: 1 }} />
       </View>
     </View>
@@ -105,17 +110,19 @@ export function Collapsible({ title, children }: { title: string; children: Reac
 export function CourierNote({ initial, editable, onSave }: { initial: string; editable: boolean; onSave: (text: string) => Promise<boolean> }) {
   const [text, setText] = useState(initial);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const { t } = useT();
+  const k = t.orders.ui;
   if (!editable) {
     return initial ? (
       <View style={{ marginTop: 14 }}>
-        <Text style={styles.over}>NOTE POUR LE LIVREUR</Text>
-        <Text style={styles.noteText}>« {initial} »</Text>
+        <Text style={styles.over}>{k.noteOver}</Text>
+        <Text style={styles.noteText}>{t.orders.quote(initial)}</Text>
       </View>
     ) : null;
   }
   return (
     <View style={{ marginTop: 14 }}>
-      <Text style={styles.over}>NOTE POUR LE LIVREUR</Text>
+      <Text style={styles.over}>{k.noteOver}</Text>
       <TextInput
         value={text}
         onChangeText={(v) => {
@@ -124,17 +131,17 @@ export function CourierNote({ initial, editable, onSave }: { initial: string; ed
         }}
         maxLength={200}
         multiline
-        placeholder="Code du portail, étage, repère…"
+        placeholder={k.notePlaceholder}
         placeholderTextColor={C.textFaint}
         style={styles.input}
-        accessibilityLabel="Note pour le livreur"
+        accessibilityLabel={k.noteLabel}
       />
       <View style={[styles.row, { alignItems: 'center', justifyContent: 'space-between' }]}>
         <Text style={styles.count}>{text.length}/200</Text>
-        {state === 'saved' && <Text style={[styles.eta, { marginTop: 0 }]}>Enregistrée</Text>}
-        {state === 'error' && <Text style={styles.error}>Envoi impossible</Text>}
+        {state === 'saved' && <Text style={[styles.eta, { marginTop: 0 }]}>{k.saved}</Text>}
+        {state === 'error' && <Text style={styles.error}>{k.sendFailed}</Text>}
         <PrimaryButton
-          label="Enregistrer"
+          label={t.common.save}
           loading={state === 'saving'}
           disabled={text.trim() === initial.trim()}
           onPress={async () => {
@@ -151,6 +158,7 @@ export function CourierNote({ initial, editable, onSave }: { initial: string; ed
 /** Étoile : même saut que le cœur des favoris (0,72 en 80 ms, puis ressort). */
 function Star({ on, n, onPress }: { on: boolean; n: number; onPress: () => void }) {
   const scale = useSharedValue(1);
+  const { t } = useT();
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Pressable
@@ -162,7 +170,7 @@ function Star({ on, n, onPress }: { on: boolean; n: number; onPress: () => void 
       }}
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
-      accessibilityLabel={`${n} étoile${n > 1 ? 's' : ''}`}
+      accessibilityLabel={t.orders.ui.stars(n)}
       style={styles.star}
     >
       <Animated.View style={style}>
@@ -183,6 +191,8 @@ export function RatingSheet({ reference, account, onSend }: { reference: string;
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'error'>('idle');
+  const { t } = useT();
+  const k = t.orders.ui;
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -196,7 +206,7 @@ export function RatingSheet({ reference, account, onSend }: { reference: string;
     };
   }, [key]);
   return (
-    <Sheet visible={open} onClose={() => setOpen(false)} title="Notez la livraison">
+    <Sheet visible={open} onClose={() => setOpen(false)} title={k.rateTitle}>
       <View style={styles.stars} accessibilityRole="radiogroup">
         {[1, 2, 3, 4, 5].map((n) => (
           <Star key={n} n={n} on={n <= stars} onPress={() => setStars(n)} />
@@ -207,17 +217,17 @@ export function RatingSheet({ reference, account, onSend }: { reference: string;
         onChangeText={(v) => setComment(v.slice(0, 300))}
         maxLength={300}
         multiline
-        placeholder="Un mot pour le livreur (facultatif)"
+        placeholder={k.commentPlaceholder}
         placeholderTextColor={C.textFaint}
         style={styles.input}
-        accessibilityLabel="Commentaire"
+        accessibilityLabel={k.comment}
       />
       <Text style={[styles.count, { textAlign: 'right' }]}>{comment.length}/300</Text>
-      {state === 'error' && <Text style={[styles.error, { textAlign: 'center' }]}>Envoi impossible, réessayez.</Text>}
+      {state === 'error' && <Text style={[styles.error, { textAlign: 'center' }]}>{k.sendRetry}</Text>}
       <View style={[styles.row, { marginTop: 12 }]}>
-        <GhostButton label="Plus tard" onPress={() => setOpen(false)} style={{ flex: 1 }} />
+        <GhostButton label={k.later} onPress={() => setOpen(false)} style={{ flex: 1 }} />
         <PrimaryButton
-          label="Envoyer"
+          label={t.common.send}
           disabled={stars === 0}
           loading={state === 'sending'}
           onPress={async () => {

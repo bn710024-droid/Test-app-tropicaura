@@ -18,6 +18,7 @@ import { useStore } from '../lib/store';
 import { C, F, V } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import type { TeamVideo } from '../lib/videos';
+import { useT } from '../lib/i18n';
 
 type Row = { kind: 'video'; id: string; video: TeamVideo } | { kind: 'end'; id: string };
 type Open = { what: 'comments' | 'products'; id: string };
@@ -66,6 +67,7 @@ export function Reels({ active, top, topic, jump, onAll }: {
   const nav = useNavigation<Nav>();
   const { account, byId, videos, likes, comments, markWatched, toggleLike, addComment, removeComment } = useStore();
   const { width, bottom } = useFrame();
+  const { t } = useT();
   const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -159,9 +161,9 @@ export function Reels({ active, top, topic, jump, onAll }: {
       {rows.length === 0 ? (
         <View style={{ paddingTop: top + 60 }}>
           <EmptyState
-            title={all ? 'Aucune vidéo pour l’instant' : `Pas encore de vidéo dans ${label}`}
-            body="Les vidéos publiées par notre équipe apparaîtront ici."
-            {...(all ? null : { cta: 'Voir toutes les vidéos', onPress: onAll })}
+            title={all ? t.videos.noneYet : t.videos.noneIn(label)}
+            body={t.videos.noneBody}
+            {...(all ? null : { cta: t.videos.seeAll, onPress: onAll })}
           />
         </View>
       ) : height > 0 ? (
@@ -185,7 +187,7 @@ export function Reels({ active, top, topic, jump, onAll }: {
           initialNumToRender={2}
           maxToRenderPerBatch={2}
           windowSize={3}
-          accessibilityLabel="Vidéos de notre équipe"
+          accessibilityLabel={t.videos.teamVideos}
           renderItem={({ item, index: i }) =>
             item.kind === 'video' ? (
               <ReelItem
@@ -209,11 +211,11 @@ export function Reels({ active, top, topic, jump, onAll }: {
               <View style={[styles.end, { width, height, paddingTop: top, paddingBottom: bottom + BAR_SPACE }]}>
                 <Ionicons name="checkmark-done" size={36} color={V.sun} />
                 <Text style={styles.endTitle} accessibilityRole="header">
-                  Vous avez tout vu
+                  {t.videos.allSeen}
                 </Text>
-                <Text style={styles.endText}>{all ? 'De nouvelles vidéos arrivent bientôt.' : `C’est tout pour ${label}. D’autres vidéos vous attendent.`}</Text>
+                <Text style={styles.endText}>{all ? t.videos.moreSoon : t.videos.endOf(label)}</Text>
                 <PrimaryButton
-                  label={all ? 'Revoir depuis le début' : 'Voir toutes les vidéos'}
+                  label={all ? t.videos.restart : t.videos.seeAll}
                   icon={all ? 'refresh' : 'play'}
                   onPress={() => (all ? listRef.current?.scrollToOffset({ offset: 0, animated: true }) : onAll())}
                   style={{ marginTop: 24, alignSelf: 'stretch', backgroundColor: V.sun }}
@@ -224,7 +226,7 @@ export function Reels({ active, top, topic, jump, onAll }: {
         />
       ) : null}
 
-      <HalfSheet visible={open?.what === 'comments' && !!current} onClose={close} title="Commentaires">
+      <HalfSheet visible={open?.what === 'comments' && !!current} onClose={close} title={t.videos.comments}>
         {current && (
           <Comments
             list={comments[current.id] ?? []}
@@ -235,7 +237,7 @@ export function Reels({ active, top, topic, jump, onAll }: {
           />
         )}
       </HalfSheet>
-      <HalfSheet visible={open?.what === 'products' && !!current} onClose={close} title="Dans cette vidéo">
+      <HalfSheet visible={open?.what === 'products' && !!current} onClose={close} title={t.videos.inThisVideo}>
         <ProductList
           products={productsOf(current)}
           onOpen={(id) => {

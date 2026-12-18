@@ -29,6 +29,7 @@ import { SWIPE_FORWARD } from '../lib/config';
 import { TabId, useStore, useTab } from '../lib/store';
 import { C, CLIP, F } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 import { tick } from '../lib/haptics';
 import { CartScreen } from './CartScreen';
 import { HomeScreen } from './HomeScreen';
@@ -202,6 +203,7 @@ export function MainScreen() {
   const { setTab, cartCount, newVideoCount, hydrated, isPro } = useStore();
   const tab = useTab();
   const { width, desktop } = useFrame();
+  const { t } = useT();
   const focused = useIsFocused();
   const order = isPro ? PRO : RETAIL;
   const count = order.length;
@@ -537,7 +539,7 @@ export function MainScreen() {
         <Backdrop />
         <Text style={styles.brand}>Tropicaura</Text>
         <ActivityIndicator color={C.leaf} style={{ marginTop: 18 }} />
-        <Text style={styles.loadingText}>On dresse l’étal…</Text>
+        <Text style={styles.loadingText}>{t.home.loading}</Text>
       </View>
     );
   }

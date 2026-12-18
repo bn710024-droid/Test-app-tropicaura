@@ -1,3 +1,5 @@
+import { langNow, localeNow, tNow } from './i18n';
+
 export type Country = { code: string; name: string };
 
 /** Pays et territoires (codes ISO 3166-1, noms français), triés par ordre alphabétique. */
@@ -252,7 +254,47 @@ const NAME: Record<string, string> = Object.fromEntries(COUNTRIES.map((c) => [c.
 export const isCountry = (code: string | null | undefined): code is string =>
   !!code && code in NAME;
 
-export const countryName = (code: string) => NAME[code] ?? code;
+/** Nom français du pays : la forme envoyée à notre équipe (jamais traduite). */
+export const countryNameFr = (code: string) => NAME[code] ?? code;
+
+const displayCache: Record<string, Intl.DisplayNames | null> = {};
+
+/** Noms de pays dans la langue affichée ; absent (ancien moteur) : `null`, le français s'affiche. */
+function regionNames(): Intl.DisplayNames | null {
+  const locale = localeNow();
+  if (!(locale in displayCache)) {
+    try {
+      displayCache[locale] = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames([locale], { type: 'region' }) : null;
+    } catch {
+      displayCache[locale] = null;
+    }
+  }
+  return displayCache[locale];
+}
+
+/** Nom du pays dans la langue affichée (à l'écran seulement). */
+export const countryName = (code: string) => {
+  if (langNow() === 'fr' || !code) return countryNameFr(code);
+  try {
+    const name = regionNames()?.of(code);
+    return name && name !== code ? name : countryNameFr(code);
+  } catch {
+    return countryNameFr(code);
+  }
+};
+
+/** Liste des pays pour un sélecteur, noms dans la langue affichée, triés selon cette langue. */
+export function countryList(): Country[] {
+  if (langNow() === 'fr') return COUNTRIES;
+  const locale = localeNow();
+  return COUNTRIES.map((c) => ({ code: c.code, name: countryName(c.code) })).sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+/** Nom d'une zone de transport dans la langue affichée (« Europe », « Reste du monde »…). */
+export const zoneName = (zone: Pick<TransportZone, 'id' | 'label'>) => {
+  const zones = tNow().checkout.zones as Record<string, string>;
+  return zones[zone.id] ?? zone.label;
+};
 
 // ───────────── Transport au départ du Sénégal
 // Forfait par zone de destination, en euros. Réglé dans la tour (Réglages › Transport) et publié

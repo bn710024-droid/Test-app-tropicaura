@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { KeepsOwnSwipes } from '../PageSwipe';
 import type { OrderItem } from '../../lib/suivi/items';
 import { C, F } from '../../lib/theme';
+import { tNow } from '../../lib/i18n';
 
 /**
  * Produits d'une commande en rangée qui glisse de côté : photos détourées, sans cadre, quantité
@@ -12,7 +13,7 @@ import { C, F } from '../../lib/theme';
 export function WareStrip({ order, size = 84, padding, style }: { order: OrderItem; size?: number; padding: number; style?: StyleProp<ViewStyle> }) {
   return (
     <KeepsOwnSwipes style={style}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, { paddingHorizontal: padding, gap: Math.round(size * 0.2) }]} accessibilityLabel="Produits de la commande">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, { paddingHorizontal: padding, gap: Math.round(size * 0.2) }]} accessibilityLabel={tNow().orders.ui.wares}>
         {order.wares.map((w, i) => (
           <View key={w.key} style={{ width: size + 4, alignItems: 'center' }}>
             <Image source={w.src as number} style={{ width: size, height: size }} contentFit="contain" accessible={false} />

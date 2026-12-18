@@ -8,6 +8,8 @@
  * pays. Prix absent (`null`) : « Prix sur demande ». La devise de l'acheteur est celle du groupe
  * du pays de son COMPTE.
  */
+import { tNow } from './i18n';
+
 export type ProGroupId = 'eu' | 'na' | 'af' | 'monde';
 export type ProCurrency = 'EUR' | 'USD' | 'XOF';
 export type ProStatus = 'disponible' | 'bientot' | 'programme' | 'hors_saison';
@@ -43,12 +45,10 @@ export type ProSheetDoc = {
 };
 export type ProGroups = { countries: { eu: string[]; na: string[]; af: string[] }; fallback: 'monde' };
 
-export const PRO_STATUS_LABEL: Record<ProStatus, string> = {
-  disponible: 'Disponible',
-  bientot: 'Bientôt',
-  programme: 'Sur programme',
-  hors_saison: 'Hors saison',
-};
+/** Libellé d'un statut d'offre (identifiant réglé dans la tour), dans la langue affichée. */
+export const PRO_STATUS_LABEL: Readonly<Record<ProStatus, string>> = new Proxy({} as Record<ProStatus, string>, {
+  get: (_, key) => tNow().pro.status[key as ProStatus],
+});
 const CURRENCY: Record<ProGroupId, ProCurrency> = { eu: 'EUR', na: 'USD', af: 'XOF', monde: 'USD' };
 
 /** Copie de secours des groupes (catalogue sans `proGroups`). La tour reste la source. */

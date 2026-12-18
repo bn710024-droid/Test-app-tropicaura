@@ -277,6 +277,8 @@ export type CatalogDocument = {
   categories?: CatalogCategory[];
   /** Filtres publiés (schema 2) ; absents : « Tout » et « De saison » de l'application. */
   filters?: CatalogFilters;
+  /** Traductions saisies dans la tour (et noms de rayons par défaut) : `{ products: { id: { en: {…} } }, categories: { id: { en: '…' } } }`. */
+  translations?: CatalogTranslations;
   /** Photos des pages et du suivi réglées dans la tour ; absentes : celles de l'application. */
   scenes?: CatalogScenes;
   /** Moyens de paiement publiés (schema 2) ; absents : ceux de l'application. */
@@ -862,3 +864,6 @@ export function forCountry(doc: CatalogDocument, country: string | null): Catalo
   });
   return changed ? { ...doc, products } : doc;
 }
+
+export type ProductTranslationFields = { name?: string; variety?: string; origin?: string; description?: string };
+export type CatalogTranslations = { products: Record<string, Partial<Record<string, ProductTranslationFields>>>; categories: Record<string, Partial<Record<string, string>>> };

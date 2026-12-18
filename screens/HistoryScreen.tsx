@@ -13,6 +13,7 @@ import { useOrderItems, type OrderItem } from '../lib/suivi/items';
 import { isLive } from '../lib/suivi/model';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
+import { localeNow, useT } from '../lib/i18n';
 
 /**
  * Historique (§ 2.1) : une commande livrée ou annulée par bloc, la plus récente en premier, 20 par
@@ -21,9 +22,10 @@ import { useFrame } from '../lib/useFrame';
  */
 
 const PAGE = 20;
-const day = (ms: number) => new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const day = (ms: number) => new Date(ms).toLocaleDateString(localeNow(), { day: 'numeric', month: 'short' });
 
 function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
+  const { t } = useT();
   const cancelled = o.status === 'annulee';
   return (
     <View testID="history-row" style={styles.block}>
@@ -31,7 +33,7 @@ function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
           {/* « Commande » au-dessus, le numéro sur une ligne : il ne se coupe jamais en deux. */}
-          <Text style={styles.refOver}>COMMANDE</Text>
+          <Text style={styles.refOver}>{t.orders.orderOver}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
           <Text style={styles.ref} numberOfLines={1}>
@@ -39,7 +41,7 @@ function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
           </Text>
           {cancelled && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>Annulée</Text>
+              <Text style={styles.badgeText}>{t.orders.cancelled}</Text>
             </View>
           )}
         </View>
@@ -48,9 +50,9 @@ function Row({ o, onAgain }: { o: OrderItem; onAgain: () => void }) {
         </Text>
       </View>
       {o.canReorder && (
-        <Pressable onPress={onAgain} accessibilityRole="button" accessibilityLabel={`Recommander ${o.ref}`} style={styles.again}>
+        <Pressable onPress={onAgain} accessibilityRole="button" accessibilityLabel={t.orders.reorderLabel(o.ref)} style={styles.again}>
           <Ionicons name="refresh" size={15} color={C.text} />
-          <Text style={styles.againText}>Recommander</Text>
+          <Text style={styles.againText}>{t.orders.reorder}</Text>
         </Pressable>
       )}
     </View>
@@ -63,6 +65,7 @@ export function HistoryScreen() {
   const nav = useNavigation<Nav>();
   const { isPro, reorder, setTab } = useStore();
   const toast = useToast();
+  const { t } = useT();
   const { top, bottom } = useFrame();
   const past = useOrderItems()
     .filter((o) => !isLive(o.status))
@@ -73,9 +76,9 @@ export function HistoryScreen() {
     <View style={styles.root}>
       <Backdrop />
       <View style={[styles.header, { paddingTop: top + 4 }]}>
-        <RoundButton icon="chevron-back" label="Retour" onPress={() => nav.goBack()} />
+        <RoundButton icon="chevron-back" label={t.common.back} onPress={() => nav.goBack()} />
         <Text style={styles.headerTitle} accessibilityRole="header">
-          HISTORIQUE
+          {t.orders.historyTitle}
         </Text>
         <View style={{ width: 46 }} />
       </View>
@@ -90,9 +93,9 @@ export function HistoryScreen() {
             o={item}
             onAgain={() => {
               reorder(item.lineSet);
-              toast(isPro ? 'Produits ajoutés à votre demande en cours' : 'Produits ajoutés à votre panier', {
+              toast(isPro ? t.orders.addedToRequest : t.orders.addedToCart, {
                 action: {
-                  label: 'Voir',
+                  label: t.orders.see,
                   onPress: () => {
                     setTab('cart');
                     nav.goBack();
@@ -102,11 +105,11 @@ export function HistoryScreen() {
             }}
           />
         )}
-        ListEmptyComponent={<Text style={styles.empty}>Aucune commande livrée ou annulée pour l’instant.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t.orders.historyEmpty}</Text>}
         ListFooterComponent={
           shown < past.length ? (
             <Pressable onPress={() => setShown((n) => n + PAGE)} accessibilityRole="button" style={styles.more}>
-              <Text style={styles.moreText}>Voir plus ({past.length - shown})</Text>
+              <Text style={styles.moreText}>{t.orders.seeMore(past.length - shown)}</Text>
             </Pressable>
           ) : null
         }

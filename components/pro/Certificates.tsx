@@ -7,19 +7,22 @@ import { liveCertificates, type ProCertificate } from '../../lib/pro';
 import { longDate } from '../../lib/proTrack';
 import { C, F, R } from '../../lib/theme';
 import { useFrame } from '../../lib/useFrame';
+import { tNow, useT } from '../../lib/i18n';
 
 const ZOOM = 2.4;
-const metaOf = (c: ProCertificate) => [c.until ? `Valable jusqu’au ${longDate(c.until)}` : '', c.holder ? `Au nom de ${c.holder}` : ''].filter(Boolean).join(' · ');
+const metaOf = (c: ProCertificate) => [c.until ? tNow().pro.cert.until(longDate(c.until)) : '', c.holder ? tNow().pro.cert.holder(c.holder) : ''].filter(Boolean).join(' · ');
 
 function Viewer({ certificate: c, onClose }: { certificate: ProCertificate; onClose: () => void }) {
   const { width, top, bottom } = useFrame();
   const [area, setArea] = useState(0);
   const [big, setBig] = useState(false);
+  const { t } = useT();
+  const k = t.pro.cert;
   const w = width - 40;
   const facts: [string, string][] = [
-    ...(c.number ? ([['Numéro', c.number]] as [string, string][]) : []),
-    ...(c.holder ? ([['Au nom de', c.holder]] as [string, string][]) : []),
-    ...(c.until ? ([['Valable jusqu’au', longDate(c.until)]] as [string, string][]) : []),
+    ...(c.number ? ([[k.numberKey, c.number]] as [string, string][]) : []),
+    ...(c.holder ? ([[k.holderKey, c.holder]] as [string, string][]) : []),
+    ...(c.until ? ([[k.untilKey, longDate(c.until)]] as [string, string][]) : []),
   ];
   return (
     <View style={[styles.viewer, { paddingTop: top + 14, paddingBottom: bottom + 16 }]}>
@@ -27,7 +30,7 @@ function Viewer({ certificate: c, onClose }: { certificate: ProCertificate; onCl
         <Text style={styles.viewerTitle} accessibilityRole="header" numberOfLines={2}>
           {c.name}
         </Text>
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" style={styles.close}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t.common.close} style={styles.close}>
           <Ionicons name="close" size={22} color={C.text} />
         </Pressable>
       </View>
@@ -36,8 +39,8 @@ function Viewer({ certificate: c, onClose }: { certificate: ProCertificate; onCl
         {area > 0 && (
           <ScrollView key={String(big)} scrollEnabled={big} showsVerticalScrollIndicator={false}>
             <ScrollView horizontal scrollEnabled={big} showsHorizontalScrollIndicator={false}>
-              <Pressable onPress={() => setBig((v) => !v)} feedback="none" accessibilityRole="button" accessibilityLabel={big ? 'Réduire le document' : 'Agrandir le document'}>
-                <Image source={{ uri: c.image }} style={[styles.paper, { width: w * (big ? ZOOM : 1), height: area * (big ? ZOOM : 1) }]} resizeMode="contain" accessibilityLabel={`Document ${c.name}`} />
+              <Pressable onPress={() => setBig((v) => !v)} feedback="none" accessibilityRole="button" accessibilityLabel={big ? k.shrink : k.enlarge}>
+                <Image source={{ uri: c.image }} style={[styles.paper, { width: w * (big ? ZOOM : 1), height: area * (big ? ZOOM : 1) }]} resizeMode="contain" accessibilityLabel={k.document(c.name)} />
               </Pressable>
             </ScrollView>
           </ScrollView>
@@ -51,7 +54,7 @@ function Viewer({ certificate: c, onClose }: { certificate: ProCertificate; onCl
           </View>
         ))}
       </View>
-      <PrimaryButton label="Fermer" onPress={onClose} style={{ marginTop: 14 }} />
+      <PrimaryButton label={t.common.close} onPress={onClose} style={{ marginTop: 14 }} />
     </View>
   );
 }
@@ -64,16 +67,16 @@ export function Certificates({ list }: { list: ProCertificate[] }) {
   return (
     <View style={{ marginTop: 26 }}>
       <Text style={styles.heading} accessibilityRole="header">
-        {shown.length > 1 ? 'Certificats' : 'Certificat'}
+        {shown.length > 1 ? tNow().pro.cert.many : tNow().pro.cert.one}
       </Text>
       {shown.map((c, i) => (
-        <Pressable key={`${i}-${c.name}`} disabled={!c.image} onPress={() => setOpen(c)} accessibilityRole={c.image ? 'button' : 'text'} accessibilityLabel={c.image ? `Afficher le certificat ${c.name}` : `Certificat ${c.name}`} style={styles.card}>
+        <Pressable key={`${i}-${c.name}`} disabled={!c.image} onPress={() => setOpen(c)} accessibilityRole={c.image ? 'button' : 'text'} accessibilityLabel={c.image ? tNow().pro.cert.showNamed(c.name) : tNow().pro.cert.dialog(c.name)} style={styles.card}>
           {c.image ? <Image source={{ uri: c.image }} style={styles.mini} resizeMode="contain" /> : <Ionicons name="ribbon-outline" size={26} color="#9FDC84" />}
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{c.name}</Text>
             {!!metaOf(c) && <Text style={styles.meta}>{metaOf(c)}</Text>}
           </View>
-          {!!c.image && <Text style={styles.see}>Afficher</Text>}
+          {!!c.image && <Text style={styles.see}>{tNow().pro.cert.show}</Text>}
         </Pressable>
       ))}
       <Modal visible={!!open} animationType="fade" onRequestClose={() => setOpen(null)} statusBarTranslucent>

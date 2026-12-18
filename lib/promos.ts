@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Space } from './catalog/build';
 import type { Product } from './data';
-import { bestDiscount, cartPromos, promoInCountry, promoPrice, promoRule, promoCovers, type Promo, type PromoProgress } from './promotions';
+import { bestDiscount, cartPromos, promoInCountry, promoPrice, promoCovers, type Promo, type PromoProgress } from './promotions';
+import { promoRule } from './sharedWords';
 import { money } from './format';
 
 /**

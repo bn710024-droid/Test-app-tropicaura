@@ -6,6 +6,7 @@ import { DOOR, layoutPieces, leafSpots, quadCenter, rng, seedOf, type Piece, typ
 import { s4Camera, s4Foliage, s4Leaf, sparkle } from '../../lib/suivi/timeline';
 import { A } from '../../lib/suivi/assets';
 import { brightness, InkMark, SoftShadow } from './parts';
+import { tNow } from '../../lib/i18n';
 
 /**
  * Scène S4 « Livrée » composée (§ 4.5) : porte-fond → produits de la commande → porte-avant →
@@ -103,7 +104,7 @@ export function DoorScene({ wares, seed, fresh, width }: { wares: Ware<Src>[]; s
             </View>
           ))}
           <Image source={A.doorFront} style={StyleSheet.absoluteFill} contentFit="fill" />
-          <InkMark label="LIVRÉ" quad={DOOR.label} ink={ink} glow={glow} max={0.88} />
+          <InkMark label={tNow().orders.ui.stampDelivered} quad={DOOR.label} ink={ink} glow={glow} max={0.88} />
           {fx.sparks.map((s, i) => (
             <Spark key={i} s={s} t={t} />
           ))}

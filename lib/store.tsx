@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogSpace } from './config';
+import { isLang, type Lang } from './i18n/langs';
 import { boxesOf } from './boxes';
 import { campaignActive } from './format';
 import { turnOff } from './push';
@@ -22,6 +23,7 @@ import {
   retailSpace,
   shelvesOf,
   wholesaleSpace,
+  productIdOf,
 } from './catalog/build';
 import { forCountry } from './catalog/schema';
 import type { CatalogDocument, CatalogScenes, ProductRequestMessage, QuantityRules } from './catalog/schema';
@@ -41,7 +43,7 @@ import { coordsIfAllowed, deviceCountry } from './locate';
 import {
   contentsText,
   euro,
-  formatAddress,
+  formatAddressForTeam,
   kgEquivalent,
   maxQty,
   minQty,
@@ -51,6 +53,8 @@ import {
 } from './format';
 import { isEmail, normEmail, phoneDigits, tidyPhone } from './identity';
 import type { ProStage, StageMark } from './proTrack';
+import { tNow, useT } from './i18n';
+import { localizeCatalog } from './catalog/localize';
 import {
   TrackNotice,
   Tracked,
@@ -110,6 +114,8 @@ export type Account = {
   /** Pays du client (ISO 3166-1), obligatoire à l'inscription : pilote les offres et la
    * visibilité des produits. Vide pour les comptes créés avant ce champ. */
   country: string;
+  /** Langue choisie à l'inscription (modifiable dans le Profil). Absente des comptes d'avant. */
+  lang?: Lang;
   createdAt: number;
   /**
    * Secret du compte (64 caractères hexadécimaux), créé sur l'appareil : il accompagne le panier
@@ -782,11 +788,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPubSpace(catSpace);
     return watchCatalog(setCat, catSpace);
   }, [catSpace]);
+  // Catalogue dans la langue du client (traductions de produits saisies dans la tour).
+  const { lang, setLang } = useT();
+  const ldoc = useMemo(() => localizeCatalog(cat.doc, lang), [cat.doc, lang]);
+  /** Nom d'un produit pour l'équipe (commandes envoyées à la tour) : toujours celui de la tour, en français. */
+  const teamName = (id: string, shown: string) => catRef.current.doc.products.find((x) => x.id === productIdOf(id))?.name ?? shown;
 
   const accountType = account?.type ?? null;
   const accountCountry = account?.country ?? '';
   // Devise des particuliers : celle de la zone du pays du compte (F CFA, €, $).
-  const clientCurrency = useMemo(() => currencyOf(accountCountry, cat.doc.zones), [accountCountry, cat.doc]);
+  const clientCurrency = useMemo(() => currencyOf(accountCountry, ldoc.zones), [accountCountry, ldoc]);
   const activity = account?.activity ?? null;
   const usesModes = !!account && usesModesFor(account);
   // Pays du client, dans tous les parcours : l'adresse de livraison le cas échéant, sinon
@@ -801,20 +812,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const space = useMemo(
     () =>
       spaceFor(
-        cat.doc,
+        ldoc,
         accountType ? { type: accountType, activity, country: accountCountry } : null,
         data.incoterm,
         clientCountry,
       ),
-    [cat.doc, accountType, activity, accountCountry, data.incoterm, clientCountry],
+    [ldoc, accountType, activity, accountCountry, data.incoterm, clientCountry],
   );
   // Promotions : prix remisés appliqués ici, une fois pour toutes ; le panier, les totaux et la
   // commande les reprennent sans rien recalculer.
-  const livePromos = useMemo(() => (isPro ? [] : (cat.doc.promotions ?? [])), [isPro, cat.doc]);
+  const livePromos = useMemo(() => (isPro ? [] : (ldoc.promotions ?? [])), [isPro, ldoc]);
   const promoNow = usePromoClock(livePromos);
   const promoCountry = accountCountry || null;
   const priced = useMemo(() => discounted(space, livePromos, promoCountry, promoNow), [space, livePromos, promoCountry, promoNow]);
-  const campaigns = useMemo(() => docCampaigns(cat.doc), [cat.doc]);
+  const campaigns = useMemo(() => docCampaigns(ldoc), [ldoc]);
   const { catalog } = priced;
   // Box des annonces en cours : commandables, mais jamais parmi les produits du marché.
   const byId = useMemo(() => (isPro ? priced.byId : { ...priced.byId, ...boxesOf(campaigns.filter((c) => campaignActive(c)), clientCurrency) }), [isPro, priced, campaigns, clientCurrency]);
@@ -822,7 +833,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => relevantPromos(livePromos, catalog, promoCountry, clientCurrency).filter((p) => (p.endsAt === null || Date.parse(p.endsAt) > promoNow) && !(Date.parse(p.startsAt ?? '') > promoNow)),
     [livePromos, catalog, promoCountry, clientCurrency, promoNow],
   );
-  const baseById = useMemo(() => allProducts(cat.doc), [cat.doc]);
+  const baseById = useMemo(() => allProducts(ldoc), [ldoc]);
   // Photos envoyées depuis la tour (nouveaux produits) : chargées d'avance, pour que la carte, la
   // chute dans le panier et l'envol vers la fiche les montrent aussitôt, comme les photos embarquées.
   const prefetched = useRef(new Set<string>());
@@ -842,12 +853,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }, PREFETCH_DELAY_MS);
     return () => clearTimeout(id);
   }, [baseById]);
-  const shelves = useMemo(() => shelvesOf(cat.doc), [cat.doc]);
-  const payments = useMemo(() => cat.doc.payments ?? PAYMENTS, [cat.doc]);
-  const transportFees = useMemo(() => cat.doc.transport ?? null, [cat.doc]);
+  const shelves = useMemo(() => shelvesOf(ldoc), [ldoc]);
+  const payments = useMemo(() => ldoc.payments ?? PAYMENTS, [ldoc]);
+  const transportFees = useMemo(() => ldoc.transport ?? null, [ldoc]);
   const productRequest = useMemo(
-    () => (TEAM_ENDPOINT && cat.doc.productRequest?.enabled ? cat.doc.productRequest : null),
-    [cat.doc],
+    () => (TEAM_ENDPOINT && ldoc.productRequest?.enabled ? ldoc.productRequest : null),
+    [ldoc],
   );
 
   // Valeurs courantes, pour les actions qui ne doivent pas être recréées à chaque rendu.
@@ -925,8 +936,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (taken) {
       return {
         ok: false,
-        error:
-          'Un compte existe déjà avec cet e-mail ou ce numéro sur cet appareil. Connectez-vous.',
+        error: tNow().auth.accountTaken,
       };
     }
     const now = Date.now();
@@ -938,6 +948,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       name: input.name.trim(),
       company: input.company.trim(),
       country: isCountry(input.country) ? input.country : '',
+      lang: isLang(input.lang) ? input.lang : undefined,
       id: newAccountId(now),
       createdAt: now,
       secret: newSecret(),
@@ -960,8 +971,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!found) {
       return {
         ok: false,
-        error:
-          'Aucun compte ne correspond sur cet appareil. Vérifiez la saisie, ou créez votre compte.',
+        error: tNow().misc.store.noAccount,
       };
     }
     let raw: string | null = null;
@@ -975,6 +985,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       data: sanitize(raw ? JSON.parse(raw) : null, found, catRef.current.doc),
     });
     setAuth((a) => ({ ...a, sessionId: found.id }));
+    // Le compte retrouve sa langue, même sur un appareil réglé autrement.
+    if (found.lang) setLang(found.lang);
     setTabState('home');
     return { ok: true };
   }, []);
@@ -996,7 +1008,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateAccount = useCallback<Store['updateAccount']>((patch) => {
     const me = live.current.account;
-    if (!me) return { ok: false, error: 'Aucun compte ouvert.' };
+    if (!me) return { ok: false, error: tNow().misc.store.noSession };
     const next: Account = {
       ...me,
       ...patch,
@@ -1010,13 +1022,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ((next.email && matches(a, next.email)) || (next.phone && matches(a, next.phone))),
     );
     if (clash) {
-      return { ok: false, error: 'Cet e-mail ou ce numéro est déjà utilisé par un autre compte.' };
+      return { ok: false, error: tNow().misc.store.clash };
     }
     setAuth((a) => ({ ...a, accounts: a.accounts.map((x) => (x.id === me.id ? next : x)) }));
     // Nouveau pays : les prix changent de zone (et souvent de devise) — le panier est vidé.
     if (next.country !== me.country && Object.keys(live.current.data.cart).length > 0) {
       setData((d) => withCart(d, {}));
-      return { ok: true, notice: 'Votre pays a changé : votre panier a été vidé, les prix sont maintenant ceux de votre nouvelle zone.' };
+      return { ok: true, notice: tNow().misc.store.countryChanged };
     }
     return { ok: true };
   }, []);
@@ -1184,7 +1196,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             id,
             qty,
             price: p.noPrice ? 0 : p.price,
-            name: p.name,
+            name: teamName(id, p.name),
             ...(p.formatLabel ? { format: p.formatLabel } : null),
             ...(p.was !== undefined ? { was: p.was } : null),
             qtyText:
@@ -1195,7 +1207,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           id,
           qty,
           price: p.noPrice ? 0 : p.price,
-          name: p.name,
+          name: teamName(id, p.name),
           mode: p.mode ?? null,
           unit: p.unit === 'kg' ? 'kg' : 'conteneur',
           kg: p.unit === 'kg' ? qty : kgEquivalent(p, qty),
@@ -1270,7 +1282,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...(used.length > 0 ? { promotions: used } : null),
         total: round2(subtotal + transportCost),
         recipient: adr?.name ?? live.current.account?.name ?? '',
-        address: adr ? formatAddress(adr) : '',
+        address: adr ? formatAddressForTeam(adr) : '',
         country,
         email: contact.email,
         phone: contact.phone,
@@ -1298,10 +1310,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const sendProgramme = useCallback<Store['sendProgramme']>(async (input) => {
     const acc = live.current.account;
     const reference = `PRG-${referenceCode()}`;
-    if (!acc || acc.type !== 'pro') return { ok: false, reference, message: 'Un programme se fait depuis un compte professionnel.' };
+    if (!acc || acc.type !== 'pro') return { ok: false, reference, message: tNow().pro.programme.proOnly };
     const result = await transmit(buildProgrammePayload(reference, input, acc));
-    if (result === 'sent') return { ok: true, reference, message: `Programme ${reference} envoyé. Notre équipe vous contacte pour le mettre en place.` };
-    return { ok: false, reference, message: result === 'not_connected' ? 'Envoi impossible : l’application n’est pas reliée à notre équipe.' : 'Envoi impossible pour le moment. Vérifiez la connexion, puis réessayez.' };
+    if (result === 'sent') return { ok: true, reference, message: tNow().pro.programme.sentLong(reference) };
+    return { ok: false, reference, message: result === 'not_connected' ? tNow().pro.programme.notConnected : tNow().pro.programme.failedLong };
   }, []);
 
   // ───── Demande d'un professionnel
@@ -1686,10 +1698,7 @@ export function useStore() {
 /** Message de confirmation adressé au client dès le paiement. */
 export function confirmationMessage(o: Order) {
   const firstName = o.recipient.trim().split(/\s+/)[0];
-  return (
-    `${firstName ? `Bonjour ${firstName}, nous` : 'Nous'} avons bien reçu votre commande ${o.number} (${money(o.total, o.currency)}). ` +
-    `Elle est validée dès réception de votre paiement${o.payment ? ` par ${o.payment}` : ''}.`
-  );
+  return tNow().checkout.confirmation(firstName ?? '', o.number, money(o.total, o.currency), o.payment ?? '');
 }
 
 export type TrackView = {
@@ -1721,72 +1730,70 @@ const view = (
 
 /** Commande d'un particulier : validation par l'équipe, préparation, expédition, livraison. */
 export function orderView(o: Order): TrackView {
-  const destination = o.country ? ` Destination : ${countryName(o.country)}.` : '';
+  const k = tNow().orders.track;
+  const destination = o.country ? countryName(o.country) : '';
   // Sénégal avec transport : livraison à domicile par nos livreurs (moto).
   const courier = o.country === 'SN' && o.transport;
+  const hasAddress = !!o.address.trim();
   return view(
     o.status,
     {
-      attente: 'En validation',
-      confirmee: 'Validée',
-      preparation: 'En préparation',
-      expediee: courier ? 'Livreur en route' : o.transport ? 'Expédiée' : 'Prête à enlever',
-      livree: o.transport ? 'Livrée' : 'Enlevée',
-      annulee: 'Annulée',
+      attente: k.label.attente,
+      confirmee: k.label.confirmee,
+      preparation: k.label.preparation,
+      expediee: courier ? k.label.courier : o.transport ? k.label.expediee : k.label.ready,
+      livree: o.transport ? k.label.livree : k.label.collected,
+      annulee: k.label.annulee,
     },
     courier
-      ? ['Validée', 'Préparation', 'Livreur en route', 'Livrée']
+      ? [k.step.confirmee, k.step.preparation, k.step.courier, k.step.livree]
       : o.transport
-        ? ['Validée', 'Préparation', 'Expédiée', 'Livrée']
-        : ['Validée', 'Préparation', 'À enlever', 'Enlevée'],
+        ? [k.step.confirmee, k.step.preparation, k.step.expediee, k.step.livree]
+        : [k.step.confirmee, k.step.preparation, k.step.toCollect, k.step.collected],
     {
       attente: confirmationMessage(o),
       // Le titre dit déjà l'étape : le message dit ce qui se passe, sans le répéter.
-      confirmee: 'Paiement reçu, merci ! Nous allons préparer vos produits.',
-      preparation: 'Vos produits sont choisis et emballés un par un.',
+      confirmee: k.message.confirmee,
+      preparation: k.message.preparation,
       expediee: courier
-        ? o.location || o.address.trim()
-          ? `Il a ${o.address.trim() && o.location ? 'votre adresse et votre position' : o.location ? 'votre position' : 'votre adresse'} et vous appelle au ${o.phone} si besoin.`
-          : `Il vous appelle au ${o.phone} pour vous trouver.`
+        ? o.location || hasAddress
+          ? k.message.courierKnows(hasAddress, !!o.location, o.phone)
+          : k.message.courierCalls(o.phone)
         : o.transport
-          ? `Votre commande a quitté le Sénégal.${destination}`
-          : 'Votre commande est prête. Votre transporteur peut l’enlever à notre entrepôt au Sénégal.',
-      livree: o.transport
-        ? 'Bonne dégustation !'
-        : 'Votre commande a été remise à votre transporteur.',
-      annulee: 'Cette commande est annulée.',
+          ? k.message.shipped(destination)
+          : k.message.ready,
+      livree: o.transport ? k.message.enjoy : k.message.handedOver,
+      annulee: k.message.annulee,
     },
   );
 }
 
 /** Demande d'un professionnel : réponse de l'équipe, puis commande suivie jusqu'à la livraison. */
 export function requestView(r: ProRequest): TrackView {
+  const k = tNow().orders.track;
   return view(
     r.status,
     {
       // Avant le contrat, l'étape réglée par l'équipe (« Intérêt reçu », « Contacté »,
       // « En discussion », publiée par la tour) ; tant qu'elle n'est pas connue, l'attente.
-      attente: r.stageLabel || 'En attente de réponse',
-      confirmee: 'Validée',
-      preparation: 'En préparation',
-      expediee: 'En route',
-      livree: 'Livrée',
-      annulee: 'Annulée',
+      // Étape connue (identifiant publié par la tour) : son libellé traduit ; sinon le texte de
+      // l'équipe tel quel (en français), puis l'attente.
+      attente: (r.stage && r.stage !== 'annulee' ? tNow().pro.stages[r.stage] : r.stageLabel) || k.label.waiting,
+      confirmee: k.label.confirmee,
+      preparation: k.label.preparation,
+      expediee: k.label.onTheWay,
+      livree: k.label.livree,
+      annulee: k.label.annulee,
     },
     // Mêmes mots que la ligne d'étapes de « Commandes ».
-    ['Validée', 'Préparation', 'En route', 'Livrée'],
+    [k.step.confirmee, k.step.preparation, k.step.onTheWay, k.step.livree],
     {
-      attente:
-        'Notre équipe vous contacte pour confirmer les détails et organiser le paiement. Rien n’est payé dans l’application.',
-      confirmee:
-        'Détails et paiement confirmés avec notre équipe. Votre commande est prise en charge.',
-      preparation: 'Votre commande est en préparation : calibrage, conditionnement, documents.',
-      expediee:
-        r.incoterm === 'FOB'
-          ? 'Marchandise chargée au port de départ (FOB). La suite du transport est à votre charge.'
-          : 'Marchandise mise à votre disposition à notre entrepôt (EXW).',
-      livree: 'Commande livrée.',
-      annulee: 'Cette demande est annulée.',
+      attente: k.pro.attente,
+      confirmee: k.pro.confirmee,
+      preparation: k.pro.preparation,
+      expediee: r.incoterm === 'FOB' ? k.pro.fob : k.pro.exw,
+      livree: k.pro.livree,
+      annulee: k.pro.annulee,
     },
   );
 }

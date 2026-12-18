@@ -13,6 +13,7 @@ import { F } from '../../lib/theme';
 import { CrateScene } from './CrateScene';
 import { DoorScene } from './DoorScene';
 import { SceneBackdrop } from './parts';
+import { tNow } from '../../lib/i18n';
 
 /**
  * Scène de la commande en cours (§ 3) : composée (cagette, porte) ou vidéo selon le statut.
@@ -81,7 +82,7 @@ export function OrderScene({ spec, wares, seed, fresh, width }: { spec: SceneSpe
       {!online && (
         <View style={styles.offline}>
           <Ionicons name="cloud-offline-outline" size={15} color="#fff" />
-          <Text style={styles.offlineText}>Hors connexion</Text>
+          <Text style={styles.offlineText}>{tNow().orders.ui.offline}</Text>
         </View>
       )}
     </View>

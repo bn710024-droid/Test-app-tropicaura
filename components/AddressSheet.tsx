@@ -16,26 +16,18 @@ import { TextInput } from './Input';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PrimaryButton } from './Buttons';
-import { COUNTRIES, countryName } from '../lib/countries';
+import { countryList, countryName } from '../lib/countries';
 import { formatAddress, normalize } from '../lib/format';
 import { LocateError, deviceCountry, locate } from '../lib/locate';
 import { useStore } from '../lib/store';
 import { C, F, MAX_WIDTH, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
+import { useT } from '../lib/i18n';
 
 type Mode = 'list' | 'form' | 'country';
 
 const EMPTY = { name: '', line: '', line2: '', postal: '', city: '', region: '' };
-
-const LOCATE_ERRORS = {
-  denied:
-    'La localisation est refusée ou bloquée sur cet appareil. Vérifiez le pays ci-dessous et saisissez votre adresse.',
-  unavailable:
-    'Impossible d’obtenir votre position pour le moment. Vérifiez le pays ci-dessous et saisissez votre adresse.',
-  timeout:
-    'La localisation met trop de temps à répondre. Vérifiez le pays ci-dessous et saisissez votre adresse.',
-};
 
 function Field({
   label,
@@ -43,17 +35,18 @@ function Field({
   style,
   ...input
 }: React.ComponentProps<typeof TextInput> & { label: string; optional?: boolean }) {
+  const { t } = useT();
   return (
     <View style={style}>
       <Text style={styles.fieldLabel}>
         {label}
-        {optional ? <Text style={styles.optional}> · facultatif</Text> : null}
+        {optional ? <Text style={styles.optional}>{t.profile.address.optional}</Text> : null}
       </Text>
       <TextInput
         placeholderTextColor={C.textFaint}
         style={styles.input}
         returnKeyType="next"
-        accessibilityLabel={optional ? `${label}, facultatif` : label}
+        accessibilityLabel={optional ? t.profile.address.optionalLabel(label) : label}
         {...input}
       />
     </View>
@@ -63,6 +56,8 @@ function Field({
 export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { addresses, addressId, selectAddress, addAddress } = useStore();
   const { bottom, height } = useFrame();
+  const { t } = useT();
+  const a = t.profile.address;
   const [mode, setMode] = useState<Mode>('list');
   const [fields, setFields] = useState(EMPTY);
   const [country, setCountry] = useState('');
@@ -100,7 +95,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
 
   const results = useMemo(() => {
     const q = normalize(query);
-    return q ? COUNTRIES.filter((c) => normalize(c.name).includes(q)) : COUNTRIES;
+    return q ? countryList().filter((c) => normalize(c.name).includes(q)) : countryList();
   }, [query]);
 
   const fillFromPosition = async () => {
@@ -126,23 +121,23 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
         }));
         setLocateNote({
           ok: true,
-          text: 'Adresse proposée d’après votre position. Vérifiez-la avant de l’enregistrer.',
+          text: a.proposed,
         });
       } else if (found.country) {
         setLocateNote({
           ok: true,
-          text: `Pays détecté : ${countryName(found.country)}. Complétez l’adresse ci-dessous.`,
+          text: a.countryFound(countryName(found.country)),
         });
       } else {
         setLocateNote({
           ok: false,
-          text: 'Votre position ne correspond à aucun pays connu. Vérifiez le pays ci-dessous.',
+          text: a.countryUnknown,
         });
       }
     } catch (e) {
       setLocateNote({
         ok: false,
-        text: LOCATE_ERRORS[e instanceof LocateError ? e.reason : 'unavailable'],
+        text: a.locateErrors[e instanceof LocateError ? e.reason : 'unavailable'],
       });
     } finally {
       setLocating(false);
@@ -153,10 +148,10 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
     const name = fields.name.trim();
     const line = fields.line.trim();
     const city = fields.city.trim();
-    if (name.length < 2) return setError('Indiquez le nom du destinataire.');
-    if (!country) return setError('Choisissez le pays.');
-    if (line.length < 4) return setError('Indiquez le numéro et le nom de la rue.');
-    if (city.length < 2) return setError('Indiquez la ville.');
+    if (name.length < 2) return setError(a.errors.name);
+    if (!country) return setError(a.errors.country);
+    if (line.length < 4) return setError(a.errors.line);
+    if (city.length < 2) return setError(a.errors.city);
     addAddress({
       name,
       line,
@@ -169,7 +164,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
     onClose();
   };
 
-  const title = mode === 'country' ? 'Pays' : mode === 'form' ? 'Nouvelle adresse' : 'Vos adresses';
+  const title = mode === 'country' ? a.titleCountry : mode === 'form' ? a.titleForm : a.titleList;
   const canGoBack = mode === 'country' || (mode === 'form' && addresses.length > 0);
 
   return (
@@ -189,7 +184,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
           style={[StyleSheet.absoluteFill, styles.scrim]}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Fermer"
+          accessibilityLabel={t.common.close}
         />
         <Animated.View
           entering={SlideInDown.duration(280)}
@@ -203,7 +198,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                 hitSlop={10}
                 scaleTo={0.9}
                 accessibilityRole="button"
-                accessibilityLabel="Revenir en arrière"
+                accessibilityLabel={a.goBack}
                 style={styles.round}
               >
                 <Ionicons name="chevron-back" size={20} color={C.text} />
@@ -217,7 +212,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
               hitSlop={10}
               scaleTo={0.9}
               accessibilityRole="button"
-              accessibilityLabel="Fermer"
+              accessibilityLabel={t.common.close}
               style={styles.round}
             >
               <Ionicons name="close" size={20} color={C.text} />
@@ -234,12 +229,12 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                   onBlur={() => setSearchOn(false)}
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Rechercher un pays"
+                  placeholder={a.searchCountry}
                   placeholderTextColor={C.textFaint}
                   style={styles.searchInput}
                   autoCorrect={false}
                   returnKeyType="search"
-                  accessibilityLabel="Rechercher un pays"
+                  accessibilityLabel={a.searchCountry}
                 />
               </View>
               <FlatList
@@ -274,9 +269,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                   );
                 }}
                 ListEmptyComponent={
-                  <Text style={styles.noResult}>
-                    Aucun pays ne correspond à « {query.trim()} ».
-                  </Text>
+                  <Text style={styles.noResult}>{a.noCountry(query.trim())}</Text>
                 }
               />
             </View>
@@ -284,26 +277,22 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {asking ? (
                 <View style={styles.consent}>
-                  <Text style={styles.consentTitle}>Utiliser votre position ?</Text>
-                  <Text style={styles.consentText}>
-                    Elle sert uniquement à proposer votre pays et, si possible, votre adresse. Elle
-                    n’est ni enregistrée ni partagée. Votre appareil vous demandera ensuite de
-                    confirmer.
-                  </Text>
+                  <Text style={styles.consentTitle}>{a.consentTitle}</Text>
+                  <Text style={styles.consentText}>{a.consentText}</Text>
                   <View style={styles.consentRow}>
                     <Pressable
                       onPress={fillFromPosition}
                       accessibilityRole="button"
                       style={({ pressed }) => [styles.consentYes, pressed && { opacity: 0.7 }]}
                     >
-                      <Text style={styles.consentYesText}>Autoriser</Text>
+                      <Text style={styles.consentYesText}>{a.allow}</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => setAsking(false)}
                       accessibilityRole="button"
                       style={({ pressed }) => [styles.consentNo, pressed && { opacity: 0.7 }]}
                     >
-                      <Text style={styles.consentNoText}>Non merci</Text>
+                      <Text style={styles.consentNoText}>{a.noThanks}</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -317,7 +306,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                   disabled={locating}
                   accessibilityRole="button"
                   accessibilityState={{ busy: locating }}
-                  accessibilityLabel="Utiliser ma position pour préremplir l’adresse"
+                  accessibilityLabel={a.locateLabel}
                   style={({ pressed }) => [styles.locate, pressed && { opacity: 0.7 }]}
                 >
                   {locating ? (
@@ -326,7 +315,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                     <Ionicons name="navigate-outline" size={18} color={C.leaf} />
                   )}
                   <Text style={styles.locateText}>
-                    {locating ? 'Localisation en cours…' : 'Utiliser ma position'}
+                    {locating ? a.locating : a.locate}
                   </Text>
                 </Pressable>
               )}
@@ -340,59 +329,59 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
               )}
 
               <Field
-                label="Nom du destinataire"
+                label={a.recipient}
                 value={fields.name}
                 onChangeText={set('name')}
-                placeholder="Prénom et nom, ou société"
+                placeholder={a.recipientPlaceholder}
                 autoComplete="name"
                 textContentType="name"
                 autoCapitalize="words"
                 maxLength={60}
               />
 
-              <Text style={styles.fieldLabel}>Pays</Text>
+              <Text style={styles.fieldLabel}>{a.country}</Text>
               <Pressable
                 onPress={() => setMode('country')}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  country ? `Pays : ${countryName(country)}. Modifier` : 'Choisir le pays'
+                  country ? a.countryChosen(countryName(country)) : a.chooseCountry
                 }
                 style={({ pressed }) => [styles.input, styles.picker, pressed && { opacity: 0.7 }]}
               >
                 <Text style={[styles.pickerText, !country && { color: C.textFaint }]}>
-                  {country ? countryName(country) : 'Choisir le pays'}
+                  {country ? countryName(country) : a.chooseCountry}
                 </Text>
                 <Ionicons name="chevron-forward" size={18} color={C.textDim} />
               </Pressable>
               {!!country && countrySource !== 'manual' && (
                 <Text style={styles.hint}>
                   {countrySource === 'position'
-                    ? 'Détecté d’après votre position.'
-                    : 'Proposé d’après les réglages de votre appareil.'}
+                    ? a.fromPosition
+                    : a.fromDevice}
                 </Text>
               )}
 
               <Field
-                label="Adresse"
+                label={a.line}
                 value={fields.line}
                 onChangeText={set('line')}
-                placeholder="Numéro et rue"
+                placeholder={a.linePlaceholder}
                 autoComplete="street-address"
                 textContentType="streetAddressLine1"
                 maxLength={80}
               />
               <Field
-                label="Complément"
+                label={a.line2}
                 optional
                 value={fields.line2}
                 onChangeText={set('line2')}
-                placeholder="Bâtiment, étage, boîte postale…"
+                placeholder={a.line2Placeholder}
                 textContentType="streetAddressLine2"
                 maxLength={80}
               />
               <View style={styles.row2}>
                 <Field
-                  label="Code postal"
+                  label={a.postal}
                   optional
                   style={{ flex: 2 }}
                   value={fields.postal}
@@ -403,7 +392,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                   maxLength={12}
                 />
                 <Field
-                  label="Ville"
+                  label={a.city}
                   style={{ flex: 3 }}
                   value={fields.city}
                   onChangeText={set('city')}
@@ -413,7 +402,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                 />
               </View>
               <Field
-                label="Région, État ou province"
+                label={a.region}
                 optional
                 value={fields.region}
                 onChangeText={set('region')}
@@ -426,26 +415,26 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
 
               {!!error && <ErrorText style={styles.error}>{error}</ErrorText>}
               <PrimaryButton
-                label="Enregistrer l’adresse"
+                label={a.save}
                 onPress={save}
                 style={{ marginTop: 18, marginBottom: 6 }}
               />
             </ScrollView>
           ) : (
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              {addresses.map((a) => {
-                const on = a.id === addressId;
+              {addresses.map((adr) => {
+                const on = adr.id === addressId;
                 return (
                   <Pressable
-                    key={a.id}
+                    key={adr.id}
                     onPress={() => {
                       tick();
-                      selectAddress(a.id);
+                      selectAddress(adr.id);
                       onClose();
                     }}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${a.name}, ${formatAddress(a)}`}
+                    accessibilityLabel={`${adr.name}, ${formatAddress(adr)}`}
                     style={({ pressed }) => [
                       styles.addressRow,
                       on && styles.addressRowOn,
@@ -461,10 +450,10 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowTitle} numberOfLines={1}>
-                        {a.name}
+                        {adr.name}
                       </Text>
                       <Text style={styles.rowSub} numberOfLines={2}>
-                        {formatAddress(a)}
+                        {formatAddress(adr)}
                       </Text>
                     </View>
                     <Ionicons
@@ -481,7 +470,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                 style={({ pressed }) => [styles.addRow, pressed && { opacity: 0.6 }]}
               >
                 <Ionicons name="add" size={20} color={C.leaf} />
-                <Text style={styles.addText}>Ajouter une adresse</Text>
+                <Text style={styles.addText}>{a.add}</Text>
               </Pressable>
             </ScrollView>
           )}

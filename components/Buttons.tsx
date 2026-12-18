@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
 import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
+import { useT } from '../lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -88,22 +89,24 @@ type RoundProps = {
   onPress: () => void;
   label: string;
   badge?: number;
-  /** Ce que compte la pastille. */
-  badgeNoun?: [string, string];
+  /** Ce que compte la pastille, en toutes lettres (« 3 articles ») ; par défaut, des articles. */
+  badgeLabel?: (n: number) => string;
   /** Pastille rouge : quelque chose attend d'être lu. */
   alert?: boolean;
   size?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-export function RoundButton({ icon, onPress, label, badge, badgeNoun = ['article', 'articles'], alert, size = 46, style }: RoundProps) {
+export function RoundButton({ icon, onPress, label, badge, badgeLabel, alert, size = 46, style }: RoundProps) {
+  const { t } = useT();
+  const count = badgeLabel ?? t.home.badge.items;
   return (
     <PressableScale
       onPress={onPress}
       scaleTo={0.92}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge} ${badgeNoun[badge > 1 ? 1 : 0]}` : label}
+      accessibilityLabel={badge ? `${label}, ${count(badge)}` : label}
       style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, style]}
     >
       <Ionicons name={icon} size={21} color={C.text} />

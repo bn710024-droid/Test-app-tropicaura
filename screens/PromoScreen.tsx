@@ -11,12 +11,13 @@ import { Countdown, PromoProgressRow, kickerOf } from '../components/PromoBits';
 import { promoPhoto } from '../lib/heroSlides';
 import { addedMessage, inCartLabel, money } from '../lib/format';
 import type { Nav, RootStackParamList } from '../lib/navigation';
-import { promoRule, themeOf } from '../lib/promotions';
+import { promoRule, themeOf } from '../lib/sharedWords';
 import { promoProducts } from '../lib/promos';
 import { useStore } from '../lib/store';
 import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
+import { useT } from '../lib/i18n';
 
 const GAP = 12;
 const SCENE_H = 400;
@@ -27,6 +28,7 @@ export function PromoScreen() {
   const { id } = useRoute<RouteProp<RootStackParamList, 'Promo'>>().params;
   const { promotions, promoProgress, catalog, byId, favorites, cart, toggleFavorite, addStep, clientCurrency, setTab } = useStore();
   const toast = useToast();
+  const { t } = useT();
   const { width, top, bottom } = useFrame();
   const promo = promotions.find((p) => p.id === id);
   const cardW = Math.floor((width - PAD * 2 - GAP) / 2);
@@ -38,20 +40,20 @@ export function PromoScreen() {
   const onAdd = (pid: string) => {
     if (byId[pid]?.noPrice) return open(pid);
     const added = addStep(pid);
-    if (added) toast(addedMessage(added.product, added.qty, false), { image: added.product.image, action: { label: 'Voir le panier', onPress: goCart } });
+    if (added) toast(addedMessage(added.product, added.qty, false), { image: added.product.image, action: { label: t.product.seeCart, onPress: goCart } });
   };
 
-  const close = <RoundButton icon="close" label="Fermer" onPress={() => nav.goBack()} style={[styles.close, { top: top + 10 }]} />;
+  const close = <RoundButton icon="close" label={t.common.close} onPress={() => nav.goBack()} style={[styles.close, { top: top + 10 }]} />;
   if (!promo) {
     return (
       <View style={[styles.root, { paddingTop: top + 90 }]}>
         <Backdrop />
-        <EmptyState title="Cette offre est terminée" body="Les prix normaux sont revenus. D’autres offres arrivent : gardez un œil sur le marché." cta="Retour au marché" onPress={() => nav.goBack()} />
+        <EmptyState title={t.home.promo.endedTitle} body={t.home.promo.endedBody} cta={t.home.promo.backToMarket} onPress={() => nav.goBack()} />
         {close}
       </View>
     );
   }
-  const t = themeOf(promo.theme);
+  const theme = themeOf(promo.theme);
   const list = promoProducts(promo, catalog);
   const progress = promoProgress().find((x) => x.promo.id === id);
   const gift = promo.gift ? (byId[`${promo.gift.productId}:${promo.gift.formatId}`] ?? byId[promo.gift.productId]) : undefined;
@@ -69,17 +71,17 @@ export function PromoScreen() {
           <View>
             <PageScene id="marche" photo={promoPhoto(promo).source} focus={promoPhoto(promo).focus} height={top + SCENE_H} />
             <View style={[styles.head, { paddingTop: top + 92 }]}>
-              <Text style={[styles.kicker, { color: t.accent }]}>{kickerOf(promo)}</Text>
+              <Text style={[styles.kicker, { color: theme.accent }]}>{kickerOf(promo)}</Text>
               <Text style={styles.title} accessibilityRole="header">
                 {promo.name.toUpperCase()}
               </Text>
               {!!promo.body && <Text style={styles.body}>{promo.body}</Text>}
             </View>
-            <View style={[styles.rule, { borderColor: `${t.accent}55` }]}>
+            <View style={[styles.rule, { borderColor: `${theme.accent}55` }]}>
               {!!gift && <Image source={gift.image} style={styles.gift} contentFit="contain" accessible={false} />}
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={styles.ruleText}>{promoRule(promo, clientCurrency, money)}</Text>
-                <Countdown endsAt={promo.endsAt} color={t.accent} />
+                <Countdown endsAt={promo.endsAt} color={theme.accent} />
               </View>
             </View>
             {!!progress && (
@@ -89,14 +91,13 @@ export function PromoScreen() {
             )}
             {promo.kind !== 'remise' && (
               <Text style={styles.small}>
-                {promo.kind === 'cadeau' ? 'Un cadeau par commande, joint à votre colis. ' : ''}
-                {promo.includePromos ? '' : 'Les produits déjà en remise ne comptent pas.'}
+                {[promo.kind === 'cadeau' ? t.home.promo.giftNote : '', promo.includePromos ? '' : t.home.promo.promosExcluded].filter(Boolean).join(' ')}
               </Text>
             )}
             <View style={styles.sectionHead}>
-              <Text style={styles.section}>{promo.kind === 'remise' ? 'Les produits en offre' : 'Les produits qui comptent'}</Text>
+              <Text style={styles.section}>{promo.kind === 'remise' ? t.home.promo.productsOnOffer : t.home.promo.productsThatCount}</Text>
               <Text style={styles.count}>
-                {list.length} produit{list.length > 1 ? 's' : ''}
+                {t.home.productCount(list.length)}
               </Text>
             </View>
           </View>
@@ -107,7 +108,7 @@ export function PromoScreen() {
       />
       {Object.keys(cart).length > 0 && (
         <View style={[styles.bar, { paddingBottom: bottom + 10 }]}>
-          <PrimaryButton label="Voir mon panier" onPress={goCart} />
+          <PrimaryButton label={t.home.promo.seeMyCart} onPress={goCart} />
         </View>
       )}
       {close}

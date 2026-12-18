@@ -23,6 +23,7 @@ import { isLive, rankOf, stepTitle } from '../lib/suivi/model';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { useWanted } from '../lib/wanted';
+import { useT } from '../lib/i18n';
 
 /**
  * Commande en cours (§ 2.2) : la scène (4:5 de la largeur, 62 % de l'écran au plus), le titre
@@ -32,9 +33,10 @@ import { useWanted } from '../lib/wanted';
  */
 
 function LiveCards({ items, current, onSelect }: { items: OrderItem[]; current: string; onSelect: (id: string) => void }) {
+  const { t } = useT();
   return (
     <KeepsOwnSwipes style={styles.cardsBleed}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards} accessibilityLabel="Commandes en cours">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards} accessibilityLabel={t.orders.liveList}>
       {items.map((o) => {
         const selected = o.id === current;
         return (
@@ -70,6 +72,7 @@ export function OrdersScreen() {
   const { isPro, account, setTab, advanceOrder, requests, reorder, setRequestWhatsapp, scenes } = useStore();
   const images = useJourneyImages(scenes);
   const toast = useToast();
+  const { t } = useT();
   const tab = useTab();
   const { bottom, width, top } = useFrame();
   const items = useOrderItems();
@@ -87,12 +90,12 @@ export function OrdersScreen() {
   const header = (
     <TabHeader
       poster
-      title={isPro ? 'Mon' : 'Mes'}
-      accent={isPro ? 'suivi' : 'commandes'}
+      title={isPro ? t.orders.titleTopPro : t.orders.titleTop}
+      accent={isPro ? t.orders.titleAccentPro : t.orders.titleAccent}
       right={
-        <Pressable onPress={() => nav.navigate('History')} accessibilityRole="button" accessibilityLabel={`Historique, ${past.length} ${isPro ? 'demande' : 'commande'}${past.length > 1 ? 's' : ''}`} style={styles.historyBtn}>
+        <Pressable onPress={() => nav.navigate('History')} accessibilityRole="button" accessibilityLabel={t.orders.historyLabel(past.length, isPro)} style={styles.historyBtn}>
           <Ionicons name="time-outline" size={17} color={C.text} />
-          <Text style={styles.historyText}>Historique</Text>
+          <Text style={styles.historyText}>{t.orders.history}</Text>
         </Pressable>
       }
     />
@@ -110,10 +113,10 @@ export function OrdersScreen() {
     }
     return (
       <ScrollView style={PAGE_SCROLL} contentContainerStyle={scroll} showsVerticalScrollIndicator={false}>
-        <Journey variant="mobile" width={width} stage="vide" transport="moto" images={images} fonts={FONTS} products={[]} title="Aucune commande en cours" header={header} play={false} topInset={top} fadeTo={C.bg} />
+        <Journey variant="mobile" width={width} stage="vide" transport="moto" images={images} fonts={FONTS} products={[]} title={t.orders.noneLive} header={header} play={false} topInset={top} fadeTo={C.bg} />
         <View style={styles.body}>
-          <Text style={styles.lead}>Votre prochaine commande apparaîtra ici, de la validation à la livraison.</Text>
-          <PrimaryButton label="Découvrir le catalogue" onPress={() => setTab('home')} style={{ marginTop: 22, alignSelf: 'flex-start' }} />
+          <Text style={styles.lead}>{t.orders.noneLiveBody}</Text>
+          <PrimaryButton label={t.orders.discover} onPress={() => setTab('home')} style={{ marginTop: 22, alignSelf: 'flex-start' }} />
         </View>
       </ScrollView>
     );
@@ -135,13 +138,13 @@ export function OrdersScreen() {
             const sent = await sendProContact(account?.id ?? '', request.number, v);
             if (sent) {
               setRequestWhatsapp(request.id, v);
-              toast('Numéro enregistré : nous vous écrirons là');
+              toast(t.orders.numberSaved);
             }
             return sent;
           }}
           onAgain={() => {
             reorder(request.lines);
-            toast('Produits ajoutés à votre demande en cours', { action: { label: 'Voir', onPress: () => setTab('requests') } });
+            toast(t.orders.addedToRequest, { action: { label: t.orders.see, onPress: () => setTab('requests') } });
           }}
         />
       </ScrollView>
@@ -169,7 +172,7 @@ export function OrdersScreen() {
         images={images}
         fonts={FONTS}
         products={products}
-        overline={`Commande ${order.ref}`}
+        overline={t.orders.orderRef(order.ref)}
         title={title}
         header={header}
         topInset={top}
@@ -183,7 +186,7 @@ export function OrdersScreen() {
         {!!order.message && <Text style={styles.lead}>{order.message}</Text>}
         {order.status === 'expediee' && f?.courier && <CourierBlock courier={f.courier} etaMin={f.etaMin} />}
 
-        <Text style={styles.section}>DANS VOTRE COMMANDE</Text>
+        <Text style={styles.section}>{t.orders.inYourOrder}</Text>
       </View>
       <WareStrip order={order} padding={PAD} />
       <View style={styles.body}>
@@ -195,7 +198,7 @@ export function OrdersScreen() {
           </View>
         ))}
         <View style={[styles.line, styles.totalRow]}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{t.orders.total}</Text>
           <Text style={styles.total}>{order.total}</Text>
         </View>
         <View style={styles.rule} />
@@ -205,13 +208,13 @@ export function OrdersScreen() {
             <Text style={styles.factVal}>{v}</Text>
           </View>
         ))}
-        {!!order.note && <Text style={styles.message}>« {order.note} »</Text>}
+        {!!order.note && <Text style={styles.message}>{t.orders.quote(order.note)}</Text>}
         {f?.canNote && !order.pro && !!account && (
           <CourierNote key={order.id} initial={f.courierNote ?? ''} editable={noteEditable} onSave={(text) => sendCourierNote(account?.id ?? '', order.ref, text)} />
         )}
         {TEST_TOOLS && isLive(order.status) && (
           <Pressable onPress={() => advanceOrder(order.id)} accessibilityRole="button" style={styles.testBtn}>
-            <Text style={styles.testText}>Mode test : simuler l’étape suivante</Text>
+            <Text style={styles.testText}>{t.orders.testNext}</Text>
           </Pressable>
         )}
       </View>

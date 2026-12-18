@@ -5,7 +5,8 @@ import Animated, {
   FadeInDown,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,  withTiming,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,6 +23,7 @@ import { minQty, priceText, qtyLabel, unitShort, unitTiny } from '../lib/format'
 import { C, F, R } from '../lib/theme';
 import { thump } from '../lib/haptics';
 import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 const LIFT = 54;
 const IMG_H = 128;
@@ -56,6 +58,7 @@ function ProductCardBase({
   onToggleFav,
   onAdd,
 }: Props) {
+  const { t } = useT();
   const pad = width < 160 ? 12 : 14;
   // Carte étroite : le prix prend toute la largeur, les boutons passent dessous.
   const narrow = width < 150;
@@ -99,8 +102,8 @@ function ProductCardBase({
             press.value = spring(1, { damping: 14, stiffness: 260 });
           }}
           accessibilityRole="button"
-          accessibilityLabel={`${p.name} ${p.variety}, ${priceText(p)}${missing ? '' : ` ${unitShort(p)}`}${modes.length ? `, par ${modes.join(' ou ')}` : ''}`}
-          accessibilityHint="Ouvre la fiche produit"
+          accessibilityLabel={`${p.name} ${p.variety}, ${priceText(p)}${missing ? '' : ` ${unitShort(p)}`}${modes.length ? `, ${t.product.card.byModes(modes.includes('avion'), modes.includes('bateau'))}` : ''}`}
+          accessibilityHint={t.product.card.hint}
         >
           <View style={[styles.card, { marginTop: LIFT }]}>
             <View style={styles.clip}>
@@ -200,8 +203,8 @@ function ProductCardBase({
             accessibilityRole="button"
             accessibilityLabel={
               choose
-                ? `Choisir ${modes.join(' ou ')} pour ${p.name}`
-                : `Ajouter ${qtyLabel(target, qty > 0 ? target.step : minQty(target))} de ${p.name}${target.mode ? ` par ${target.mode}` : ''} ${p.pro ? 'à la demande' : 'au panier'}`
+                ? t.product.card.chooseModes(p.name)
+                : t.product.card.addA11y(qtyLabel(target, qty > 0 ? target.step : minQty(target)), p.name, target.mode ?? '', !!p.pro)
             }
           >
             <Animated.View style={[styles.add, p.pro && { backgroundColor: C.star }, addStyle]}>

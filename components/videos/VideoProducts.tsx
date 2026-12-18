@@ -4,16 +4,18 @@ import { Image } from 'expo-image';
 import { Pressable } from '../Tap';
 import type { Product } from '../../lib/data';
 import { C, F, R, V } from '../../lib/theme';
+import { useT } from '../../lib/i18n';
 
 /** Pastille posée sur la vidéo : le produit principal, et combien d'autres on y voit. */
 export function ProductPill({ products, onOpen }: { products: Product[]; onOpen: () => void }) {
   const [first, ...more] = products;
+  const { t } = useT();
   return (
     <Pressable
       onPress={onOpen}
       scaleTo={0.96}
       accessibilityRole="button"
-      accessibilityLabel={more.length ? `Voir les ${products.length} produits de la vidéo` : `Voir ${first.name}`}
+      accessibilityLabel={more.length ? t.videos.seeProducts(products.length) : t.videos.seeProduct(first.name)}
       style={styles.pill}
     >
       <Image source={first.image} style={styles.pillImage} contentFit="contain" accessible={false} />
@@ -22,11 +24,11 @@ export function ProductPill({ products, onOpen }: { products: Product[]; onOpen:
           {first.name}
         </Text>
         <Text style={styles.pillMore} numberOfLines={1}>
-          {more.length ? `et ${more.length} autre${more.length > 1 ? 's' : ''} produit${more.length > 1 ? 's' : ''}` : first.origin}
+          {more.length ? t.videos.andMore(more.length) : first.origin}
         </Text>
       </View>
       <View style={styles.see}>
-        <Text style={styles.seeText}>Voir</Text>
+        <Text style={styles.seeText}>{t.videos.see}</Text>
       </View>
     </Pressable>
   );
@@ -34,10 +36,11 @@ export function ProductPill({ products, onOpen }: { products: Product[]; onOpen:
 
 /** « Dans cette vidéo » : chaque produit mène à sa fiche. */
 export function ProductList({ products, onOpen }: { products: Product[]; onOpen: (id: string) => void }) {
+  const { t } = useT();
   return (
     <ScrollView showsVerticalScrollIndicator={false}>
       {products.map((p, i) => (
-        <Pressable key={p.id} onPress={() => onOpen(p.id)} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`Voir ${p.name}`} style={[styles.row, i > 0 && styles.rowLine]}>
+        <Pressable key={p.id} onPress={() => onOpen(p.id)} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={t.videos.seeProduct(p.name)} style={[styles.row, i > 0 && styles.rowLine]}>
           <View style={styles.rowArt}>
             <Image source={p.image} style={styles.rowImage} contentFit="contain" accessible={false} />
           </View>
@@ -50,7 +53,7 @@ export function ProductList({ products, onOpen }: { products: Product[]; onOpen:
             </Text>
           </View>
           <View style={styles.see}>
-            <Text style={styles.seeText}>Voir</Text>
+            <Text style={styles.seeText}>{t.videos.see}</Text>
           </View>
         </Pressable>
       ))}

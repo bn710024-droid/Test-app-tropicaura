@@ -1,0 +1,96 @@
+/** Partie « auth » du dictionnaire de l'application (référence française) : ouverture, inscription, connexion. */
+export const auth = {
+  accountTaken: 'Un compte existe déjà avec cet e-mail ou ce numéro sur cet appareil. Connectez-vous.',
+  // Écran d'ouverture (components/WelcomeStory.tsx)
+  story: {
+    strap: 'Fruits & légumes',
+    imageLabel: 'Des fruits et légumes voyagent du Sénégal jusqu’à votre table.',
+    from: 'Sénégal',
+    to: 'Votre table',
+    titleTop: 'Le verger',
+    titleBottom: 'prend le large.',
+    orchardTitle: 'Le verger',
+    orchardText: 'Fruits et légumes du Sénégal et d’Afrique.',
+    routeTitle: 'La route',
+    routeText: 'Du Sénégal vers l’international, par avion ou par bateau.',
+    tableTitle: 'La table',
+    tableText: 'La vôtre, ou celle de vos clients : particuliers et professionnels.',
+  },
+  haveAccount: 'J’ai déjà un compte',
+  languageButton: (name: string) => `Langue : ${name}. Changer de langue`,
+
+  // Inscription
+  steps: { 1: 'Vous êtes', 2: 'Vos informations', 3: 'Choix de connexion', 4: 'Recommandation' } as Record<1 | 2 | 3 | 4, string>,
+  stepOf: (step: number, total: number) => `Étape ${step} sur ${total}`,
+  progress: (step: number, total: number, title: string) => `Étape ${step} sur ${total} : ${title}`,
+  language: 'Langue',
+  languageHint: 'Toute l’application et nos messages s’affichent dans cette langue. Vous pourrez la changer à tout moment dans votre profil.',
+  youAre: 'Vous êtes',
+  particulier: 'Particulier',
+  particulierDetail: 'Vous commandez pour vous ou vos proches, au prix particulier.',
+  pro: 'Professionnel',
+  proDetail: 'Grossiste, importateur… Achat en gros par avion ou par bateau, prix EXW ou FOB.',
+  activity: 'Votre activité',
+  activities: { grossiste: 'Grossiste', importateur: 'Importateur', autre: 'Autre professionnel' },
+  contactSection: 'Pour vous recontacter',
+  infoSection: 'Vos informations',
+  name: 'Votre nom',
+  company: 'Société',
+  phone: 'Téléphone',
+  phoneNumber: 'Numéro de téléphone',
+  phoneHint: 'Il vous servira à retrouver votre compte et à être rappelé.',
+  whatsapp: 'WhatsApp',
+  whatsappPlaceholder: 'Nous vous écrivons à ce numéro',
+  email: 'E-mail',
+  emailPlaceholder: 'nom@exemple.com',
+  country: 'Pays',
+  countryChosen: (name: string) => `Pays : ${name}. Modifier`,
+  chooseCountry: 'Choisir votre pays',
+  searchCountry: 'Rechercher un pays',
+
+  // Étape 3 : connexion
+  loginIntro:
+    'Comment retrouverez-vous votre compte ? Aucun SMS payant : la connexion se fait avec votre numéro ou votre e-mail. Apple et Google s’ajouteront dès que ces services seront configurés.',
+  loginPhone: 'Numéro de téléphone',
+  loginPhoneDetail: (phone: string) => `Votre compte est retrouvé avec le ${phone}`,
+  loginEmail: 'Adresse e-mail (Gmail)',
+  loginEmailDetail: 'Avec votre e-mail — aucun frais de SMS.',
+  appleTitle: 'Compte Apple',
+  appleDetail: 'Préparé, non connecté : s’activera dès que le service Apple sera configuré.',
+  appleLabel: 'Compte Apple — bientôt, service à configurer',
+  appleNote: 'La connexion Apple est préparée : elle s’activera dès que le service sera configuré, sans frais de SMS.',
+  soon: 'Bientôt',
+  yourEmail: 'Votre e-mail',
+
+  // Étape 4 : recommandation
+  shareTitle: 'Recommandez Tropicaura',
+  shareIntro: 'Dernière étape, facultative : faites découvrir Tropicaura à vos proches sur WhatsApp — gratuit, aucun SMS.',
+  shareLabel: 'Partager Tropicaura sur WhatsApp',
+  shareButton: 'Partager sur WhatsApp',
+  shareText: 'Découvre Tropicaura : fruits et légumes du Sénégal, séchés et transformés, livrés à domicile.',
+  enter: 'Entrer dans l’application',
+
+  // Connexion
+  signInTitle: 'Me connecter',
+  signInLead: 'Retrouvez vos favoris, votre panier et vos commandes avec l’identifiant de votre compte.',
+  identifier: 'E-mail ou numéro de téléphone',
+  identifierPlaceholder: 'nom@exemple.com ou +221 77 123 45 67',
+  appleSoon: 'Apple — bientôt',
+  googleSoon: 'Google — bientôt',
+  signInNote:
+    'Numéro de téléphone ou e-mail : aucun SMS payant. Les connexions Apple et Google s’ajouteront ici dès que ces services seront configurés.',
+  prototypeNotice:
+    'Prototype sans serveur : votre compte et vos données sont enregistrés sur cet appareil uniquement, sans mot de passe ni code de vérification pour l’instant.',
+  toSignIn: 'J’ai déjà un compte : me connecter',
+  toSignUp: 'Pas encore de compte : m’inscrire',
+
+  errors: {
+    name: 'Indiquez votre nom.',
+    phone: 'Indiquez un numéro avec l’indicatif du pays, par exemple +221 77 123 45 67.',
+    country: 'Choisissez votre pays : les offres et produits en dépendent.',
+    email: 'Cette adresse semble incomplète. Corrigez-la ou laissez le champ vide.',
+    whatsapp: 'Indiquez votre numéro WhatsApp avec l’indicatif du pays : c’est là que nous vous écrivons.',
+    loginEmail: 'Indiquez une adresse e-mail valide pour cette connexion.',
+    identifier: 'Indiquez l’adresse e-mail ou le numéro de téléphone de votre compte.',
+  },
+};

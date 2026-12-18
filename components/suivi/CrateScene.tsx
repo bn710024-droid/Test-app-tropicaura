@@ -6,6 +6,7 @@ import { CRATE, layoutPieces, leafSpots, quadCenter, rng, seedOf, type Piece, ty
 import { droplet, s1Camera, s1Crate, s1Flash, s1Mark, s1Ring, s1Sheen, s1Stamp, s2Camera, s2Crate, s2Land, s2LastImpact, s2Leaf, s2Piece, S2 } from '../../lib/suivi/timeline';
 import { A } from '../../lib/suivi/assets';
 import { brightness, InkMark, paint, SceneBackdrop, SoftShadow } from './parts';
+import { tNow } from '../../lib/i18n';
 
 /**
  * Scènes composées de la cagette, avec les produits de la commande (§ 4), animées par
@@ -158,9 +159,9 @@ export function CrateScene({ mode, wares, seed, fresh, width }: { mode: Mode; wa
                 <LeafView key={l.id} l={l} i={i} mode={mode} t={t} />
               ))}
             <Image source={A.crateFront} style={StyleSheet.absoluteFill} contentFit="fill" />
-            {stamped && <InkMark label="VALIDÉ" quad={CRATE.label} ink={markInk} glow={markGlow} max={0.9} />}
+            {stamped && <InkMark label={tNow().orders.ui.stampValidated} quad={CRATE.label} ink={markInk} glow={markGlow} max={0.9} />}
             {/* Préparation : la commande a été validée, la marque reste sur l'étiquette. */}
-            {mode === 'S2' && <InkMark label="VALIDÉ" quad={CRATE.label} ink={settledInk} glow={noGlow} max={0.9} />}
+            {mode === 'S2' && <InkMark label={tNow().orders.ui.stampValidated} quad={CRATE.label} ink={settledInk} glow={noGlow} max={0.9} />}
             {mode !== 'S2' && (
               // Reflet : découpé dans un rectangle mesuré entièrement à l'intérieur de la silhouette de
               // la cagette (x 100–1400, y 360–735 de l'image) : il ne déborde jamais sur le fond.

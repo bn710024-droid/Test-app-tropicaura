@@ -15,6 +15,7 @@ import type { Photo } from '../lib/data';
 import { ratioOf } from '../lib/ratios';
 import { C, F } from '../lib/theme';
 import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 /** Un produit de la commande. `image` vaut null quand sa photo n'est plus disponible. */
 export type CelebrationItem = { id: string; name: string; image: Photo | null; tint: string };
@@ -236,6 +237,7 @@ export function OrderCelebration({
   const haloH = height + 48;
 
   const pop = useSharedValue(reduced ? 1 : 0);
+  const { t } = useT();
   const check = useSharedValue(reduced ? 1 : 0);
   const sparks = useSharedValue(0);
   const clock = useSharedValue(reduced ? 1 : 0);
@@ -265,14 +267,7 @@ export function OrderCelebration({
   }));
 
   const names = [...new Set(items.map((i) => i.name).filter(Boolean))];
-  const label =
-    names.length === 0
-      ? 'Commande enregistrée'
-      : `Commande enregistrée. ${names.length > 1 ? 'Produits' : 'Produit'} : ${
-          names.length > 3
-            ? `${names.slice(0, 3).join(', ')} et ${names.length - 3} autre${names.length > 4 ? 's' : ''}`
-            : names.join(', ')
-        }`;
+  const label = t.checkout.celebration(names.slice(0, 3), Math.max(0, names.length - 3));
 
   return (
     <View

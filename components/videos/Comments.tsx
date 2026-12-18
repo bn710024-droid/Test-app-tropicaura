@@ -11,6 +11,7 @@ import { play } from '../../lib/sounds';
 import type { VideoComment } from '../../lib/store';
 import { C, F, R, V } from '../../lib/theme';
 import type { PublicComment } from '../../lib/videos';
+import { useT } from '../../lib/i18n';
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
@@ -31,6 +32,7 @@ export function Comments({
   onAdd: (text: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const { t } = useT();
   const [text, setText] = useState('');
   const ready = text.trim().length > 0;
   const mine = new Set(list.map((c) => c.id));
@@ -49,8 +51,8 @@ export function Comments({
         {list.length + rest.length === 0 && (
           <View style={styles.none}>
             <Ionicons name="chatbubble-outline" size={30} color={V.sun} />
-            <Text style={styles.noneTitle}>Soyez le premier à réagir</Text>
-            <Text style={styles.noneText}>Une question, une idée de recette ? L’équipe lit tout.</Text>
+            <Text style={styles.noneTitle}>{t.videos.firstTitle}</Text>
+            <Text style={styles.noneText}>{t.videos.firstText}</Text>
           </View>
         )}
         {[...list].reverse().map((c) => (
@@ -60,11 +62,12 @@ export function Comments({
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>
-                Vous{TEAM_ENDPOINT && !shown.has(c.id) ? <Text style={styles.pending}> · envoyé à l’équipe</Text> : null}
+                {t.videos.you}
+                {TEAM_ENDPOINT && !shown.has(c.id) ? <Text style={styles.pending}>{t.videos.sentToTeam}</Text> : null}
               </Text>
               <Text style={styles.text}>{c.text}</Text>
             </View>
-            <Pressable onPress={() => onRemove(c.id)} hitSlop={4} scaleTo={0.88} accessibilityRole="button" accessibilityLabel={`Supprimer mon commentaire : ${c.text}`} style={styles.remove}>
+            <Pressable onPress={() => onRemove(c.id)} hitSlop={4} scaleTo={0.88} accessibilityRole="button" accessibilityLabel={t.videos.deleteComment(c.text)} style={styles.remove}>
               <Ionicons name="trash-outline" size={18} color={C.textDim} />
             </Pressable>
           </Animated.View>
@@ -86,21 +89,21 @@ export function Comments({
           focusRing={false}
           value={text}
           onChangeText={setText}
-          placeholder="Ajouter un commentaire…"
+          placeholder={t.videos.addComment}
           placeholderTextColor={C.textFaint}
           style={styles.input}
           maxLength={300}
           returnKeyType="send"
           onSubmitEditing={send}
-          accessibilityLabel="Votre commentaire"
+          accessibilityLabel={t.videos.yourComment}
         />
-        <Pressable onPress={send} disabled={!ready} scaleTo={0.88} accessibilityRole="button" accessibilityLabel="Envoyer le commentaire" accessibilityState={{ disabled: !ready }} style={[styles.send, !ready && { opacity: 0.4 }]}>
+        <Pressable onPress={send} disabled={!ready} scaleTo={0.88} accessibilityRole="button" accessibilityLabel={t.videos.sendComment} accessibilityState={{ disabled: !ready }} style={[styles.send, !ready && { opacity: 0.4 }]}>
           <Ionicons name="paper-plane" size={20} color={V.onSun} />
         </Pressable>
       </View>
       {!!TEAM_ENDPOINT && (
         <Text style={styles.note}>
-          Notre équipe lit chaque commentaire avant de l’afficher, signé de votre prénom{firstName(name) ? ` (${firstName(name)})` : ''}.
+          {t.videos.moderation(firstName(name))}
         </Text>
       )}
     </View>

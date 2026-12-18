@@ -26,6 +26,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DesktopBar } from './components/DesktopBar';
 import type { RootStackParamList } from './lib/navigation';
 import { StoreProvider, TabId, useStore, useTab } from './lib/store';
+import { I18nProvider } from './lib/i18n';
 import { useBrowserBack } from './lib/useBrowserBack';
 import { DESKTOP_MIN, useFrame } from './lib/useFrame';
 import { FlightProvider } from './lib/flight';
@@ -235,6 +236,7 @@ export default function App() {
       <SafeAreaProvider>
         <View style={styles.outer}>
           <View style={[styles.frame, desktop && styles.frameDesktop]}>
+            <I18nProvider>
             <StoreProvider>
               <ToastProvider>
                 <FlightProvider>
@@ -244,6 +246,7 @@ export default function App() {
                 </FlightProvider>
               </ToastProvider>
             </StoreProvider>
+            </I18nProvider>
             {wide && (
               <>
                 <LinearGradient

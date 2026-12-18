@@ -35,16 +35,16 @@ import { Glow } from '../components/Glow';
 import { HeartButton } from '../components/HeartButton';
 import { OfferPicker } from '../components/OfferPicker';
 import { WasPrice } from '../components/PromoBits';
-import { remaining, promoCovers, promoRule, promoTag, themeOf } from '../lib/promotions';
+import { promoCovers } from '../lib/promotions';
+import { remaining, promoRule, promoTag, themeOf } from '../lib/sharedWords';
 import { PressableScale } from '../components/PressableScale';
 import { SeasonStrip } from '../components/SeasonStrip';
 import { Stepper } from '../components/Stepper';
 import { useFlight } from '../lib/flight';
-import { boxAmount } from '../lib/box';
+import { boxAmount } from '../lib/sharedWords';
 import { CATEGORY_LABEL, Product } from '../lib/data';
 import {
   money,
-  MONTHS,
   addedMessage,
   contentsText,
   currentMonth,
@@ -76,12 +76,11 @@ import { campaignOf } from '../lib/proTrack';
 import { ProSheetDetails, ProSheetHead } from '../components/ProSheetView';
 import { ProgrammeSheet } from '../components/ProgrammeSheet';
 import { spring } from '../lib/spring';
+import { useT } from '../lib/i18n';
 
 const LEAF = require('../assets/decor/leaf.webp');
 const LEAF_SOFT = require('../assets/decor/leaf-soft.webp');
 const LEAF_BLUR = require('../assets/decor/leaf-blur.webp');
-
-const comma = (n: number | string) => String(n).replace('.', ',');
 
 const SNAP = { damping: 26, stiffness: 210, mass: 1 };
 
@@ -210,6 +209,8 @@ export function ProductScreen() {
   const glowW = wide ? width : width * 1.6;
   const oliveW = wide ? width : width * 1.8;
   const toast = useToast();
+  const { t, fmt } = useT();
+  const monthName = (m: number) => fmt.date(new Date(2000, m - 1, 1), { month: 'long' });
   const reduced = useReducedMotion();
 
   // Quantité et confirmation sont propres à un produit : elles repartent de zéro
@@ -556,7 +557,7 @@ export function ProductScreen() {
 
   const add = () => {
     if (maxQty <= 0) {
-      toast('Quantité maximale atteinte pour ce produit', {
+      toast(t.product.maxReached, {
         icon: 'information-circle-outline',
         tint: C.textDim,
       });
@@ -564,7 +565,7 @@ export function ProductScreen() {
     }
     // Format sans prix fixé : rien n'est ajouté, aucun montant n'est inventé.
     if (!isPro && ((selFormat && selFormat.price === null) || (!selFormat && buy.noPrice))) {
-      toast(selFormat ? 'Le prix de ce format n’est pas encore fixé : notre équipe vous le confirmera.' : 'Le prix de ce produit n’est pas encore fixé : il sera bientôt disponible.', {
+      toast(selFormat ? t.product.formatNoPrice : t.product.productNoPrice, {
         icon: 'information-circle-outline',
         tint: C.textDim,
       });
@@ -591,7 +592,7 @@ export function ProductScreen() {
     const announce = () =>
       toast(addedMessage(buy, q, isPro), {
         image: p.image,
-        action: { label: isPro ? 'Voir la demande' : 'Voir le panier', onPress: goToCart },
+        action: { label: isPro ? t.product.seeRequest : t.product.seeCart, onPress: goToCart },
       });
     // Plusieurs unités : le message attend la fin de la cascade, pour ne pas cacher les produits
     // qui volent ni la pastille « +N » du panier.
@@ -602,10 +603,10 @@ export function ProductScreen() {
   };
 
   const seasonStatus = allYear
-    ? 'Disponible toute l’année'
+    ? t.product.seasonStatus.allYear
     : inSeason
-      ? 'En pleine saison'
-      : `Retour en ${MONTHS[nextSeasonStart(p) - 1]}`;
+      ? t.product.seasonStatus.inSeason
+      : t.product.seasonStatus.backIn(monthName(nextSeasonStart(p)));
 
   return (
     <View ref={rootRef} style={styles.root}>
@@ -722,7 +723,7 @@ export function ProductScreen() {
                     feedback="none"
                     onPress={() => step(dir)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${dir < 0 ? 'Produit précédent' : 'Produit suivant'} : ${other.name}`}
+                    accessibilityLabel={dir < 0 ? t.product.prevOf(other.name) : t.product.nextOf(other.name)}
                     style={{
                       position: 'absolute',
                       width: THUMB + 16,
@@ -743,7 +744,7 @@ export function ProductScreen() {
               size={22}
               onToggle={() => {
                 const on = toggleFavorite(p.id);
-                if (on) toast('Ajouté à vos favoris', { icon: 'heart', tint: C.heart });
+                if (on) toast(t.product.favAdded, { icon: 'heart', tint: C.heart });
               }}
               style={{ position: 'absolute', right: 19, top: top + 66 }}
             />
@@ -756,7 +757,7 @@ export function ProductScreen() {
             <View
               style={styles.pager}
               accessible
-              accessibilityLabel={`Produit ${index + 1} sur ${count}. Glissez pour découvrir les autres produits.`}
+              accessibilityLabel={t.product.pager(index + 1, count)}
             >
               {count <= 9 ? (
                 ring.map((x, i) => (
@@ -776,7 +777,7 @@ export function ProductScreen() {
                 {p.bio && (
                   <View style={styles.chip}>
                     <Ionicons name="leaf-outline" size={13} color={C.textDim} />
-                    <Text style={styles.chipText}>Bio</Text>
+                    <Text style={styles.chipText}>{t.product.bio}</Text>
                   </View>
                 )}
                 {isPro ? (
@@ -785,7 +786,7 @@ export function ProductScreen() {
                     <View style={styles.chip}>
                       <Ionicons name="swap-horizontal" size={13} color={C.textDim} />
                       <Text style={styles.chipText}>
-                        Produit {index + 1} sur {count} · glissez pour découvrir
+                        {t.product.proPager(index + 1, count)}
                       </Text>
                     </View>
                   )
@@ -793,7 +794,9 @@ export function ProductScreen() {
                   <View style={styles.chip}>
                     <Text style={styles.chipText}>
                       {shelves.find((s) => s.id === p.category)?.label ??
-                        CATEGORY_LABEL[p.category]}
+                        (p.category in t.home.categories
+                          ? t.home.categories[p.category as keyof typeof t.home.categories]
+                          : CATEGORY_LABEL[p.category])}
                     </Text>
                   </View>
                 )}
@@ -808,22 +811,22 @@ export function ProductScreen() {
                     <View
                       style={styles.rating}
                       accessible
-                      accessibilityLabel={`Note ${comma(p.rating)} sur 5, ${p.reviews} avis`}
+                      accessibilityLabel={t.product.rating(fmt.number(p.rating, 1), p.reviews)}
                     >
                       <Ionicons name="star" size={17} color={C.star} />
-                      <Text style={styles.ratingValue}>{comma(p.rating.toFixed(1))}</Text>
+                      <Text style={styles.ratingValue}>{new Intl.NumberFormat(fmt.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p.rating)}</Text>
                     </View>
                   )}
                 </View>
                 <Text style={styles.variety}>
                   {selFormat
-                    ? [selFormat.label + (selFormat.grams ? ` · contient ${contentsText(selFormat.grams)}` : ''), p.origin].filter(Boolean).join(' · ')
+                    ? [selFormat.label + (selFormat.grams ? ` · ${t.product.contains(contentsText(selFormat.grams))}` : ''), p.origin].filter(Boolean).join(' · ')
                     : [p.variety, p.origin].filter(Boolean).join(' · ')}
                 </Text>
                 {inBox && (
                   <View style={styles.inBox}>
                     <Ionicons name="gift-outline" size={19} color={C.leaf} />
-                    <Text style={styles.inBoxText}>Dans la box</Text>
+                    <Text style={styles.inBoxText}>{t.product.inBox}</Text>
                     <Text style={styles.inBoxAmount}>{boxAmount(inBox)}</Text>
                   </View>
                 )}
@@ -833,20 +836,20 @@ export function ProductScreen() {
                   <WasPrice product={buy} style={styles.was} />
                   <Text style={styles.priceUnit}>
                     {buy.noPrice && (buy.shownPrice ?? null) === null ? '' : unitShort(buy)}
-                    {buy.mode ? ` · ${buy.mode}` : ''}
+                    {buy.mode ? ` · ${t.product.mode[buy.mode]}` : ''}
                   </Text>
-                  {!isPro && p.reviews > 0 && <Text style={styles.reviews}>{p.reviews} avis</Text>}
+                  {!isPro && p.reviews > 0 && <Text style={styles.reviews}>{t.product.reviews(p.reviews)}</Text>}
                 </View>}
                 {/* Offres en cours sur ce produit : chacune ouvre sa page, sauf la remise propre à ce produit (on y est déjà). */}
                 {!readOnly && offersHere.map((promo) => (
-                  <Pressable key={promo.id} disabled={!!promo.own} onPress={() => nav.navigate('Promo', { id: promo.id })} accessibilityRole={promo.own ? 'text' : 'button'} accessibilityLabel={`Offre ${promo.name}`} style={({ pressed }) => [styles.offer, { borderColor: `${themeOf(promo.theme).accent}55` }, pressed && { opacity: 0.75 }]}>
+                  <Pressable key={promo.id} disabled={!!promo.own} onPress={() => nav.navigate('Promo', { id: promo.id })} accessibilityRole={promo.own ? 'text' : 'button'} accessibilityLabel={t.product.offerOf(promo.name)} style={({ pressed }) => [styles.offer, { borderColor: `${themeOf(promo.theme).accent}55` }, pressed && { opacity: 0.75 }]}>
                     <View style={[styles.offerTag, { backgroundColor: themeOf(promo.theme).accent }]}>
                       <Text style={styles.offerTagText}>{promoTag(promo)}</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.offerName} numberOfLines={1}>{promo.own ? 'Prix en promotion' : promo.name}</Text>
+                      <Text style={styles.offerName} numberOfLines={1}>{promo.own ? t.product.ownPrice : promo.name}</Text>
                       <Text style={styles.offerRule} numberOfLines={2}>
-                        {promo.kind === 'remise' ? (remaining(promo) ?? 'En ce moment') : promoRule(promo, clientCurrency, money)}
+                        {promo.kind === 'remise' ? (remaining(promo) ?? t.product.rightNow) : promoRule(promo, clientCurrency, money)}
                       </Text>
                     </View>
                     {!promo.own && <Ionicons name="chevron-forward" size={17} color={C.textDim} />}
@@ -854,8 +857,7 @@ export function ProductScreen() {
                 ))}
                 {!readOnly && selFormat?.grams ? (
                   <Text style={styles.contents}>
-                    Contenu : {contentsText(selFormat.grams)} par {selFormat.noun[0]} · contenu total{' '}
-                    {contentsText(selFormat.grams * qty)}
+                    {t.product.contentsLine(contentsText(selFormat.grams), selFormat.noun[0], contentsText(selFormat.grams * qty))}
                   </Text>
                 ) : null}
               </Animated.View>
@@ -920,7 +922,7 @@ export function ProductScreen() {
               {!(isPro && campaignOf(p.proSheet?.campaign)) && <View style={styles.card}>
                 <View style={styles.cardHead}>
                   <Text style={styles.cardTitle} accessibilityRole="header">
-                    Saison
+                    {t.product.season}
                   </Text>
                   <View style={styles.seasonStatus}>
                     <View
@@ -934,8 +936,7 @@ export function ProductScreen() {
                 <SeasonStrip season={p.season} tint={p.tint} />
                 {!inSeason && (
                   <Text style={styles.cardNote}>
-                    Hors de sa pleine saison en {MONTHS[month - 1]} : le goût et le prix sont
-                    meilleurs quand les mois ci-dessus sont colorés.
+                    {t.product.outOfSeason(monthName(month))}
                   </Text>
                 )}
               </View>}
@@ -945,7 +946,7 @@ export function ProductScreen() {
           {!readOnly && similar.length > 0 && (
             <View ref={similarRef}>
               <Text style={[styles.cardTitle, styles.similarTitle]} accessibilityRole="header">
-                {isPro ? 'Autres produits' : 'Dans le même rayon'}
+                {isPro ? t.product.otherProducts : t.product.sameAisle}
               </Text>
               <FlatList
                 horizontal
@@ -974,7 +975,7 @@ export function ProductScreen() {
             style={[StyleSheet.absoluteFill, { bottom: -30 }]}
           />
         </Animated.View>
-        <RoundButton icon="chevron-back" label="Retour" onPress={() => nav.goBack()} />
+        <RoundButton icon="chevron-back" label={t.common.back} onPress={() => nav.goBack()} />
         <Animated.Text style={[styles.barTitle, barStyle]} numberOfLines={1}>
           {p.name}
         </Animated.Text>
@@ -985,7 +986,7 @@ export function ProductScreen() {
         <Animated.View ref={cartTarget} collapsable={false} style={cartBumpStyle}>
           <RoundButton
             icon={isPro ? 'document-text-outline' : 'bag-handle-outline'}
-            label={isPro ? 'Ouvrir ma demande en cours' : 'Ouvrir le panier'}
+            label={isPro ? t.product.openRequest : t.product.openCart}
             badge={shownCart}
             onPress={goToCart}
           />
@@ -1013,9 +1014,11 @@ export function ProductScreen() {
             <Text style={styles.dockOver} numberOfLines={1}>
               {buy.mode
                 ? buy.unit === 'kg'
-                  ? `Quantité · ${buy.mode}`
-                  : `Conteneurs · ${buy.mode}`
-                : `Quantité${buy.unit === 'unit' ? ` · ${buy.noun[qty > 1 ? 1 : 0]}` : ''}`}
+                  ? t.product.quantityBy(t.product.mode[buy.mode])
+                  : t.product.containersBy(t.product.mode[buy.mode])
+                : buy.unit === 'unit'
+                  ? t.product.quantityOf(buy.noun[qty > 1 ? 1 : 0])
+                  : t.product.quantity}
             </Text>
             <Stepper
               compact
@@ -1028,7 +1031,7 @@ export function ProductScreen() {
             />
           </View>
           <View style={[styles.totalTile, compact && { paddingHorizontal: 8 }]}>
-            <Text style={styles.dockOver}>Total</Text>
+            <Text style={styles.dockOver}>{t.product.total}</Text>
             <BumpText
               value={totalText}
               style={[styles.total, { fontSize: totalSize }]}
@@ -1041,7 +1044,7 @@ export function ProductScreen() {
             onPress={add}
             scaleTo={0.94}
             accessibilityRole="button"
-            accessibilityLabel={`Ajouter ${qtyFull(buy, qty)}${buy.mode ? ` par ${buy.mode}` : ''} ${isPro ? 'à la demande' : 'au panier'}, ${buy.noPrice ? 'prix à confirmer' : totalText}`}
+            accessibilityLabel={t.product.addA11y(qtyFull(buy, qty), buy.mode ?? '', isPro, buy.noPrice ? '' : totalText)}
             style={[styles.buy, shadow(10, 28, 0.5)]}
           >
             <LinearGradient
@@ -1053,7 +1056,7 @@ export function ProductScreen() {
             </View>
             <View style={styles.buyLabelBox}>
               <Text style={styles.buyLabel} numberOfLines={1}>
-                {added ? 'Ajouté' : 'Ajouter'}
+                {added ? t.product.added : t.product.add}
               </Text>
             </View>
           </PressableScale>

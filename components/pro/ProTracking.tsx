@@ -11,6 +11,7 @@ import type { ProRequest } from '../../lib/store';
 import type { OrderItem } from '../../lib/suivi/items';
 import { isPhone } from '../../lib/identity';
 import { C, F, PAD, R } from '../../lib/theme';
+import { useT } from '../../lib/i18n';
 
 const BAND = 300;
 
@@ -19,25 +20,27 @@ function WhatsappLine({ value, editable, onSave }: { value: string; editable: bo
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
+  const k = t.pro.tracking;
   const save = async () => {
-    if (!draft || !isPhone(draft)) return setError('Indiquez un numéro avec l’indicatif du pays.');
+    if (!draft || !isPhone(draft)) return setError(k.errPhone);
     setBusy(true);
     const ok = await onSave(draft.trim());
     setBusy(false);
     if (ok) return setDraft(null);
-    setError('Le numéro n’a pas pu être envoyé. Vérifiez la connexion, puis réessayez.');
+    setError(k.errSend);
   };
   if (draft !== null) {
     return (
       <View style={styles.wa}>
         <View style={{ flex: 1 }}>
-          <Field label="Votre numéro WhatsApp" value={draft} onChangeText={(t: string) => { setDraft(t); setError(''); }} error={error || undefined} keyboardType="phone-pad" maxLength={24} />
+          <Field label={k.waField} value={draft} onChangeText={(v: string) => { setDraft(v); setError(''); }} error={error || undefined} keyboardType="phone-pad" maxLength={24} />
           <View style={{ flexDirection: 'row', gap: 18, marginTop: 4 }}>
             <Pressable onPress={save} disabled={busy} accessibilityRole="button" style={styles.waAction}>
-              <Text style={styles.waLink}>{busy ? 'Envoi…' : 'Enregistrer'}</Text>
+              <Text style={styles.waLink}>{busy ? k.sending : t.common.save}</Text>
             </Pressable>
             <Pressable onPress={() => { setDraft(null); setError(''); }} accessibilityRole="button" style={styles.waAction}>
-              <Text style={[styles.waLink, { color: C.textDim }]}>Annuler</Text>
+              <Text style={[styles.waLink, { color: C.textDim }]}>{t.common.cancel}</Text>
             </Pressable>
           </View>
         </View>
@@ -48,12 +51,12 @@ function WhatsappLine({ value, editable, onSave }: { value: string; editable: bo
     <View style={styles.wa}>
       <Ionicons name="logo-whatsapp" size={26} color="#63D486" />
       <View style={{ flex: 1 }}>
-        <Text style={styles.waLabel}>Nous vous écrivons au</Text>
-        <Text style={styles.waNumber}>{value || 'Numéro manquant'}</Text>
+        <Text style={styles.waLabel}>{k.weWrite}</Text>
+        <Text style={styles.waNumber}>{value || k.missingNumber}</Text>
       </View>
       {editable && (
-        <Pressable onPress={() => setDraft(value)} accessibilityRole="button" accessibilityLabel="Modifier mon numéro WhatsApp" style={styles.waAction}>
-          <Text style={styles.waLink}>{value ? 'Modifier' : 'Ajouter'}</Text>
+        <Pressable onPress={() => setDraft(value)} accessibilityRole="button" accessibilityLabel={k.editWa} style={styles.waAction}>
+          <Text style={styles.waLink}>{value ? t.common.edit : k.add}</Text>
         </Pressable>
       )}
     </View>
@@ -72,16 +75,18 @@ function Band({ height }: { height: number }) {
 
 /** Aucune demande en cours : la même page, vide, et le chemin vers le catalogue. */
 export function ProTrackingEmpty({ top, header, onBrowse }: { top: number; header: React.ReactNode; onBrowse: () => void }) {
+  const { t } = useT();
+  const k = t.pro.tracking;
   return (
     <View>
       <Band height={BAND + top} />
       {header}
       <View style={[styles.body, { paddingTop: 130 }]}>
         <Text style={styles.nowTitle} accessibilityRole="header">
-          Aucune demande en cours
+          {k.emptyTitle}
         </Text>
-        <Text style={styles.nowText}>Votre prochaine demande se suivra ici : notre réponse, le contrat, puis la livraison.</Text>
-        <PrimaryButton label="Voir le catalogue" onPress={onBrowse} style={{ marginTop: 22 }} />
+        <Text style={styles.nowText}>{k.emptyBody}</Text>
+        <PrimaryButton label={k.seeCatalogue} onPress={onBrowse} style={{ marginTop: 22 }} />
       </View>
     </View>
   );
@@ -93,12 +98,14 @@ export function ProTracking({ request: r, item, top, header, cards, onWhatsapp, 
   const created = new Date(r.createdAt).toISOString();
   const steps = proSteps(stage, r.marks ?? [], created);
   const over = stage === 'livree' || stage === 'annulee';
+  const { t } = useT();
+  const k = t.pro.tracking;
   return (
     <View>
       <Band height={BAND + top} />
       {header}
       <Text style={styles.ref}>
-        {r.number} · envoyée le {dayOf(created)}
+        {k.sentOn(r.number, dayOf(created))}
       </Text>
       <View style={styles.body}>
         {cards}
@@ -110,9 +117,9 @@ export function ProTracking({ request: r, item, top, header, cards, onWhatsapp, 
           <WhatsappLine value={r.whatsapp || r.phone} editable={!over} onSave={onWhatsapp} />
         </View>
 
-        <View style={styles.steps} accessibilityLabel={`Étapes de la demande ${r.number}`}>
+        <View style={styles.steps} accessibilityLabel={k.stepsLabel(r.number)}>
           {steps.map((s, i) => (
-            <View key={s.id} style={styles.step} accessible accessibilityLabel={`${s.label}${s.state === 'now' ? ', étape en cours' : s.state === 'done' ? ', faite' : ', à venir'}${s.at ? `, ${stampOf(s.at)}` : ''}`}>
+            <View key={s.id} style={styles.step} accessible accessibilityLabel={k.stepLabel(s.label, s.state, s.at ? stampOf(s.at) : '')}>
               {i < steps.length - 1 && <View style={[styles.wire, s.state === 'done' && steps[i + 1].state !== 'todo' && { backgroundColor: C.star }]} />}
               <View style={[styles.dot, s.state === 'done' && styles.dotDone, s.state === 'now' && styles.dotNow]} />
               <Text style={[styles.stepText, s.state === 'todo' && { color: C.textFaint }]}>{s.label}</Text>
@@ -122,7 +129,7 @@ export function ProTracking({ request: r, item, top, header, cards, onWhatsapp, 
         </View>
 
         <Text style={styles.heading} accessibilityRole="header">
-          Ce que vous demandez
+          {k.whatYouAsk}
         </Text>
         {item.lines.map((l, i) => (
           <View key={`${l.key}-${i}`} style={styles.ware}>
@@ -132,17 +139,17 @@ export function ProTracking({ request: r, item, top, header, cards, onWhatsapp, 
           </View>
         ))}
         <View style={styles.fact}>
-          <Text style={styles.factKey}>Estimation {r.incoterm}</Text>
-          <Text style={styles.total}>{r.unpriced && r.unpriced >= r.lines.length ? 'À confirmer' : item.total}</Text>
+          <Text style={styles.factKey}>{t.checkout.success.estimate(r.incoterm)}</Text>
+          <Text style={styles.total}>{r.unpriced && r.unpriced >= r.lines.length ? t.checkout.toConfirm : item.total}</Text>
         </View>
         {!!r.destination && (
           <View style={styles.fact}>
-            <Text style={styles.factKey}>Destination</Text>
+            <Text style={styles.factKey}>{t.orders.facts.destination}</Text>
             <Text style={styles.factVal}>{r.destination}</Text>
           </View>
         )}
-        {!!r.note && <Text style={styles.note}>« {r.note} »</Text>}
-        {item.canReorder && <GhostButton label="Refaire cette demande" icon="refresh" onPress={onAgain} style={{ marginTop: 22, alignSelf: 'stretch' }} />}
+        {!!r.note && <Text style={styles.note}>{t.orders.quote(r.note)}</Text>}
+        {item.canReorder && <GhostButton label={k.again} icon="refresh" onPress={onAgain} style={{ marginTop: 22, alignSelf: 'stretch' }} />}
       </View>
     </View>
   );
