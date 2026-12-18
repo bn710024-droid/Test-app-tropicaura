@@ -20,13 +20,25 @@ export const LANG_INFO: Record<Lang, { name: string; dir: 'ltr' | 'rtl'; locale:
 export const isLang = (v: unknown): v is Lang => typeof v === 'string' && (LANGS as readonly string[]).includes(v);
 
 /** Langue du navigateur si nous la parlons, sinon le français. */
+/** Langue par défaut quand celle de l'appareil n'est pas proposée : l'anglais. */
+export const DEFAULT_LANG: Lang = 'en';
+
+/**
+ * Langue de l'appareil (navigateur, ou téléphone via Intl) si elle fait partie des nôtres,
+ * dans l'ordre de préférence de l'utilisateur ; sinon l'anglais.
+ */
 export function browserLang(): Lang {
-  const list = typeof navigator === 'undefined' ? [] : [...(navigator.languages ?? []), navigator.language];
+  const list: string[] = typeof navigator === 'undefined' ? [] : [...(navigator.languages ?? []), navigator.language];
+  try {
+    list.push(Intl.DateTimeFormat().resolvedOptions().locale);
+  } catch {
+    // Intl absent : seules les langues du navigateur comptent.
+  }
   for (const l of list) {
     const two = String(l || '').slice(0, 2).toLowerCase();
     if (isLang(two)) return two;
   }
-  return 'fr';
+  return DEFAULT_LANG;
 }
 
 /**

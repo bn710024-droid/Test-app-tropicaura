@@ -53,7 +53,7 @@ export const home: Dict['home'] = {
   seeWholeStall: 'Ver todo el puesto',
   categories: {
     tout: 'Todo',
-    saison: 'De temporada',
+    saison: 'Temporada',
     fruits: 'Frutas',
     legumes: 'Verduras',
     agrumes: 'Cítricos',

@@ -17,6 +17,7 @@ import type {
 import { proOffersFor, proOffersOnRequest } from '../pro';
 import { SHOW_ALL_PRODUCTS } from '../config';
 import { langNow, tNow } from '../i18n';
+import { unitLabel as unitLabelIn } from '../units-i18n';
 import { fr } from '../i18n/fr';
 
 /**
@@ -95,6 +96,16 @@ function named(id: string, own: string | undefined, rest: Omit<Shelf, 'label'>, 
   };
 }
 
+/** Unité et nom d'emballage en français, posés par la traduction des unités (pour l'équipe). */
+const teamNounOf = (x: unknown) => (x as { teamNoun?: [string, string] } | null | undefined)?.teamNoun;
+const teamLabelOf = (x: unknown) => (x as { teamLabel?: string } | null | undefined)?.teamLabel;
+
+/** « le sachet de 200 g », dans la langue affichée (« per bag (200 g) »). */
+function packUnitLabel(f: { noun: [string, string]; grams?: number | null }): string {
+  const fr = `le ${(teamNounOf(f) ?? f.noun)[0]}${f.grams ? ` de ${contentsText(f.grams)}` : ''}`;
+  return unitLabelIn(fr, langNow()) ?? fr;
+}
+
 const FALLBACK_PHOTO: Photo = require('../../assets/decor/leaf.webp');
 
 function photoOf(p: CatalogProduct): Photo {
@@ -149,8 +160,10 @@ function formatLine(p: Product, f: ProductFormat): Product {
     price: f.price ?? 0,
     noPrice: f.price === null,
     unit: 'unit',
-    unitLabel: f.unitLabel ?? `le ${f.noun[0]}${f.grams ? ` de ${contentsText(f.grams)}` : ''}`,
+    unitLabel: f.unitLabel ?? packUnitLabel(f),
     noun: f.noun,
+    ...(teamNounOf(f) ? { teamNoun: teamNounOf(f) } : null),
+    ...(teamLabelOf(f) ? { teamFormatLabel: teamLabelOf(f) } : null),
     step: f.step ?? 1,
     min: f.min ?? 1,
     // Sans maximum réglé dans la tour : aucun maximum (jamais celui du produit au détail).
@@ -184,6 +197,7 @@ function base(p: CatalogProduct, doc?: CatalogDocument): Product {
     unit: retail?.unit ?? 'kg',
     unitLabel: retail?.unitLabel ?? 'le kg',
     noun: retail?.noun ?? ['kg', 'kg'],
+    ...(teamNounOf(retail) ? { teamNoun: teamNounOf(retail) } : null),
     step: retail?.step ?? 0.5,
     ...(retail?.min ? { min: retail.min } : null),
     ...(retail?.max ? { max: retail.max } : null),

@@ -1197,10 +1197,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             qty,
             price: p.noPrice ? 0 : p.price,
             name: teamName(id, p.name),
-            ...(p.formatLabel ? { format: p.formatLabel } : null),
+            ...(p.formatLabel ? { format: p.teamFormatLabel ?? p.formatLabel } : null),
             ...(p.was !== undefined ? { was: p.was } : null),
             qtyText:
-              qtyLabel(p, qty) + (p.formatGrams ? ` (${contentsText(p.formatGrams * qty)})` : ''),
+              qtyLabel(p.teamNoun ? { ...p, noun: p.teamNoun } : p, qty) + (p.formatGrams ? ` (${contentsText(p.formatGrams * qty)})` : ''),
           };
         }
         return {

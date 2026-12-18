@@ -73,7 +73,7 @@ export const home: Dict['home'] = {
   seeWholeStall: 'عرض البسطة كاملة',
   categories: {
     tout: 'الكل',
-    saison: 'منتجات الموسم',
+    saison: 'في موسمه',
     fruits: 'فواكه',
     legumes: 'خضروات',
     agrumes: 'حمضيات',

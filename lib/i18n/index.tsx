@@ -8,14 +8,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fr, type Dict } from './fr';
+import { en } from './en';
 import { LANG_INFO, browserLang, isLang, type Lang } from './langs';
 
 export { LANGS, LANG_INFO, browserLang, isLang, type Lang, langsFor, LANG_ORDER } from './langs';
 export type { Dict } from './fr';
 
 const KEY = 'tropicaura:langue';
-const LOADERS: Record<Exclude<Lang, 'fr'>, () => Promise<Dict>> = {
-  en: () => import('./en').then((m) => m.en),
+const LOADERS: Record<Exclude<Lang, 'fr' | 'en'>, () => Promise<Dict>> = {
   es: () => import('./es').then((m) => m.es),
   it: () => import('./it').then((m) => m.it),
   pt: () => import('./pt').then((m) => m.pt),
@@ -23,10 +23,10 @@ const LOADERS: Record<Exclude<Lang, 'fr'>, () => Promise<Dict>> = {
   nl: () => import('./nl').then((m) => m.nl),
   de: () => import('./de').then((m) => m.de),
 };
-const loaded: Partial<Record<Lang, Dict>> = { fr };
+const loaded: Partial<Record<Lang, Dict>> = { fr, en };
 
 /** Pour le code hors composants (messages calculés dans lib/) : la langue affichée. */
-let current: { lang: Lang; t: Dict } = { lang: 'fr', t: fr };
+let current: { lang: Lang; t: Dict } = { lang: 'en', t: en };
 export const tNow = () => current.t;
 export const langNow = () => current.lang;
 export const localeNow = () => LANG_INFO[current.lang].locale;
@@ -43,11 +43,26 @@ export function formatters(lang: Lang) {
 }
 
 type Value = { t: Dict; lang: Lang; dir: 'ltr' | 'rtl'; setLang: (l: Lang) => void; fmt: ReturnType<typeof formatters> };
-const Ctx = createContext<Value>({ t: fr, lang: 'fr', dir: 'ltr', setLang: () => {}, fmt: formatters('fr') });
+const Ctx = createContext<Value>({ t: en, lang: 'en', dir: 'ltr', setLang: () => {}, fmt: formatters('en') });
+
+/**
+ * Arabe : react-native-web donne `dir="auto"` aux textes, si bien qu'un nom en lettres latines
+ * (« Pomme ») se range à gauche dans une page de droite à gauche. Ces textes suivent ici le sens
+ * de la page, sauf ceux dont l'alignement est choisi (gauche, droite, centre : classes de
+ * react-native-web 0.21 pour textAlign).
+ */
+const RTL_STYLE_ID = 'tropicaura-rtl-latin';
+function alignLatinInRtl() {
+  if (document.getElementById(RTL_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = RTL_STYLE_ID;
+  style.textContent = 'html[dir="rtl"] .css-146c3p1[dir="auto"]:not(.r-fdjqy7):not(.r-1ff274t):not(.r-q4m81j){text-align:right}';
+  document.head.appendChild(style);
+}
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [wanted, setWanted] = useState<Lang>(() => (Platform.OS === 'web' ? browserLang() : 'fr'));
-  const [dict, setDict] = useState<{ lang: Lang; t: Dict }>({ lang: 'fr', t: fr });
+  const [wanted, setWanted] = useState<Lang>(() => browserLang());
+  const [dict, setDict] = useState<{ lang: Lang; t: Dict }>(() => { const l = browserLang(); return loaded[l] ? { lang: l, t: loaded[l]! } : { lang: 'en', t: en }; });
   // Langue gardée sur l'appareil (choix de l'inscription ou du Profil).
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -60,7 +75,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     let alive = true;
     if (loaded[wanted]) setDict({ lang: wanted, t: loaded[wanted]! });
     else
-      LOADERS[wanted as Exclude<Lang, 'fr'>]?.()
+      LOADERS[wanted as Exclude<Lang, 'fr' | 'en'>]?.()
         .then((d) => {
           loaded[wanted] = d;
           if (alive) setDict({ lang: wanted, t: d });
@@ -77,6 +92,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.lang = shown;
     document.documentElement.dir = LANG_INFO[shown].dir;
+    alignLatinInRtl();
   }, [shown]);
   const setLang = useCallback((l: Lang) => {
     setWanted(l);

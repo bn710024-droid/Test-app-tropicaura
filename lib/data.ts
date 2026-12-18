@@ -109,6 +109,10 @@ export type Product = {
   unit: 'kg' | 'unit';
   unitLabel: string;
   noun: [string, string];
+  /** Unité en français (envoyée à l'équipe), quand `noun` est traduit. */
+  teamNoun?: [string, string];
+  /** Nom français de l'emballage (envoyé à l'équipe), quand `formatLabel` est traduit. */
+  teamFormatLabel?: string;
   step: number;
   /** Quantité minimale et maximale par commande (par défaut : un palier, vingt paliers). */
   min?: number;
