@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   rowFresh: { backgroundColor: '#1C2214', borderColor: C.lineStrong },
   art: { width: ART, height: ART, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: C.surfaceStrong },
   cutout: { width: ART - 12, height: ART - 12 },
-  kind: { position: 'absolute', right: -5, bottom: -5, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#12160E' },
+  kind: { position: 'absolute', end: -5, bottom: -5, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#12160E' },
   texts: { flex: 1, minWidth: 0 },
   title: { color: C.text, fontFamily: F.bold, fontSize: 15.5, lineHeight: 21 },
   body: { marginTop: 1, color: C.textDim, fontFamily: F.medium, fontSize: 14, lineHeight: 19.5 },
@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
   timeFresh: { color: C.leaf },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.heart },
   settings: { marginTop: 30, marginHorizontal: PAD, padding: 18, borderRadius: R.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  close: { position: 'absolute', right: PAD },
+  close: { position: 'absolute', end: PAD },
   closeGlass: { backgroundColor: 'rgba(17,21,14,0.72)' },
 });

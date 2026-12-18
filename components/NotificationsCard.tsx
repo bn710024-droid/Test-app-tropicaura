@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   knobOn: { transform: [{ translateX: 20 }], backgroundColor: C.onLeaf },
   hint: { flexDirection: 'row', gap: 12, marginTop: 8, marginBottom: 6, padding: 14, borderRadius: R.md, backgroundColor: 'rgba(0,0,0,0.22)' },
   hintText: { flex: 1, color: C.textDim, fontFamily: F.semi, fontSize: 13.5, lineHeight: 19 },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, padding: 12, paddingLeft: 16, borderRadius: R.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, padding: 12, paddingStart: 16, borderRadius: R.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   offerOn: { minHeight: 68, borderColor: 'rgba(168,213,79,0.4)' },
   yes: { height: 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.leaf, justifyContent: 'center' },
   yesText: { color: C.onLeaf, fontFamily: F.heavy, fontSize: 14 },

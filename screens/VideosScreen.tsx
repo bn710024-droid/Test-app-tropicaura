@@ -119,10 +119,10 @@ export function VideosScreen() {
 const glow = { textShadow: '0 1px 8px rgba(0,0,0,0.45)' } as object;
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: V.night },
-  shade: { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' },
-  bar: { position: 'absolute', left: 14, right: 10, height: 48, flexDirection: 'row', alignItems: 'center', pointerEvents: 'box-none' },
+  shade: { position: 'absolute', top: 0, start: 0, end: 0, pointerEvents: 'none' },
+  bar: { position: 'absolute', start: 14, end: 10, height: 48, flexDirection: 'row', alignItems: 'center', pointerEvents: 'box-none' },
   side: { flex: 1, alignItems: 'flex-start', pointerEvents: 'box-none' },
-  topic: { height: 36, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 8, borderRadius: R.pill, backgroundColor: V.sun },
+  topic: { height: 36, flexDirection: 'row', alignItems: 'center', gap: 4, paddingStart: 12, paddingEnd: 8, borderRadius: R.pill, backgroundColor: V.sun },
   topicText: { color: V.onSun, fontFamily: F.heavy, fontSize: 13 },
   kinds: { flexDirection: 'row', gap: 6 },
   kind: { height: 48, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },

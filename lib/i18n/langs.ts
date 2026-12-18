@@ -28,3 +28,14 @@ export function browserLang(): Lang {
   }
   return 'fr';
 }
+
+/**
+ * Ordre des langues dans les menus, selon l'espace : toutes les langues restent proposées partout.
+ * Particuliers : diaspora sénégalaise (France, Italie, Espagne), Afrique de l'Ouest, Golfe.
+ * Grossistes et importateurs : commerce international, ports d'entrée européens (Rotterdam…).
+ */
+export const LANG_ORDER = {
+  particulier: ['fr', 'en', 'ar', 'es', 'it', 'pt', 'nl', 'de'],
+  pro: ['en', 'fr', 'nl', 'es', 'de', 'it', 'pt', 'ar'],
+} as const satisfies Record<string, readonly Lang[]>;
+export const langsFor = (pro: boolean): readonly Lang[] => (pro ? LANG_ORDER.pro : LANG_ORDER.particulier);

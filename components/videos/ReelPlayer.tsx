@@ -102,5 +102,5 @@ export function ReelPlayer({
 
 const styles = StyleSheet.create({
   // La balise vidéo du web ne se cale pas sur ses quatre bords : il lui faut une taille.
-  video: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  video: { position: 'absolute', top: 0, start: 0, width: '100%', height: '100%' },
 });

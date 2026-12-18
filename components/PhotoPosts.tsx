@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   counter: {
     position: 'absolute',
     top: 12,
-    right: 12,
+    end: 12,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: R.pill,
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   },
   actionOn: { backgroundColor: C.surfaceStrong, borderColor: C.lineStrong },
   actionText: { color: C.text, fontFamily: F.bold, fontSize: 13.5, fontVariant: ['tabular-nums'] },
-  dots: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 5, paddingRight: 4 },
+  dots: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 5, paddingEnd: 4 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(245,242,233,0.2)' },
   dotOn: { width: 16, backgroundColor: V.sun },
   description: {

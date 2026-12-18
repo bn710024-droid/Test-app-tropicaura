@@ -586,8 +586,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: PAD,
   },
   // Posée sur l'affiche, qui commence tout en haut de l'écran.
-  topBarOver: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 2 },
-  glass: { marginLeft: 10, backgroundColor: 'rgba(17,21,14,0.62)', borderColor: 'rgba(245,242,233,0.14)' },
+  topBarOver: { position: 'absolute', start: 0, end: 0, top: 0, zIndex: 2 },
+  glass: { marginStart: 10, backgroundColor: 'rgba(17,21,14,0.62)', borderColor: 'rgba(245,242,233,0.14)' },
   logoWrap: { height: 48, overflow: 'hidden' },
 
   hero: { paddingHorizontal: PAD, marginTop: 18 },
@@ -698,7 +698,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 10,
-    paddingRight: 14,
+    paddingEnd: 14,
     borderRadius: R.lg,
     backgroundColor: C.surface,
     borderWidth: 1,

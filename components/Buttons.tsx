@@ -5,6 +5,7 @@ import { PressableScale } from './PressableScale';
 import { useStore } from '../lib/store';
 import { C, F, R } from '../lib/theme';
 import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -44,7 +45,7 @@ export function PrimaryButton({
       style={[styles.primary, isPro && styles.primaryPro, disabled && { opacity: 0.4 }, loading && { opacity: 0.85 }, style]}
     >
       <View style={styles.primaryLeft}>
-        {icon && !loading && <Ionicons name={icon} size={19} color={C.onLeaf} />}
+        {icon && !loading && <Ionicons style={mirror(icon)} name={icon} size={19} color={C.onLeaf} />}
         <Text style={styles.primaryText}>{shown}</Text>
       </View>
       {loading ? (
@@ -56,7 +57,7 @@ export function PrimaryButton({
           <Text style={styles.trailingText}>{trailing}</Text>
         </View>
       ) : (
-        <Ionicons name="arrow-forward" size={19} color={C.onLeaf} />
+        <Ionicons style={mirror()} name="arrow-forward" size={19} color={C.onLeaf} />
       )}
     </PressableScale>
   );
@@ -78,7 +79,7 @@ export function GhostButton({ label, onPress, icon, style }: GhostProps) {
       accessibilityLabel={label}
       style={[styles.ghost, style]}
     >
-      {icon && <Ionicons name={icon} size={17} color={C.text} />}
+      {icon && <Ionicons style={mirror(icon)} name={icon} size={17} color={C.text} />}
       <Text style={styles.ghostText}>{label}</Text>
     </PressableScale>
   );
@@ -109,7 +110,7 @@ export function RoundButton({ icon, onPress, label, badge, badgeLabel, alert, si
       accessibilityLabel={badge ? `${label}, ${count(badge)}` : label}
       style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, style]}
     >
-      <Ionicons name={icon} size={21} color={C.text} />
+      <Ionicons style={mirror(icon)} name={icon} size={21} color={C.text} />
       {!!badge && (
         <View style={[styles.badge, alert && styles.badgeAlert]}>
           <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
@@ -128,8 +129,8 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: C.leaf,
     borderRadius: R.pill,
-    paddingLeft: 24,
-    paddingRight: 8,
+    paddingStart: 24,
+    paddingEnd: 8,
     paddingVertical: 8,
   },
   spinner: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     top: -3,
-    right: -3,
+    end: -3,
     minWidth: 20,
     height: 20,
     borderRadius: 10,

@@ -8,6 +8,7 @@ import { Pressable } from '../components/Tap';
 import { useStore } from './store';
 import { C, F, R, shadow } from './theme';
 import { DESKTOP_BAR, useFrame } from './useFrame';
+import { mirror } from './rtl';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Toast = {
@@ -116,7 +117,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   <Text style={styles.actionText} numberOfLines={1}>
                     {toast.action.label}
                   </Text>
-                  <Ionicons name="arrow-forward" size={14} color={C.onLeaf} />
+                  <Ionicons style={mirror()} name="arrow-forward" size={14} color={C.onLeaf} />
                 </Pressable>
               </Animated.View>
             )}
@@ -133,8 +134,8 @@ export const useHideToast = () => useContext(HideCtx);
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    start: 14,
+    end: 14,
     alignItems: 'center',
     pointerEvents: 'box-none',
     zIndex: 50,
@@ -148,17 +149,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.lineStrong,
     borderRadius: 24,
-    paddingLeft: 10,
-    paddingRight: 10,
+    paddingStart: 10,
+    paddingEnd: 10,
     paddingVertical: 9,
   },
-  toastStacked: { flexDirection: 'column', alignItems: 'stretch', paddingRight: 12 },
-  main: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4 },
-  thumb: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: -4 },
+  toastStacked: { flexDirection: 'column', alignItems: 'stretch', paddingEnd: 12 },
+  main: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingStart: 4 },
+  thumb: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginStart: -4 },
   thumbImage: { width: 38, height: 38 },
   check: {
     position: 'absolute',
-    right: -4,
+    end: -4,
     bottom: -4,
     width: 18,
     height: 18,
@@ -175,7 +176,7 @@ const styles = StyleSheet.create({
     fontFamily: F.semi,
     fontSize: 14,
     lineHeight: 19,
-    paddingRight: 4,
+    paddingEnd: 4,
   },
   action: {
     minHeight: 40,

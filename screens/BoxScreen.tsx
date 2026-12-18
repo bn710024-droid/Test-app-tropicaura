@@ -18,6 +18,7 @@ import { useStore } from '../lib/store';
 import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 const SCENE_H = 430;
 
@@ -40,7 +41,7 @@ function Item({ item, last, onOpen }: { item: BoxItem; last: boolean; onOpen?: (
         )}
       </View>
       <Text style={styles.amount}>{boxAmount(item)}</Text>
-      <Ionicons name="chevron-forward" size={17} color={onOpen ? C.textDim : 'transparent'} />
+      <Ionicons style={mirror()} name="chevron-forward" size={17} color={onOpen ? C.textDim : 'transparent'} />
     </Pressable>
   );
 }
@@ -113,7 +114,7 @@ export function BoxScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  close: { position: 'absolute', right: PAD, backgroundColor: 'rgba(11,14,9,0.72)' },
+  close: { position: 'absolute', end: PAD, backgroundColor: 'rgba(11,14,9,0.72)' },
   head: { paddingHorizontal: PAD, minHeight: 330, justifyContent: 'flex-end', paddingBottom: 18 },
   title: { color: C.text, fontFamily: F.poster, fontSize: 50, lineHeight: 48, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 24 },
   body: { marginTop: 8, color: '#E6E3D8', fontFamily: F.semi, fontSize: 15.5, lineHeight: 21, textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 8 },
@@ -128,6 +129,6 @@ const styles = StyleSheet.create({
   name: { color: C.text, fontFamily: F.bold, fontSize: 16, lineHeight: 21 },
   origin: { marginTop: 1, color: C.textFaint, fontFamily: F.medium, fontSize: 13, lineHeight: 17 },
   amount: { color: C.text, fontFamily: F.heavy, fontSize: 15.5, fontVariant: ['tabular-nums'] },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: PAD, backgroundColor: C.bg },
-  fade: { position: 'absolute', left: 0, right: 0, top: -44, height: 44, pointerEvents: 'none' },
+  dock: { position: 'absolute', start: 0, end: 0, bottom: 0, paddingHorizontal: PAD, backgroundColor: C.bg },
+  fade: { position: 'absolute', start: 0, end: 0, top: -44, height: 44, pointerEvents: 'none' },
 });

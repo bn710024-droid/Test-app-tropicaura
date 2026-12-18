@@ -42,6 +42,7 @@ import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 type Row =
   | { kind: 'line'; key: string; id: string; qty: number }
@@ -335,7 +336,7 @@ export function RequestsScreen() {
               {!r.transmitted && <Text style={styles.sentInfo}>{k.notReceived}</Text>}
             </View>
             <Text style={styles.sentLink}>{k.follow}</Text>
-            <Ionicons name="chevron-forward" size={18} color={C.star} />
+            <Ionicons style={mirror()} name="chevron-forward" size={18} color={C.star} />
           </Pressable>
         );
       }}
@@ -379,7 +380,7 @@ export function RequestsScreen() {
                 style={({ pressed }) => [styles.hintLink, pressed && { opacity: 0.6 }]}
               >
                 <Text style={styles.hintLinkText}>{t.pro.request.emptyCta}</Text>
-                <Ionicons name="arrow-forward" size={16} color={C.leaf} />
+                <Ionicons style={mirror()} name="arrow-forward" size={16} color={C.leaf} />
               </Pressable>
             </View>
           )

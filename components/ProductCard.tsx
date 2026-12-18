@@ -155,7 +155,7 @@ function ProductCardBase({
             width={width - 4}
             height={IMG_H + 14}
             opacity={0.42}
-            style={{ left: 2, top: -7 }}
+            style={{ start: 2, top: -7 }}
           />
           <Animated.View
             ref={imageRef}
@@ -163,7 +163,7 @@ function ProductCardBase({
               {
                 position: 'absolute',
                 top: 0,
-                left: IMG_PAD,
+                start: IMG_PAD,
                 width: width - IMG_PAD * 2,
                 height: IMG_H,
               },
@@ -187,7 +187,7 @@ function ProductCardBase({
         </Pressable>
 
         {/* Cœur et « + » : au-dessus de la carte, hors du bouton principal. */}
-        <View style={[styles.actions, { right: pad + 1, bottom: pad + 1 }]}>
+        <View style={[styles.actions, { end: pad + 1, bottom: pad + 1 }]}>
           <HeartButton active={fav} onToggle={() => onToggleFav(p.id)} name={p.name} size={21} />
           <Pressable
             scaleTo={0.86}
@@ -221,7 +221,7 @@ export const ProductCard = memo(ProductCardBase);
 
 const styles = StyleSheet.create({
   // Pros : la campagne n'a pas commencé.
-  arrival: { position: 'absolute', left: 8, top: 8, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(29,21,3,0.88)', borderWidth: 1, borderColor: 'rgba(245,195,68,0.5)' },
+  arrival: { position: 'absolute', start: 8, top: 8, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(29,21,3,0.88)', borderWidth: 1, borderColor: 'rgba(245,195,68,0.5)' },
   arrivalText: { color: C.star, fontFamily: F.heavy, fontSize: 12 },
   card: {
     borderRadius: R.xl,
@@ -231,8 +231,8 @@ const styles = StyleSheet.create({
   clip: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     bottom: 0,
     borderRadius: R.xl - 1,
     overflow: 'hidden',
@@ -249,9 +249,9 @@ const styles = StyleSheet.create({
     minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: ACTIONS_W,
+    paddingEnd: ACTIONS_W,
   },
-  bottomNarrow: { paddingRight: 0, paddingBottom: 42, alignItems: 'flex-start' },
+  bottomNarrow: { paddingEnd: 0, paddingBottom: 42, alignItems: 'flex-start' },
   price: {
     color: C.text,
     fontFamily: F.heavy,

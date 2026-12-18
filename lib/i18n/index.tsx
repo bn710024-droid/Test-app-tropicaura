@@ -5,12 +5,12 @@
  * autre langue est chargée à la demande. Sur le web, le sens de lecture (arabe) suit la langue.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fr, type Dict } from './fr';
 import { LANG_INFO, browserLang, isLang, type Lang } from './langs';
 
-export { LANGS, LANG_INFO, browserLang, isLang, type Lang } from './langs';
+export { LANGS, LANG_INFO, browserLang, isLang, type Lang, langsFor, LANG_ORDER } from './langs';
 export type { Dict } from './fr';
 
 const KEY = 'tropicaura:langue';
@@ -88,3 +88,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 
 export const useT = () => useContext(Ctx);
+
+/**
+ * Racine dans le sens de lecture de la langue (arabe : de droite à gauche). Sur le web,
+ * react-native-web n'applique début/fin (start, marginStart…) que sous une vue qui porte `dir`.
+ */
+export function DirectionRoot({ children }: { children: ReactNode }) {
+  const { dir } = useT();
+  return <View style={{ flex: 1 }} {...({ dir } as object)}>{children}</View>;
+}

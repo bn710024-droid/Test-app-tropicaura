@@ -212,8 +212,8 @@ export function HomeHero({ width, height, onOpen, campaigns, products, promos = 
 }
 
 const styles = StyleSheet.create({
-  photo: { position: 'absolute', left: 0, right: 0, top: 0, pointerEvents: 'none', ...CLIP },
-  copy: { position: 'absolute', left: PAD, right: PAD, bottom: 34, alignItems: 'flex-start' },
+  photo: { position: 'absolute', start: 0, end: 0, top: 0, pointerEvents: 'none', ...CLIP },
+  copy: { position: 'absolute', start: PAD, end: PAD, bottom: 34, alignItems: 'flex-start' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 8 },
   tag: { height: 27, paddingHorizontal: 10, borderRadius: 14, justifyContent: 'center' },
   tagText: { color: C.onLeaf, fontFamily: F.poster, fontSize: 18, lineHeight: 21, letterSpacing: 0.2 },
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   body: { marginTop: 7, color: '#E6E3D8', fontFamily: F.semi, fontSize: 15.5, lineHeight: 21 },
   cta: { marginTop: 14, height: 48, minWidth: 132, paddingHorizontal: 24, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: C.onLeaf, fontFamily: F.heavy, fontSize: 15.5 },
-  segments: { position: 'absolute', left: 0, right: 0, bottom: 2, flexDirection: 'row', justifyContent: 'center', pointerEvents: 'box-none' },
+  segments: { position: 'absolute', start: 0, end: 0, bottom: 2, flexDirection: 'row', justifyContent: 'center', pointerEvents: 'box-none' },
   segmentHit: { paddingHorizontal: 3, paddingVertical: 9 },
   segment: { width: 20, height: 4, borderRadius: 2, backgroundColor: 'rgba(245,242,233,0.28)', overflow: 'hidden' },
   segmentOn: { backgroundColor: C.leaf },

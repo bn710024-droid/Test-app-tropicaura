@@ -142,7 +142,7 @@ export function SuccessScreen() {
         {request ? (
           // Demande professionnelle : en attente, pas une réussite. Sablier et onde lente.
           <View style={styles.art}>
-            <Glow color={C.olive} width={200} opacity={0.5} style={{ left: -40, top: -40 }} />
+            <Glow color={C.olive} width={200} opacity={0.5} style={{ start: -40, top: -40 }} />
             <Ring delay={200} color={C.textDim} loop />
             <Animated.View style={[styles.badge, styles.badgeWaiting, badge]}>
               <Ionicons name="hourglass-outline" size={38} color={C.text} />
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   actions: { gap: 10, paddingTop: 10, paddingHorizontal: PAD },
-  fade: { position: 'absolute', left: 0, right: 0, top: -22, height: 22, pointerEvents: 'none' },
+  fade: { position: 'absolute', start: 0, end: 0, top: -22, height: 22, pointerEvents: 'none' },
   ring: {
     position: 'absolute',
     width: 88,

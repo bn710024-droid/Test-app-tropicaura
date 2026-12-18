@@ -74,7 +74,7 @@ export function PromoProgressRow({ x, currency }: { x: PromoProgress; currency: 
 }
 
 const styles = StyleSheet.create({
-  badge: { position: 'absolute', left: 8, top: 8, height: 26, paddingHorizontal: 9, borderRadius: 13, justifyContent: 'center', pointerEvents: 'none' },
+  badge: { position: 'absolute', start: 8, top: 8, height: 26, paddingHorizontal: 9, borderRadius: 13, justifyContent: 'center', pointerEvents: 'none' },
   badgeText: { color: C.onLeaf, fontFamily: F.poster, fontSize: 16, lineHeight: 18, letterSpacing: 0.2 },
   was: { color: C.textFaint, fontFamily: F.semi, fontSize: 12.5, lineHeight: 16, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] },
   clock: { flexDirection: 'row', alignItems: 'center', gap: 5 },

@@ -22,7 +22,7 @@ export function EmptyState({ title, body, cta, onPress, image, tint = C.leafDeep
   return (
     <View style={styles.root}>
       {bare ? <View style={!isPro && styles.gap} /> : <View style={styles.art}>
-        <Glow color={tint} width={260} opacity={0.5} style={{ left: -45, top: -45 }} />
+        <Glow color={tint} width={260} opacity={0.5} style={{ start: -45, top: -45 }} />
         <Image
           source={image ?? require('../assets/decor/leaf.webp')}
           style={styles.image}

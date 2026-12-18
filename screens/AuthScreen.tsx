@@ -28,6 +28,7 @@ import { LanguageChips, LanguagePill } from '../components/LanguageChoice';
 import { C, F, PAD, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { success, tick } from '../lib/haptics';
+import { mirror } from '../lib/rtl';
 
 type Mode = 'welcome' | 'signup' | 'signin';
 type Errors = Partial<
@@ -85,7 +86,7 @@ function TypeCard({
       style={({ pressed }) => [styles.type, selected && styles.typeOn, pressed && { opacity: 0.7 }]}
     >
       <View style={[styles.typeIcon, selected && { backgroundColor: C.leaf }]}>
-        <Ionicons name={icon} size={19} color={selected ? C.onLeaf : C.textDim} />
+        <Ionicons style={mirror(icon)} name={icon} size={19} color={selected ? C.onLeaf : C.textDim} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.typeTitle}>{title}</Text>
@@ -279,7 +280,7 @@ export function AuthScreen() {
               {step === 1 && (
                 <>
               <Text style={styles.section}>{t.auth.language}</Text>
-              <LanguageChips />
+              <LanguageChips pro={type === 'pro'} />
               <Text style={styles.methodNote}>{t.auth.languageHint}</Text>
               <Text style={styles.section}>{t.auth.youAre}</Text>
               <View accessibilityRole="radiogroup" style={{ gap: 10 }}>

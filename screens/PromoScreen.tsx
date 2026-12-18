@@ -118,7 +118,7 @@ export function PromoScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  close: { position: 'absolute', right: PAD, backgroundColor: 'rgba(11,14,9,0.72)' },
+  close: { position: 'absolute', end: PAD, backgroundColor: 'rgba(11,14,9,0.72)' },
   head: { paddingHorizontal: PAD, minHeight: 260, justifyContent: 'flex-end', paddingBottom: 20 },
   kicker: { fontFamily: F.heavy, fontSize: 12, lineHeight: 17, letterSpacing: 1.4, textTransform: 'uppercase', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 8 },
   title: { marginTop: 6, color: C.text, fontFamily: F.poster, fontSize: 46, lineHeight: 45, letterSpacing: -0.5, textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 24 },
@@ -131,5 +131,5 @@ const styles = StyleSheet.create({
   section: { color: C.text, fontFamily: F.display, fontSize: 22, lineHeight: 28 },
   count: { color: C.textFaint, fontFamily: F.semi, fontSize: 13 },
   column: { gap: GAP, paddingHorizontal: PAD, marginBottom: 2 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: PAD, paddingTop: 12 },
+  bar: { position: 'absolute', start: 0, end: 0, bottom: 0, paddingHorizontal: PAD, paddingTop: 12 },
 });

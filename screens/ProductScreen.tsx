@@ -77,6 +77,7 @@ import { ProSheetDetails, ProSheetHead } from '../components/ProSheetView';
 import { ProgrammeSheet } from '../components/ProgrammeSheet';
 import { spring } from '../lib/spring';
 import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 const LEAF = require('../assets/decor/leaf.webp');
 const LEAF_SOFT = require('../assets/decor/leaf-soft.webp');
@@ -150,7 +151,7 @@ function SimilarCard({ product: p, onPress }: { product: Product; onPress: () =>
       style={styles.similar}
     >
       <View style={styles.similarArt}>
-        <Glow color={p.tint} width={124} opacity={0.5} style={{ left: 6, top: 0 }} />
+        <Glow color={p.tint} width={124} opacity={0.5} style={{ start: 6, top: 0 }} />
         <Image
           source={p.image}
           style={styles.similarImage}
@@ -617,13 +618,13 @@ export function ProductScreen() {
           width={oliveW}
           height={height * 0.5}
           opacity={0.5}
-          style={{ left: (width - oliveW) / 2, top: height * 0.28 }}
+          style={{ start: (width - oliveW) / 2, top: height * 0.28 }}
         />
         <Animated.View
           style={[
             {
               position: 'absolute',
-              left: (width - glowW) / 2,
+              start: (width - glowW) / 2,
               top: top - width * 0.34,
               width: glowW,
               height: width * 1.6,
@@ -666,7 +667,7 @@ export function ProductScreen() {
               duration={5200}
               delay={0}
               enter={enter}
-              style={{ left: -66, top: top + leafH * 0.44 }}
+              style={{ start: -66, top: top + leafH * 0.44 }}
             />
             <FloatingLeaf
               source={LEAF_SOFT}
@@ -676,7 +677,7 @@ export function ProductScreen() {
               duration={4300}
               delay={500}
               enter={enter}
-              style={{ right: -20, top: top + leafH * 0.36 }}
+              style={{ end: -20, top: top + leafH * 0.36 }}
             />
             <FloatingLeaf
               source={LEAF_BLUR}
@@ -686,7 +687,7 @@ export function ProductScreen() {
               duration={6100}
               delay={900}
               enter={enter}
-              style={{ right: -48, top: top + leafH * 0.82 }}
+              style={{ end: -48, top: top + leafH * 0.82 }}
             />
             <FloatingLeaf
               source={LEAF}
@@ -696,7 +697,7 @@ export function ProductScreen() {
               duration={3600}
               delay={300}
               enter={enter}
-              style={{ left: 34, top: top + leafH * 0.2 }}
+              style={{ start: 34, top: top + leafH * 0.2 }}
             />
 
             <Animated.View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }, heroStyle]}>
@@ -728,7 +729,7 @@ export function ProductScreen() {
                       position: 'absolute',
                       width: THUMB + 16,
                       height: THUMB + 16,
-                      left: width / 2 + dir * arcR * Math.sin(REST_ANGLE) - (THUMB + 16) / 2,
+                      start: width / 2 + dir * arcR * Math.sin(REST_ANGLE) - (THUMB + 16) / 2,
                       top:
                         top + 52 + heroH / 2 + arcR * (1 - Math.cos(REST_ANGLE)) - (THUMB + 16) / 2,
                     }}
@@ -746,7 +747,7 @@ export function ProductScreen() {
                 const on = toggleFavorite(p.id);
                 if (on) toast(t.product.favAdded, { icon: 'heart', tint: C.heart });
               }}
-              style={{ position: 'absolute', right: 19, top: top + 66 }}
+              style={{ position: 'absolute', end: 19, top: top + 66 }}
             />
             )}
           </View>
@@ -852,7 +853,7 @@ export function ProductScreen() {
                         {promo.kind === 'remise' ? (remaining(promo) ?? t.product.rightNow) : promoRule(promo, clientCurrency, money)}
                       </Text>
                     </View>
-                    {!promo.own && <Ionicons name="chevron-forward" size={17} color={C.textDim} />}
+                    {!promo.own && <Ionicons style={mirror()} name="chevron-forward" size={17} color={C.textDim} />}
                   </Pressable>
                 ))}
                 {!readOnly && selFormat?.grams ? (
@@ -1009,7 +1010,7 @@ export function ProductScreen() {
         {/* Fond plein sous les boutons (rien ne transparaît), fondu court au-dessus : le titre reste lisible. */}
         <View style={styles.dockSolid} />
         <LinearGradient colors={['rgba(11,14,9,0)', C.bg]} style={styles.dockFade} />
-        <View style={[styles.dockRow, { paddingLeft: compact ? 14 : 20, gap: compact ? 8 : 12 }]}>
+        <View style={[styles.dockRow, { paddingStart: compact ? 14 : 20, gap: compact ? 8 : 12 }]}>
           <View>
             <Text style={styles.dockOver} numberOfLines={1}>
               {buy.mode
@@ -1075,8 +1076,8 @@ const styles = StyleSheet.create({
   pager: {
     position: 'absolute',
     top: -25,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 5,
@@ -1140,7 +1141,7 @@ const styles = StyleSheet.create({
   inBoxAmount: { color: C.text, fontFamily: F.heavy, fontSize: 19, fontVariant: ['tabular-nums'] },
   price: { color: C.text, fontFamily: F.heavy, fontSize: 24, fontVariant: ['tabular-nums'] },
   was: { fontSize: 15, lineHeight: 20 },
-  offer: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 12, borderRadius: R.md, borderWidth: 1, backgroundColor: C.surface },
+  offer: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingEnd: 12, borderRadius: R.md, borderWidth: 1, backgroundColor: C.surface },
   offerTag: { minWidth: 62, minHeight: 34, paddingHorizontal: 9, borderRadius: 12, alignItems: 'center', justifyContent: 'center', maxWidth: 96 },
   offerTagText: { color: C.onLeaf, fontFamily: F.poster, fontSize: 17, lineHeight: 18, textAlign: 'center' },
   offerName: { color: C.text, fontFamily: F.bold, fontSize: 14, lineHeight: 18 },
@@ -1206,8 +1207,8 @@ const styles = StyleSheet.create({
   topBar: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1223,13 +1224,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
 
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'box-none' },
-  dockFade: { position: 'absolute', left: 0, right: 0, top: -40, height: 40, pointerEvents: 'none' },
-  dockSolid: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.bg, pointerEvents: 'none' },
+  dock: { position: 'absolute', start: 0, end: 0, bottom: 0, pointerEvents: 'box-none' },
+  dockFade: { position: 'absolute', start: 0, end: 0, top: -40, height: 40, pointerEvents: 'none' },
+  dockSolid: { position: 'absolute', start: 0, end: 0, top: 0, bottom: 0, backgroundColor: C.bg, pointerEvents: 'none' },
   dockRow: { flexDirection: 'row', alignItems: 'center', pointerEvents: 'box-none' },
   dockOver: {
     marginBottom: 7,
-    marginLeft: 4,
+    marginStart: 4,
     color: C.textDim,
     fontFamily: F.semi,
     fontSize: 12.5,
@@ -1246,7 +1247,7 @@ const styles = StyleSheet.create({
     borderColor: C.line,
   },
   total: {
-    marginLeft: 4,
+    marginStart: 4,
     color: C.text,
     fontFamily: F.heavy,
     fontSize: 20,
@@ -1258,10 +1259,10 @@ const styles = StyleSheet.create({
     height: 140,
     alignItems: 'center',
     paddingTop: 9,
-    borderTopLeftRadius: 34,
-    borderBottomLeftRadius: 34,
+    borderTopStartRadius: 34,
+    borderBottomStartRadius: 34,
   },
-  buyShape: { borderTopLeftRadius: 34, borderBottomLeftRadius: 34 },
+  buyShape: { borderTopStartRadius: 34, borderBottomStartRadius: 34 },
   buyPlus: {
     width: 46,
     height: 46,

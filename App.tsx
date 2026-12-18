@@ -26,7 +26,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DesktopBar } from './components/DesktopBar';
 import type { RootStackParamList } from './lib/navigation';
 import { StoreProvider, TabId, useStore, useTab } from './lib/store';
-import { I18nProvider } from './lib/i18n';
+import { DirectionRoot, I18nProvider } from './lib/i18n';
 import { useBrowserBack } from './lib/useBrowserBack';
 import { DESKTOP_MIN, useFrame } from './lib/useFrame';
 import { FlightProvider } from './lib/flight';
@@ -237,6 +237,7 @@ export default function App() {
         <View style={styles.outer}>
           <View style={[styles.frame, desktop && styles.frameDesktop]}>
             <I18nProvider>
+            <DirectionRoot>
             <StoreProvider>
               <ToastProvider>
                 <FlightProvider>
@@ -246,6 +247,7 @@ export default function App() {
                 </FlightProvider>
               </ToastProvider>
             </StoreProvider>
+            </DirectionRoot>
             </I18nProvider>
             {wide && (
               <>
@@ -253,13 +255,13 @@ export default function App() {
                   colors={[C.bg, 'rgba(11,14,9,0)']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  style={[styles.edge, { left: 0 }]}
+                  style={[styles.edge, { start: 0 }]}
                 />
                 <LinearGradient
                   colors={['rgba(11,14,9,0)', C.bg]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  style={[styles.edge, { right: 0 }]}
+                  style={[styles.edge, { end: 0 }]}
                 />
               </>
             )}

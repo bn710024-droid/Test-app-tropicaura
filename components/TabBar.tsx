@@ -256,7 +256,7 @@ function TabItem({
           )}
         </View>
         <Animated.View style={[styles.labelClip, clipStyle]} testID={`tab-label-${tab.id}`}>
-          <Animated.View style={[{ width: labelW, paddingLeft: m.padL }, textStyle]}>
+          <Animated.View style={[{ width: labelW, paddingStart: m.padL }, textStyle]}>
             <Text style={[styles.label, { width: textW, fontSize: m.font }]} numberOfLines={1}>
               {tab.label}
             </Text>
@@ -350,13 +350,13 @@ export const TAB_BAR_SPACE = 104;
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     bottom: 0,
     alignItems: 'center',
     pointerEvents: 'box-none',
   },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
+  fade: { position: 'absolute', start: 0, end: 0, bottom: 0, pointerEvents: 'none' },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -373,8 +373,8 @@ const styles = StyleSheet.create({
   iconLayer: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     bottom: 0,
     borderRadius: 20,
     alignItems: 'center',
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   label: { color: C.text, fontFamily: F.bold },
   measure: {
     position: 'absolute',
-    left: 0,
+    start: 0,
     top: 0,
     width: 240,
     flexDirection: 'row',
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     top: 0,
-    right: -2,
+    end: -2,
     minWidth: 18,
     height: 18,
     borderRadius: 9,

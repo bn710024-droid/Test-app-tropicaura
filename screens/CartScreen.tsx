@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   art: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   image: { width: 70, height: 70 },
   photo: { borderRadius: 14 },
-  info: { flex: 1, justifyContent: 'space-between', paddingVertical: 2, paddingRight: 4 },
+  info: { flex: 1, justifyContent: 'space-between', paddingVertical: 2, paddingEnd: 4 },
   infoTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   infoBottom: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   name: { color: C.text, fontFamily: F.bold, fontSize: 16, lineHeight: 21 },

@@ -24,6 +24,7 @@ import { C, F, MAX_WIDTH, R } from '../lib/theme';
 import { useFrame } from '../lib/useFrame';
 import { tick } from '../lib/haptics';
 import { useT } from '../lib/i18n';
+import { mirror } from '../lib/rtl';
 
 type Mode = 'list' | 'form' | 'country';
 
@@ -201,7 +202,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                 accessibilityLabel={a.goBack}
                 style={styles.round}
               >
-                <Ionicons name="chevron-back" size={20} color={C.text} />
+                <Ionicons style={mirror()} name="chevron-back" size={20} color={C.text} />
               </Pressable>
             )}
             <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
@@ -351,7 +352,7 @@ export function AddressSheet({ visible, onClose }: { visible: boolean; onClose: 
                 <Text style={[styles.pickerText, !country && { color: C.textFaint }]}>
                   {country ? countryName(country) : a.chooseCountry}
                 </Text>
-                <Ionicons name="chevron-forward" size={18} color={C.textDim} />
+                <Ionicons style={mirror()} name="chevron-forward" size={18} color={C.textDim} />
               </Pressable>
               {!!country && countrySource !== 'manual' && (
                 <Text style={styles.hint}>
@@ -487,8 +488,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     backgroundColor: C.sheet,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    borderTopStartRadius: 32,
+    borderTopEndRadius: 32,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: C.line,

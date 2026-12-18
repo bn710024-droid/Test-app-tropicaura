@@ -132,5 +132,5 @@ export function FavoritesScreen() {
 
 const styles = StyleSheet.create({
   column: { gap: GAP, paddingHorizontal: PAD, marginBottom: 2 },
-  back: { position: 'absolute', right: PAD },
+  back: { position: 'absolute', end: PAD },
 });

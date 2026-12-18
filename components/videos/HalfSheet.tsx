@@ -44,8 +44,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     backgroundColor: V.sheet,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopStartRadius: 28,
+    borderTopEndRadius: 28,
     borderTopWidth: 1,
     borderColor: V.line,
     paddingHorizontal: 20,
@@ -54,5 +54,5 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)' },
   head: { flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 4 },
   title: { flex: 1, color: C.text, fontFamily: F.display, fontSize: 22, lineHeight: 28 },
-  close: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, marginEnd: -10, alignItems: 'center', justifyContent: 'center' },
 });

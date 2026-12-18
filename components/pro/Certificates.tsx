@@ -88,7 +88,7 @@ export function Certificates({ list }: { list: ProCertificate[] }) {
 
 const styles = StyleSheet.create({
   heading: { color: C.text, fontFamily: F.display, fontSize: 21 },
-  card: { marginTop: 12, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, paddingRight: 16, borderRadius: R.md, borderWidth: 1, borderColor: 'rgba(159,220,132,0.35)', backgroundColor: 'rgba(95,176,74,0.10)' },
+  card: { marginTop: 12, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, paddingEnd: 16, borderRadius: R.md, borderWidth: 1, borderColor: 'rgba(159,220,132,0.35)', backgroundColor: 'rgba(95,176,74,0.10)' },
   mini: { width: 56, height: 76, borderRadius: 5, backgroundColor: '#F8F6EF' },
   name: { color: C.text, fontFamily: F.heavy, fontSize: 16 },
   meta: { marginTop: 2, color: C.textDim, fontFamily: F.medium, fontSize: 14, lineHeight: 19 },

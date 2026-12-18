@@ -22,6 +22,7 @@ import { NotificationsCard } from '../components/NotificationsCard';
 import { C, F, PAD, R, SCENE_CARD } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { useFrame } from '../lib/useFrame';
+import { mirror } from '../lib/rtl';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Errors = Partial<Record<'name' | 'email' | 'phone' | 'whatsapp' | 'form', string>>;
@@ -34,7 +35,7 @@ function Row({ icon, label, value }: { icon: IconName; label: string; value: str
       accessible
       accessibilityLabel={t.profile.row(label, value || t.profile.notSet)}
     >
-      <Ionicons name={icon} size={18} color={C.textDim} />
+      <Ionicons style={mirror(icon)} name={icon} size={18} color={C.textDim} />
       <View style={{ flex: 1 }}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={[styles.rowValue, !value && { color: C.textFaint }]} numberOfLines={1}>
@@ -316,7 +317,7 @@ export function ProfileScreen() {
           <Ionicons name="heart" size={22} color={C.heart} />
           <Text style={[styles.cardTitle, { flex: 1 }]}>{t.profile.myFavorites}</Text>
           <Text style={styles.favCount}>{favorites.filter((id) => byId[id]).length}</Text>
-          <Ionicons name="chevron-forward" size={18} color={C.textDim} />
+          <Ionicons style={mirror()} name="chevron-forward" size={18} color={C.textDim} />
         </Pressable>
 
         <NotificationsCard style={styles.card} />
@@ -326,7 +327,7 @@ export function ProfileScreen() {
             {t.profile.language}
           </Text>
           <Text style={[styles.addressText, { marginBottom: 12 }]}>{t.profile.languageHint}</Text>
-          <LanguageChips onChange={changeLang} />
+          <LanguageChips onChange={changeLang} pro={account?.type === 'pro'} />
         </View>
 
         <View style={styles.card}>

@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
   sumLabel: { flexShrink: 1, color: C.textDim, fontFamily: F.semi, fontSize: 15 },
   sumValue: { color: C.text, fontFamily: F.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
   sumMuted: { color: C.textDim },
-  sumWas: { marginLeft: 'auto', marginRight: 8, color: C.textFaint, fontFamily: F.semi, fontSize: 14, textDecorationLine: 'line-through' },
+  sumWas: { marginStart: 'auto', marginEnd: 8, color: C.textFaint, fontFamily: F.semi, fontSize: 14, textDecorationLine: 'line-through' },
   sumFree: { color: C.leaf },
   divider: { height: 1, backgroundColor: C.line, marginVertical: 2 },
   totalLabel: { color: C.text, fontFamily: F.display, fontSize: 20 },

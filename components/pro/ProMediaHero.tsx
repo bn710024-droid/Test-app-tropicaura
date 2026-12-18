@@ -42,7 +42,7 @@ export function ProMediaHero({ media, height }: { media: ProMedia; height: numbe
       <LinearGradient colors={['rgba(8,10,6,0.6)', 'rgba(8,10,6,0)', 'rgba(11,14,9,0)', C.bg]} locations={[0, 0.28, 0.55, 1]} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} />
       {media.kind === 'video' && (
         <Pressable onPress={() => setPlaying(true)} accessibilityRole="button" accessibilityLabel={tNow().pro.media.play(media.caption || '')} style={styles.play}>
-          <Ionicons name="play" size={30} color="#1D1503" style={{ marginLeft: 4 }} />
+          <Ionicons name="play" size={30} color="#1D1503" style={{ marginStart: 4 }} />
         </Pressable>
       )}
       <Modal visible={playing} transparent animationType="fade" onRequestClose={() => setPlaying(false)} statusBarTranslucent>
@@ -74,14 +74,14 @@ export function ProFilmstrip({ media, index, onSelect }: { media: ProMedia[]; in
 }
 
 const styles = StyleSheet.create({
-  hero: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.raised },
-  play: { position: 'absolute', left: '50%', top: '46%', width: 72, height: 72, marginLeft: -36, marginTop: -36, borderRadius: 36, backgroundColor: C.star, alignItems: 'center', justifyContent: 'center' },
+  hero: { position: 'absolute', top: 0, start: 0, end: 0, backgroundColor: C.raised },
+  play: { position: 'absolute', start: '50%', top: '46%', width: 72, height: 72, marginStart: -36, marginTop: -36, borderRadius: 36, backgroundColor: C.star, alignItems: 'center', justifyContent: 'center' },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.96)' },
-  close: { position: 'absolute', top: 40, right: 18, width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(8,10,6,0.7)', alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', top: 40, end: 18, width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(8,10,6,0.7)', alignItems: 'center', justifyContent: 'center' },
   bleed: { marginHorizontal: -24, marginTop: 14 },
   strip: { gap: 8, paddingHorizontal: 24, paddingVertical: 4 },
   thumb: { width: THUMB_W, height: THUMB_H, borderRadius: 14, borderWidth: 2, borderColor: 'transparent', padding: 2, opacity: 0.75 },
   thumbOn: { borderColor: C.star, opacity: 1 },
   thumbImg: { width: '100%', height: '100%', borderRadius: 10, backgroundColor: C.raised },
-  thumbPlay: { position: 'absolute', left: THUMB_W / 2 - 10, top: THUMB_H / 2 - 10 },
+  thumbPlay: { position: 'absolute', start: THUMB_W / 2 - 10, top: THUMB_H / 2 - 10 },
 });

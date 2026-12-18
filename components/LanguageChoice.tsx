@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable } from './Tap';
-import { LANGS, LANG_INFO, useT, type Lang } from '../lib/i18n';
+import { LANG_INFO, langsFor, useT, type Lang } from '../lib/i18n';
 import { tick } from '../lib/haptics';
 import { C, F, R } from '../lib/theme';
 
@@ -13,14 +13,17 @@ import { C, F, R } from '../lib/theme';
 export function LanguageChips({
   onChange,
   style,
+  pro = false,
 }: {
   onChange?: (l: Lang) => void;
   style?: StyleProp<ViewStyle>;
+  /** Espace des grossistes et importateurs : ordre des langues du commerce international. */
+  pro?: boolean;
 }) {
   const { t, lang, setLang } = useT();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={t.common.chooseLanguage} style={[styles.chips, style]}>
-      {LANGS.map((l) => {
+      {langsFor(pro).map((l) => {
         const on = l === lang;
         return (
           <Pressable

@@ -250,11 +250,11 @@ const shade = Platform.OS === 'web' ? ({ textShadow: '0 1px 8px rgba(0,0,0,0.45)
 // Titre sur deux lignes : jamais un mot seul sur la seconde.
 const balanced = Platform.OS === 'web' ? ({ textWrap: 'balance' } as object) : {};
 const styles = StyleSheet.create({
-  frame: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
-  overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 1, ...(Platform.OS === 'web' ? ({ transitionProperty: 'opacity', transitionDuration: '220ms' } as object) : null) },
+  frame: { position: 'absolute', start: 0, end: 0, top: 0, overflow: 'hidden' },
+  overlay: { position: 'absolute', start: 0, end: 0, top: 0, bottom: 0, opacity: 1, ...(Platform.OS === 'web' ? ({ transitionProperty: 'opacity', transitionDuration: '220ms' } as object) : null) },
   gone: { opacity: 0 },
-  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
-  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  scrim: { position: 'absolute', start: 0, end: 0, bottom: 0, pointerEvents: 'none' },
+  center: { position: 'absolute', top: 0, start: 0, end: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   untouchable: { pointerEvents: 'none' },
   through: { pointerEvents: 'box-none' },
   errorBox: { alignItems: 'center', maxWidth: 280, padding: 20, borderRadius: R.lg, backgroundColor: 'rgba(18,13,8,0.92)' },
@@ -264,13 +264,13 @@ const styles = StyleSheet.create({
   retryText: { color: V.onSun, fontFamily: F.heavy, fontSize: 14.5 },
 
   // Toute la colonne arrête les touchers : un doigt posé juste à côté du cœur ne met pas la vidéo en pause.
-  actions: { position: 'absolute', right: 0, paddingLeft: 18, paddingRight: 8, paddingTop: 18, alignItems: 'center', gap: 8, pointerEvents: 'auto' },
+  actions: { position: 'absolute', end: 0, paddingStart: 18, paddingEnd: 8, paddingTop: 18, alignItems: 'center', gap: 8, pointerEvents: 'auto' },
   action: { width: 52, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   glyph: Platform.OS === 'web' ? ({ filter: 'drop-shadow(0 1px 5px rgba(0,0,0,0.45))' } as object) : {},
   actionLabel: { marginTop: -1, color: C.text, fontFamily: F.bold, fontSize: 12.5, fontVariant: ['tabular-nums'], ...shade },
 
-  info: { position: 'absolute', left: 20, right: 20, gap: 14, pointerEvents: 'box-none' },
-  textBlock: { paddingRight: 56, pointerEvents: 'box-none' },
+  info: { position: 'absolute', start: 20, end: 20, gap: 14, pointerEvents: 'box-none' },
+  textBlock: { paddingEnd: 56, pointerEvents: 'box-none' },
   author: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(18,13,8,0.78)', borderWidth: 1, borderColor: 'rgba(255,226,190,0.3)' },
   leaf: { width: 19, height: 19 },
@@ -279,6 +279,6 @@ const styles = StyleSheet.create({
   about: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 3 },
   description: { color: 'rgba(245,242,233,0.88)', fontFamily: F.medium, fontSize: 14.5, lineHeight: 20, ...shade },
   more: { color: C.text, fontFamily: F.heavy, fontSize: 14.5, lineHeight: 20, ...shade },
-  track: { position: 'absolute', left: 20, right: 20, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(245,242,233,0.24)', pointerEvents: 'none' },
+  track: { position: 'absolute', start: 20, end: 20, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(245,242,233,0.24)', pointerEvents: 'none' },
   fill: { width: '100%', height: 3, borderRadius: 2, backgroundColor: V.sun, transformOrigin: 'left' },
 });
